@@ -63,30 +63,57 @@ MemoryMax=6G
 IOAccounting=yes
 IPAccounting=yes
 
+# The network: it answers nginx on loopback and, where a host has accounts,
+# asks Google (ubsite/account.py); nothing of the private networks a host
+# stands in, a home's above all, is its business, so no packet goes to one or
+# comes from one. And it listens on its own port and no other.
+IPAddressDeny=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 224.0.0.0/4
+IPAddressDeny=fc00::/7 fe80::/10 ff00::/8
+SocketBindAllow=tcp:8130
+SocketBindDeny=any
+
 # ---- the sandbox: ubsite-backup.service has every line of it, the same
 # (tests/test_deploy.py) -------------------------------------------------------
 #
 # The service reads a database and writes sockets, and what it keeps for
 # itself it writes in one directory, var/state (ubsite/state.py). It needs
-# nothing else, and sees little else: every home is hidden under an empty
-# file system, the login user's among them, and of /home only its own tree is
-# put back, read-only, with the interpreter the venv runs (deploy.sh keeps
-# uv's Python in srv/python for that reason) and the one directory it writes.
-# The user it runs as could read none of the rest in any case; this is the
-# second lock, and it covers what is world-readable too.
+# nothing else, and sees nothing else: its root is a bare directory of root's,
+# /home/ubsite/root, and what it needs is put there by name, read-only: the
+# system's programs and libraries, /etc, the resolver's file, its own tree
+# with the interpreter the venv runs (deploy.sh keeps uv's Python in
+# srv/python for that reason), the two readings' masters, and the one
+# directory it writes. A machine's other disks, its homes and whatever else is
+# mounted at its top are not hidden one by one: they are not there. (Until
+# 2026-11-29 the homes and /Books were hidden, by name, and the rest of the
+# machine stood in view; a host is not always the site's alone.) The user it
+# runs as could read little of them in any case; this is the second lock, and
+# it covers what is world-readable too.
 NoNewPrivileges=yes
 UMask=0027
 PrivateTmp=yes
 PrivateDevices=yes
 ProtectSystem=strict
 ProtectHome=tmpfs
+# The root. systemd makes the mount points in the directory itself, as empty
+# directories (`ls /home/ubsite/root` is the top of what the service sees),
+# and mounts /proc, /sys, a /dev of its own and an empty /run there.
+RootDirectory=/home/ubsite/root
+MountAPIVFS=yes
+# The system: /usr and the four names that lead into it, /etc (the resolver's
+# and the certificates' configuration, the time zone, the list of users), and
+# the file /etc/resolv.conf is a link to.
+BindReadOnlyPaths=/usr /usr/bin:/bin /usr/sbin:/sbin /usr/lib:/lib /usr/lib64:/lib64 /etc -/run/systemd/resolve
+# But not /usr/local, which is whatever a machine's owner installed there and
+# none of the site's (its interpreter is in the tree).
+TemporaryFileSystem=/usr/local:ro
+# The tree, and the one directory the service writes.
 BindReadOnlyPaths=/home/ubsite/srv
 BindPaths=/home/ubsite/srv/app/var/state
 ReadWritePaths=/home/ubsite/srv/app/var/state
-# What else a host keeps outside /home that is none of this service's: on the
-# VPS, urantia-library, whose secrets any user there can read. Ignored where
-# there is no such directory.
-InaccessiblePaths=-/Books
+# The readings' masters (sources.toml [audio.mh], [audio.voyner]: the MP3s a
+# browser without Opus is sent). Where a host's disk of them is not mounted the
+# site starts all the same, and the compact copies, which are in the tree, play.
+BindReadOnlyPaths=-/Audio/Urantia/Urantia-MH-Audio-DVD -/Audio/Urantia/Urantia-USGNY-RUS-Voyner
 # Of /proc, its own processes only.
 ProtectProc=invisible
 ProtectKernelTunables=yes

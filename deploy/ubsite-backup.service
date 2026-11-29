@@ -34,13 +34,26 @@ PrivateTmp=yes
 PrivateDevices=yes
 ProtectSystem=strict
 ProtectHome=tmpfs
+# The root. systemd makes the mount points in the directory itself, as empty
+# directories (`ls /home/ubsite/root` is the top of what the service sees),
+# and mounts /proc, /sys, a /dev of its own and an empty /run there.
+RootDirectory=/home/ubsite/root
+MountAPIVFS=yes
+# The system: /usr and the four names that lead into it, /etc (the resolver's
+# and the certificates' configuration, the time zone, the list of users), and
+# the file /etc/resolv.conf is a link to.
+BindReadOnlyPaths=/usr /usr/bin:/bin /usr/sbin:/sbin /usr/lib:/lib /usr/lib64:/lib64 /etc -/run/systemd/resolve
+# But not /usr/local, which is whatever a machine's owner installed there and
+# none of the site's (its interpreter is in the tree).
+TemporaryFileSystem=/usr/local:ro
+# The tree, and the one directory the service writes.
 BindReadOnlyPaths=/home/ubsite/srv
 BindPaths=/home/ubsite/srv/app/var/state
 ReadWritePaths=/home/ubsite/srv/app/var/state
-# What else a host keeps outside /home that is none of this service's: on the
-# VPS, urantia-library, whose secrets any user there can read. Ignored where
-# there is no such directory.
-InaccessiblePaths=-/Books
+# The readings' masters (sources.toml [audio.mh], [audio.voyner]: the MP3s a
+# browser without Opus is sent). Where a host's disk of them is not mounted the
+# site starts all the same, and the compact copies, which are in the tree, play.
+BindReadOnlyPaths=-/Audio/Urantia/Urantia-MH-Audio-DVD -/Audio/Urantia/Urantia-USGNY-RUS-Voyner
 # Of /proc, its own processes only.
 ProtectProc=invisible
 ProtectKernelTunables=yes

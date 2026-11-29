@@ -10,7 +10,9 @@ app sees any of it.  So they are compared here.
 
 And the sandbox: the service and the nightly copy run under the same one, line
 for line, since a line added to the first and forgotten in the second would
-leave the second the wider door.
+leave the second the wider door.  Since 2026-11-29 its root is a directory of
+its own with what the service needs put there by name, so what is put there
+is a list held here: a line more is a door more.
 """
 
 import pathlib
@@ -22,10 +24,12 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEPLOY = ROOT / "deploy"
 sys.path.insert(0, str(ROOT))
 
+from build import config  # noqa: E402
 from ubsite import state  # noqa: E402
 
 BASE = "/home/ubsite/srv"
 DEST = BASE + "/app"
+SEES = "/home/ubsite/root"        # the bare directory that is the service's root
 UNITS = ("ubsite.service", "ubsite-backup.service")
 
 
@@ -41,6 +45,24 @@ def lines(name: str) -> list[str]:
 
 def said(name: str, key: str) -> list[str]:
     return [line.split("=", 1)[1] for line in lines(name) if line.startswith(key + "=")]
+
+
+def bound(name: str, key: str) -> dict[str, str]:
+    """A unit's bind mounts of one kind, every line of them: {where it stands
+    in the service's root: the host's path}.  A leading "-" (ignored where the
+    host has no such path) is not part of either."""
+    out = {}
+    for value in said(name, key):
+        for one in value.split():
+            src, _, dst = one.lstrip("-").partition(":")
+            out[dst.split(":")[0] or src] = src
+    return out
+
+
+def masters() -> set[str]:
+    """Where the readings' masters lie on a host: the absolute paths
+    sources.toml gives (the AI voice's is the tree's own, under var/)."""
+    return {a["root"] for a in config.audio().values() if a["root"].startswith("/")}
 
 
 def sandbox(name: str) -> list[str]:
@@ -64,16 +86,43 @@ class Deploy(unittest.TestCase):
                 self.assertEqual(said(unit, "WorkingDirectory"), [DEST])
                 self.assertTrue(said(unit, "ExecStart")[0].startswith(DEST + "/.venv/bin/"))
 
-    def test_the_service_writes_in_one_directory_and_sees_no_home_but_its_own_tree(self):
+    def test_the_service_writes_in_one_directory_and_its_root_holds_what_is_named_here(self):
+        """A bind into a home or a data disk is the thing the root is there
+        to prevent, and it would pass every test of the app."""
+        system = {"/usr": "/usr", "/bin": "/usr/bin", "/sbin": "/usr/sbin", "/lib": "/usr/lib",
+                  "/lib64": "/usr/lib64", "/etc": "/etc", "/run/systemd/resolve": "/run/systemd/resolve"}
+        self.assertEqual(len(masters()), 2)
         for unit in UNITS:
             with self.subTest(unit):
                 self.assertEqual(said(unit, "ProtectSystem"), ["strict"])
                 self.assertEqual(said(unit, "ProtectHome"), ["tmpfs"])
-                self.assertEqual(said(unit, "BindReadOnlyPaths"), [BASE])
-                self.assertEqual(said(unit, "BindPaths"), [DEST + "/var/state"])
+                self.assertEqual(said(unit, "RootDirectory"), [SEES])
+                self.assertEqual(said(unit, "MountAPIVFS"), ["yes"])
+                self.assertEqual(said(unit, "TemporaryFileSystem"), ["/usr/local:ro"])
+                self.assertEqual(bound(unit, "BindReadOnlyPaths"),
+                                 {**system, BASE: BASE, **{m: m for m in masters()}})
+                self.assertEqual(bound(unit, "BindPaths"), {DEST + "/var/state": DEST + "/var/state"})
                 self.assertEqual(said(unit, "ReadWritePaths"), [DEST + "/var/state"])
                 self.assertEqual(said(unit, "CapabilityBoundingSet"), [""])
                 self.assertEqual(said(unit, "NoNewPrivileges"), ["yes"])
+        self.assertFalse(SEES.startswith(BASE + "/"))     # bound into itself, it would be seen twice
+        self.assertIn('SEES="${UBSITE_SEES:-%s}"' % SEES, text("deploy.sh"))
+
+    def test_the_service_reaches_no_private_network_and_listens_on_its_own_port(self):
+        """A host at home stands in a network of other machines; a service taken
+        over is not to reach one."""
+        deny = " ".join(said("ubsite.service", "IPAddressDeny")).split()
+        for net in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "100.64.0.0/10", "169.254.0.0/16",
+                    "fc00::/7", "fe80::/10"):
+            with self.subTest(net):
+                self.assertIn(net, deny)
+        self.assertFalse({"any", "localhost", "127.0.0.0/8", "::1/128"} & set(deny))   # nginx comes by loopback
+        self.assertEqual(said("ubsite.service", "IPAddressAllow"), [])
+        port = re.search(r"--port (\d+)", said("ubsite.service", "ExecStart")[0]).group(1)
+        self.assertEqual(said("ubsite.service", "SocketBindAllow"), ["tcp:" + port])
+        self.assertEqual(said("ubsite.service", "SocketBindDeny"), ["any"])
+        self.assertIn('PORT="${UBSITE_PORT:-%s}"' % port, text("deploy.sh"))
+        self.assertEqual(said("ubsite-backup.service", "PrivateNetwork"), ["yes"])
 
     def test_the_nightly_copy_runs_under_the_services_sandbox_line_for_line(self):
         service, backup = (sandbox(u) for u in UNITS)
@@ -134,6 +183,7 @@ class Deploy(unittest.TestCase):
             "usermod -aG ubsite,systemd-journal tigran",
             "install -d -o root   -g ubsite -m 0750 /home/ubsite",
             "install -d -o tigran -g ubsite -m 0750 %s" % BASE,
+            "install -d -o root   -g root   -m 0755 %s" % SEES,
             "install -d -o ubsite -g ubsite -m 0750 var/state",
             "install -m0644 -o root -g root deploy/ubsite.service deploy/ubsite-backup.service deploy/ubsite-backup.timer /etc/systemd/system/",
             "visudo -cf deploy/ubsite.sudoers && install -m0440 -o root -g root deploy/ubsite.sudoers /etc/sudoers.d/ubsite",

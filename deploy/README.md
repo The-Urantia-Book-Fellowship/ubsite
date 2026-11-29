@@ -4,7 +4,7 @@ ubsite is deployed from the machine it is built on to its hosts, each of which g
 
 They are **not** in the script on purpose. A deploy script that quietly acquires root is a deploy script nobody reads twice.
 
-`ubsite.ddns.net` is on **pi5** as this is written, and pi5 is not deployed to since 2026-11-24: it keeps the build of that day, and the arrangement of before 2026-11-29, the service run by the login user from `~/ubsite`. **van** is to take that site over, installed as this file says; `deploy.sh` names it then (`HOSTS`, `EMBED_HOSTS`).
+`ubsite.ddns.net` is on **pi5** as this is written, and pi5 is not deployed to since 2026-11-24: it keeps the build of that day, and the arrangement of before 2026-11-29, the service run by the login user from `~/ubsite`. **van** is to take that site over. The site runs there since 2026-11-29, installed as this file says (blocks A and B) and answering on its own loopback alone: its nginx, the certificates and the router's two ports are still to come, and until they have, `deploy.sh` reaches it only when it is named (`./deploy/deploy.sh van`, with `UBSITE_EMBED_HOSTS=van` for Search by meaning); it joins `HOSTS` and `EMBED_HOSTS` when it is the site.
 
 **The database is the artifact.** The source repositories are not on the hosts and do not need to be. `make data` runs on the development machine, where the LaTeX lives, and `var/ub.db` is rsynced. The hosts need no TeX and no sources.
 
@@ -17,10 +17,11 @@ Since 2026-11-29 the site runs on a host as a user of its own, **`ubsite`**: a s
 Two users, then, with different work:
 
 - **`tigran` deploys.** `deploy.sh` logs in as tigran, who owns the code, the venv, and everything a deploy ships. tigran is in the group `ubsite`, so can read what the service writes; in `systemd-journal`, so can read its log; and may run a command as `ubsite` (the sudoers drop-in), which is how the board and the accounts are copied off a host and how the commands that write there are run.
-- **`ubsite` serves.** It reads the tree and writes in one directory. It cannot change the code it runs, by ownership; and the unit shows it no home but its own tree (`ProtectHome=tmpfs`), read-only but for that directory.
+- **`ubsite` serves.** It reads the tree and writes in one directory. It cannot change the code it runs, by ownership; and the unit gives it a root of its own, a bare directory in which nothing stands but what the service needs, read-only but for that directory (What the service sees, below).
 
 ```
 /home/ubsite/                root:ubsite   0750   the account's home in name; it cannot write here
+  root/                      root:root     0755   made once by root: the service's root, bare (the unit mounts in it)
   srv/                       tigran:ubsite 0750   made once by root; all below is tigran's but state/
     app/                     the tree deploy.sh keeps: code, .venv, var/ = what a deploy ships
     app.next/                the staged copy of the code, between deploys too
@@ -55,6 +56,7 @@ adduser --system --group --home /home/ubsite --no-create-home --shell /usr/sbin/
 usermod -aG ubsite,systemd-journal tigran
 install -d -o root   -g ubsite -m 0750 /home/ubsite
 install -d -o tigran -g ubsite -m 0750 /home/ubsite/srv
+install -d -o root   -g root   -m 0755 /home/ubsite/root
 ```
 
 Then, from the development machine, the first deploy, which puts the tree there and starts nothing:
@@ -63,7 +65,7 @@ Then, from the development machine, the first deploy, which puts the tree there 
 ./deploy/deploy.sh --no-restart HOST
 ```
 
-It stops, naming this block, where the account, the group or the directory is missing. A group joined counts from the next login: where ssh keeps a connection open and uses it again (`ControlMaster`, `ControlPersist`), one opened before the `usermod` goes on giving the old groups, and `ssh -O exit HOST` closes it.
+It stops, naming this block, where the account, the group or the tree's directory is missing, and warns where the last line's is: the unit will not start without it. A group joined counts from the next login: where ssh keeps a connection open and uses it again (`ControlMaster`, `ControlPersist`), one opened before the `usermod` goes on giving the old groups, and `ssh -O exit HOST` closes it.
 
 ### B. Where it writes, the units, the sudoers drop-in
 
@@ -82,6 +84,27 @@ curl -s 127.0.0.1:8130/healthz
 The drop-in grants tigran `systemctl restart|start|stop ubsite`, which is what makes every later deploy password-free, and any command as `ubsite`; nothing else of root's. The last two lines prove the nightly copy's unit (on a host with no accounts it says so) and the site.
 
 A unit changed in the repository is installed again by this block's second line, `systemctl daemon-reload` and `systemctl restart ubsite`. `deploy.sh` warns where an installed unit is not the tree's, and stops where the unit runs another user or another tree than it deploys to: restarted, such a unit would bring the other tree up, and `/healthz` there would say ok.
+
+### What the service sees
+
+Its root is `/home/ubsite/root` (`RootDirectory=`), a bare directory, and the unit puts there, by name and read-only, what the service needs: `/usr` and the four names that lead into it, `/etc`, the resolver's file under `/run`, the tree, and the two readings' masters under `/Audio/Urantia`; and, to write in, `var/state` and a `/tmp` of its own. `/usr/local` is emptied, being whatever a machine's owner installed. Nothing else of the machine is hidden, because nothing else is there: not a home, not another disk, not what is mounted at the machine's top next year. systemd makes the mount points in the directory itself the first time the unit starts, as empty directories of root's, so `ls /home/ubsite/root` says what the top of the service's world is, and nothing is ever stored there.
+
+Until 2026-11-29 the unit hid the homes and `/Books` by name and left the rest in view, which is right for a machine that holds nothing else and wrong for one that is not the site's alone, as the host at home is. What the service's user could read of them by the files' own modes was little; a root of its own does not depend on every mode on the machine being right.
+
+On the network the service answers nginx on loopback and, where a host has accounts, asks Google. The unit lets no packet go to a private range or come from one (`IPAddressDeny=`: the LAN a host stands in, above all at home), and lets the service listen on its own port alone (`SocketBindAllow=`, `SocketBindDeny=`). These are the unit's cgroup's, so a root shell put into that cgroup proves them, on the host:
+
+```
+sh -c 'echo $$ > /sys/fs/cgroup/system.slice/ubsite.service/cgroup.procs
+  curl -s -m 4 -o /dev/null -w "an address of the LAN: %{http_code}\n" http://192.168.1.1/
+  curl -s -m 8 -o /dev/null -w "a public address: %{http_code}\n" https://www.google.com/generate_204
+  python3 -c "import socket; s = socket.socket(); s.bind((\"0.0.0.0\", 9999))"'
+```
+
+000, 204 and a `PermissionError`, in that order (on van, 2026-11-29, against a machine of the LAN that answers the same request from outside the unit).
+
+The view itself was tried before any unit had it, as an ordinary user: `bwrap`, binding the same paths and nothing else, with the service started inside on a spare port and every kind of page, both kinds of recording, a question by meaning, a name resolved and a certificate verified asked of it. Do that again before adding to what the service needs: a path it lacks is a page that fails for a reader, and systemd says nothing.
+
+**A host set up before 2026-11-29's unit** (the VPS) goes on running the unit it has until this is done there, in this order, the directory first: block A's last line; block B's second line, from the tree a deploy has brought; `systemctl daemon-reload`; `systemctl restart ubsite`. `deploy.sh` says at each deploy that the directory is wanting, and refuses to restart a unit whose root is not there.
 
 ### C. The certificate
 

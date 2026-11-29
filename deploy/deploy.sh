@@ -44,6 +44,10 @@ BASE="${UBSITE_BASE:-/home/ubsite/srv}"
 DEST="${UBSITE_DEST:-$BASE/app}"
 STATE="$DEST/var/state"                         # all the service writes (ubsite/state.py)
 RUNAS=ubsite                                    # the user it runs as, which owns $STATE
+# The service's root: a bare directory of root's, in which the unit puts what
+# the service may see (deploy/ubsite.service RootDirectory; tests/test_deploy.py
+# holds the two to each other).  Nothing is deployed there.
+SEES="${UBSITE_SEES:-/home/ubsite/root}"
 UV="${UBSITE_UV:-}"                             # uv on the host; found there where this is empty
 PORT="${UBSITE_PORT:-8130}"                     # 8000 is taken on the VPS
 BUILD=1
@@ -232,6 +236,9 @@ ready() {
         echo runas=\$(sudo -n -u $RUNAS true 2>/dev/null && echo ok)
         echo unit_user=\$(systemctl show ubsite -p User --value 2>/dev/null)
         echo unit_dir=\$(systemctl show ubsite -p WorkingDirectory --value 2>/dev/null)
+        echo sees=\$([ -d $SEES ] && echo ok)
+        echo unit_root=\$(systemctl show ubsite -p RootDirectory --value 2>/dev/null)
+        echo unit_root_there=\$(d=\$(systemctl show ubsite -p RootDirectory --value 2>/dev/null); [ -n \"\$d\" ] && [ -d \"\$d\" ] && echo ok)
         cd /etc/systemd/system 2>/dev/null && sha256sum ubsite.service ubsite-backup.service ubsite-backup.timer 2>/dev/null | sed 's/^/sum=/'
         true")
     fact() { echo "$facts" | sed -n "s/^$1=//p"; }
@@ -246,6 +253,11 @@ ready() {
     # host still gives the old groups, to every command, until it is closed.
     [ "$(fact member)" = 1 ] || stop "the deploying user is not in the group '$RUNAS', and could not read what the service writes (if block A is done: ssh -O exit $HOST, to close a connection kept open from before it)" "block A"
     [ "$(fact base)" = ok ] || stop "$BASE is not there, or not the deploying user's to write in" "block A"
+    # The unit in this tree runs the service in a root of its own, $SEES.  A
+    # host set up before that (2026-11-29) has no such directory and goes on
+    # running the unit it has; said at every deploy until it is there, since the
+    # tree's unit installed without it would not start.
+    [ "$(fact sees)" = ok ] || echo "==> WARNING: on $HOST there is no $SEES, which this tree's unit runs the service in: make it before that unit is installed (deploy/README.md, The root steps, block A, its last line)"
     [ "$RESTART" = 1 ] || return 0
     [ "$(fact state)" = "$RUNAS" ] || stop "$STATE is not there, or not ${RUNAS}'s: the service has nowhere to write" "block B"
     [ "$(fact runas)" = ok ] || stop "the deploying user may not run a command as '$RUNAS' (sudo -n -u $RUNAS), and could not copy the board or the accounts" "block B, the sudoers drop-in"
@@ -253,6 +265,11 @@ ready() {
         # The check that matters most: a restart of a unit that runs another
         # tree brings that tree up again, and /healthz there says ok.
         stop "the unit runs as '$(fact unit_user)' in '$(fact unit_dir)', not as '$RUNAS' in $DEST: a restart would bring up another tree, not the one deployed" "block B"
+    fi
+    # And the other failure a restart would bring: the installed unit names a
+    # root that is not there, and would not start at all.
+    if [ -n "$(fact unit_root)" ] && [ "$(fact unit_root_there)" != ok ]; then
+        stop "the unit runs the service in '$(fact unit_root)', which is not there: restarted, it would not start, and the site would be down" "block A, its last line"
     fi
     for f in ubsite.service ubsite-backup.service ubsite-backup.timer; do
         if [ "$(fact sum | awk -v f="$f" '$2 == f {print $1}')" != "$(sha256sum "deploy/$f" | cut -d' ' -f1)" ]; then
