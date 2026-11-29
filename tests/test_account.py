@@ -5,8 +5,8 @@ the cookies; a first sign-in making no account before its reader's tick; who
 is signed in; signing out; an account deleted, its bytes gone from the file;
 what only some accounts are given; what follows the account, the exchange
 between a browser and the server, two browsers each a device (2026-11-19);
-and a site with no var/account.toml, which has no accounts at all.  Each test has a database and a configuration of its
-own in a temporary directory: nothing here writes var/user.db, and nothing
+and a site with no account.toml, which has no accounts at all.  Each test has a database and a configuration of its
+own in a temporary directory: nothing here writes var/state/user.db, and nothing
 asks Google.
 """
 
@@ -885,7 +885,7 @@ class Following(WithAccounts):
         self.assertEqual(set(self.kept()), {("set", "theme"), ("mark", "101:4.2"), ("mark", "2:0.1")})
 
     def test_the_nightly_copy_is_its_readers_alone_and_no_copy_is_kept_thirty_days(self):
-        """backup(), which each host's crontab runs: nothing where there are
+        """backup(), which each host's timer runs: nothing where there are
         no accounts; a copy beside them that only its owner can read, whole;
         and every copy 29 days old deleted, a day inside what Privacy says."""
         import io
@@ -913,7 +913,7 @@ class Following(WithAccounts):
         con.close()
         self.assertEqual(account.KEEP_DAYS, 29)
         self.assertIn("deleted within 30 days", str(l10n.tr("privacy:account:5")["en"]))
-        # The crontab's line: one line to its log each night.
+        # The timer's line: one to the journal each night.
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(account.main(["backup"]), 0)
@@ -923,13 +923,20 @@ class Following(WithAccounts):
         """deploy.sh, on a machine that is on only while it is worked at: a
         copy made on the host by SQLite's own backup, whatever build the host
         runs, before anything is shipped; read back; that one alone kept here,
-        and not for thirty days; and a warning where the host's crontab has
-        made none of late.  No script runs nightly from here."""
+        and not for thirty days; and a warning where the host's timer has
+        made none of late.  No script runs nightly from here.  The copy is
+        made as the user the service runs as, which owns the accounts, and is
+        read by the deploying user, who is of that user's group."""
         deploy = ROOT / "deploy"
         self.assertFalse((deploy / "backup-accounts.sh").exists())
         sh = (deploy / "deploy.sh").read_text(encoding="utf-8")
-        take = sh.index("""sqlite3.connect(\\"var/user.db\\").backup(sqlite3.connect(\\"var/user-backup.db\\"))""")
+        made = sh[sh.index("copy_made() {"):sh.index("\n}\n", sh.index("copy_made() {"))]
+        self.assertIn("sudo -n -u $RUNAS $DEST/.venv/bin/python -c", made)
+        self.assertIn("sqlite3.connect(src).backup(sqlite3.connect(dst))", made)
+        self.assertIn("os.umask(0o027)", made)
+        take = sh.index('copy_made "$HOST" user')
         self.assertLess(take, sh.index('    ship "$HOST"\ndone'))
+        self.assertLess(take, sh.index('rsync -a "$HOST:$STATE/user-backup.db" "$copy"'))
         self.assertIn("PRAGMA integrity_check", sh)
         self.assertIn("""find "$HERE/var/accounts" -name "user-$HOST-*.db*" ! -name "$(basename "$copy")" -type f -delete""", sh)
         self.assertIn("WARNING: $HOST has made no nightly copy of its accounts", sh)
@@ -937,9 +944,11 @@ class Following(WithAccounts):
         make = (ROOT / "Makefile").read_text(encoding="utf-8")
         self.assertIn("find var/accounts -name 'user-*.db*' -type f -mtime +28 -delete", make)
         self.assertIn("serve: stop accounts-prune", make)
+        # The host's own, nightly: a timer of the system's since 2026-11-29,
+        # which tests/test_deploy.py holds to its unit; the README names it.
         readme = (deploy / "README.md").read_text(encoding="utf-8")
-        self.assertIn("17 3 * * * cd /home/tigran/ubsite && .venv/bin/python -m ubsite.account backup >> var/accounts/backup.log 2>&1",
-                      readme)
+        self.assertIn("systemctl list-timers ubsite-backup.timer", readme)
+        self.assertNotIn("17 3 * * *", readme)
 
     def test_the_hosts_list_says_what_an_account_keeps(self):
         a = self.device()
@@ -985,7 +994,7 @@ class Given(WithAccounts):
 
 @unittest.skipUnless(DB.exists(), "var/ub.db not built")
 class WithoutAccounts(unittest.TestCase):
-    """No var/account.toml: the site has no accounts, and says so by a 404."""
+    """No account.toml: the site has no accounts, and says so by a 404."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

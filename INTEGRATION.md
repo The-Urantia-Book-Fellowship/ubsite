@@ -153,7 +153,7 @@ Every gate runs under each profile.
 
 ## 7. Notes, bookmarks and highlights
 
-**The reader keeps them**, in a database of its own, `var/user.db`, keyed by the member's id from the site's sign-in, Laravel's on the Fellowship's site: never in `ub.db`, which every build replaces whole.
+**The reader keeps them**, in a database of its own, `var/state/user.db`, keyed by the member's id from the site's sign-in, Laravel's on the Fellowship's site: never in `ub.db`, which every build replaces whole.
 
 **Why the reader.** A note is anchored to a paragraph and to a version of the text. When a correction moves the text, only the reader knows what moved, and it re-anchors the note by its stored quotation and text version. Kept by the reader, every feature for what members write is built once, for every site; on the Fellowship's servers the database is the Fellowship's, and backing it up is the server's job.
 
@@ -194,7 +194,7 @@ Searches from the bar are counted with the reader's own, without cookies and wit
 - Linux, Python 3.12 and [uv](https://docs.astral.sh/uv/), and the environment from `requirements.txt`. No TeX, no Node, no source repositories.
 - A service that keeps the application running (`deploy/ubsite.service`, systemd; Uvicorn with two workers on `127.0.0.1:8130`), and nginx in front of it with TLS (`deploy/ubsite.nginx`, which also limits the search rate and compresses the stylesheet, scripts and fonts). `deploy/README.md` names the four steps that need root, which are done once.
 - Disk: the release's assets (about 290 MB each, and the release before), and the recordings, kept at the paths the build names: Merritt Horn's, 6.6 GB, and Григорий Войнер's Russian reading of the USGNY translation, 4.5 GB (since 2026-11-12), which the application must serve itself, `/audio/<key>/<name>`: most of its files are sent with a length frame the database holds, and a web server sending them from the directory would leave a browser playing past the place it is asked for. The AI voice, when it is made, adds about 4 GB.
-- The visit counter's place database, DB-IP City Lite, refreshed monthly (`make geoip`), and a password for the site's private `/stats` page. Each site counts its own visits, in `var/visits.db`, which backups should include, as they should `var/user.db` from phase 3.
+- The visit counter's place database, DB-IP City Lite, refreshed monthly (`make geoip`), and a password for the site's private `/stats` page. Each site counts its own visits, in `var/state/visits.db`, which backups should include, as they should `var/user.db` from phase 3.
 
 **What size of server**, from the reader as it runs today, measured on 27 October 2026 on the maintainer's two servers and in a load test. It takes about 200 MB of memory at rest, and under 700 MB under a long burst of heavy traffic, with the two memory arenas `deploy/ubsite.service` gives it; without them it passed 1 GB. One ordinary CPU core serves about 100 pages a second, and two serve about 190; a page is about 20 KB as sent.
 

@@ -1,15 +1,24 @@
 #!/usr/bin/env bash
-# Push ubsite to its hosts and restart it there: pi5 (ubsite.ddns.net) and
-# the VPS behind sigmaai.au (ubsite.sigmaai.au), reached by that name.  Both
-# are live, and each deploy gives them the same build.
+# Push ubsite to its hosts and restart it there: the VPS behind sigmaai.au
+# (ubsite.sigmaai.au), reached by that name, and whichever others $HOSTS names.
+# Each deploy gives every host the same build.  (pi5, ubsite.ddns.net, is not
+# deployed to since 2026-11-24: the host that takes that site over is named
+# here when it is installed.)
 #
-#   ./deploy/deploy.sh                 build the database here, ship it to both, restart
-#   ./deploy/deploy.sh sigmaai.au      the same, to that host alone (or pi5 alone)
+#   ./deploy/deploy.sh                 build the database here, ship it to every host, restart
+#   ./deploy/deploy.sh sigmaai.au      the same, to that host alone
 #   ./deploy/deploy.sh --no-data       ship code only, leave the database and the offline copy alone
 #   ./deploy/deploy.sh --no-restart    ship, do not restart
 #   ./deploy/deploy.sh --audio         also copy the AI voice (var/audio/ai, ~4 GB) first
 #   ./deploy/deploy.sh --allow-dirty   ship a database built from uncommitted press files
-#   UBSITE_HOSTS="pi5" ./deploy/deploy.sh
+#
+# On a host the site runs as a user of its own, `ubsite`, which owns what the
+# service writes, var/state, and nothing else (since 2026-11-29).  This script
+# logs in as the deploying user, who owns the code and everything it ships, and
+# is a member of that user's group; what must be done as `ubsite`, a copy of
+# the board or the accounts, it does by `sudo -n -u ubsite`, which the sudoers
+# drop-in allows.  The first deploy to a host is `--no-restart`, between the
+# two blocks of root steps in deploy/README.md.
 #
 # The three source repositories are NOT on the hosts, and do not need to be:
 # the database is the artifact. `make data` runs here, where the LaTeX lives,
@@ -19,17 +28,24 @@
 # deploy/README.md and are not run from here -- see that file for why.
 set -euo pipefail
 
-HOSTS="${UBSITE_HOSTS:-pi5 sigmaai.au}"
+HOSTS="${UBSITE_HOSTS:-sigmaai.au}"
 # The hosts that answer Search by meaning (ubsite/meaning.py): the model, 2.3
 # GB, and var/embed.db go to these alone, and each must give the service 6G
-# (deploy/ubsite.service MemoryMax; deploy/README.md).  Not pi5, whose power
-# does not carry four cores at full load (2026-11-23); the host that takes
-# ubsite.ddns.net over from it is named here then.
+# (deploy/ubsite.service MemoryMax; deploy/README.md).
 EMBED_HOSTS="${UBSITE_EMBED_HOSTS:-sigmaai.au}"
 EMBED_NEEDS=6442450944                          # 6G, in bytes, as systemctl says it
-DEST="${UBSITE_DEST:-/home/tigran/ubsite}"
-UV="${UBSITE_UV:-/home/tigran/.local/bin/uv}"   # uv lives here on both, not /usr/local/bin
-PORT="${UBSITE_PORT:-8130}"                     # 8000 and 8090 are taken on pi5, 8000 on the VPS
+# Everything of the site's on a host is under $BASE, which is the deploying
+# user's: the tree the unit runs ($DEST), the staged copy beside it, uv's
+# Python and uv's cache.  Under /home, the big disk on the machines made from
+# Tigran's image, whose / is small; and not in the deploying user's own home,
+# which is closed to the user the service runs as.  The unit names $DEST too
+# (deploy/ubsite.service; tests/test_deploy.py holds the two to each other).
+BASE="${UBSITE_BASE:-/home/ubsite/srv}"
+DEST="${UBSITE_DEST:-$BASE/app}"
+STATE="$DEST/var/state"                         # all the service writes (ubsite/state.py)
+RUNAS=ubsite                                    # the user it runs as, which owns $STATE
+UV="${UBSITE_UV:-}"                             # uv on the host; found there where this is empty
+PORT="${UBSITE_PORT:-8130}"                     # 8000 is taken on the VPS
 BUILD=1
 RESTART=1
 AUDIO=0
@@ -48,11 +64,11 @@ for arg in "$@"; do
 done
 [ -n "$CHOSEN" ] && HOSTS="$CHOSEN"
 
-# The address for big copies.  pi5 has a fast link of its own, pi5f; the
+# The address for big copies.  van has a fast link of its own, vanf; the
 # VPS is reached over the internet whatever its name.
 copy_host() {
     if [ -n "${UBSITE_COPY_HOST:-}" ]; then echo "$UBSITE_COPY_HOST"
-    elif [ "$1" = pi5 ]; then echo pi5f
+    elif [ "$1" = van ]; then echo vanf
     else echo "$1"; fi
 }
 
@@ -167,16 +183,96 @@ fi
 
 # What a host's tree keeps that no deploy sends, and so never deletes: the copy
 # to $NEXT leaves them out, and the swap from $NEXT into $DEST leaves them be.
+# And two directories of this machine's own tools, which git ignores by a rule
+# of the user's and not the repository's, so that the list of untracked files
+# below does not name them: the plans the work is done from (.claude/, in the
+# project since 2026-11-28) and an editor's settings.  Neither is the site's.
 EXCLUDES=(--exclude '.git/' --exclude '.venv/' --exclude '__pycache__/' --exclude 'var/'
-          --exclude 'export/' --exclude 'data/uf/*.zip' --exclude 'data/art/*.jpeg')
+          --exclude 'export/' --exclude 'data/uf/*.zip' --exclude 'data/art/*.jpeg'
+          --exclude '.claude/' --exclude '.obsidian/')
 NEXT="$DEST.next"
 
 # The venv, synced to the requirements staged in $NEXT before any of it is
 # live.  Created once, then only synced: uv 0.12 refuses to create a venv over
 # an existing one, so an unconditional `uv venv` failed every deploy but the first.
+#
+# Its interpreter is uv's own Python, kept in $BASE/python and not where uv
+# keeps one by default, the deploying user's ~/.local/share/uv: the venv's
+# python is a link to it, and the user the service runs as cannot follow a link
+# into a home that is closed to it.  uv's cache is in $BASE too, on the same
+# disk as the venv, which it then fills by hard links, and off the small /.
 venv() {
     echo "==> venv on $1"
-    ssh "$1" "cd $DEST && { [ -x .venv/bin/python ] || $UV venv --python \$(cat $NEXT/.python-version) >/dev/null; } && $UV pip sync -q $NEXT/requirements.txt"
+    ssh "$1" "set -e; cd $DEST
+        uv=${UV:-\$(command -v uv || echo \$HOME/.local/bin/uv)}
+        export UV_PYTHON_INSTALL_DIR=$BASE/python UV_CACHE_DIR=$BASE/cache
+        if [ ! -x .venv/bin/python ]; then
+            \$uv python install -q --no-bin \$(cat $NEXT/.python-version)
+            \$uv venv -q --managed-python --python \$(cat $NEXT/.python-version)
+        fi
+        \$uv pip sync -q $NEXT/requirements.txt
+        py=\$(readlink -f .venv/bin/python)
+        case \$py in
+            $BASE/*) ;;
+            *) echo \"FAILED: the venv's interpreter is \$py, outside $BASE, where the service cannot run it\" >&2; exit 1 ;;
+        esac"
+}
+
+# What a host must be before anything is copied to it: the two blocks of root
+# steps in deploy/README.md, read here without root.  Each stops the deploy
+# with the step that is missing.  The unit's own are left for a deploy that
+# restarts it: the first to a host does not, the unit being installed after it.
+ready() {
+    local HOST="$1" facts f
+    facts=$(ssh "$HOST" "
+        echo user=\$(getent passwd $RUNAS | cut -d: -f1)
+        echo member=\$(id -nG | tr ' ' '\\n' | grep -cx $RUNAS)
+        echo base=\$([ -d $BASE ] && [ -w $BASE ] && echo ok)
+        echo state=\$(stat -c %U $STATE 2>/dev/null)
+        echo runas=\$(sudo -n -u $RUNAS true 2>/dev/null && echo ok)
+        echo unit_user=\$(systemctl show ubsite -p User --value 2>/dev/null)
+        echo unit_dir=\$(systemctl show ubsite -p WorkingDirectory --value 2>/dev/null)
+        cd /etc/systemd/system 2>/dev/null && sha256sum ubsite.service ubsite-backup.service ubsite-backup.timer 2>/dev/null | sed 's/^/sum=/'
+        true")
+    fact() { echo "$facts" | sed -n "s/^$1=//p"; }
+    stop() {
+        echo "STOPPED: on $HOST, $1" >&2
+        echo "         Nothing was copied.  deploy/README.md, The root steps: $2." >&2
+        exit 1
+    }
+    [ "$(fact user)" = "$RUNAS" ] || stop "there is no user '$RUNAS', which the service runs as" "block A"
+    # A group joined counts from the next login, and ssh may be keeping a
+    # connection from before open and using it again (ControlMaster): then the
+    # host still gives the old groups, to every command, until it is closed.
+    [ "$(fact member)" = 1 ] || stop "the deploying user is not in the group '$RUNAS', and could not read what the service writes (if block A is done: ssh -O exit $HOST, to close a connection kept open from before it)" "block A"
+    [ "$(fact base)" = ok ] || stop "$BASE is not there, or not the deploying user's to write in" "block A"
+    [ "$RESTART" = 1 ] || return 0
+    [ "$(fact state)" = "$RUNAS" ] || stop "$STATE is not there, or not ${RUNAS}'s: the service has nowhere to write" "block B"
+    [ "$(fact runas)" = ok ] || stop "the deploying user may not run a command as '$RUNAS' (sudo -n -u $RUNAS), and could not copy the board or the accounts" "block B, the sudoers drop-in"
+    if [ "$(fact unit_user)" != "$RUNAS" ] || [ "$(fact unit_dir)" != "$DEST" ]; then
+        # The check that matters most: a restart of a unit that runs another
+        # tree brings that tree up again, and /healthz there says ok.
+        stop "the unit runs as '$(fact unit_user)' in '$(fact unit_dir)', not as '$RUNAS' in $DEST: a restart would bring up another tree, not the one deployed" "block B"
+    fi
+    for f in ubsite.service ubsite-backup.service ubsite-backup.timer; do
+        if [ "$(fact sum | awk -v f="$f" '$2 == f {print $1}')" != "$(sha256sum "deploy/$f" | cut -d' ' -f1)" ]; then
+            echo "==> WARNING: on $HOST the installed $f is not this tree's deploy/$f: a root step, deploy/README.md, The root steps (block B, its install line)"
+        fi
+    done
+}
+
+# A copy of one of a host's own databases, var/state/$2.db, made beside it as
+# var/state/$2-backup.db: by SQLite's own backup, so that it is whole whatever
+# the site is writing meanwhile, whatever build the host is running, and as
+# the user the service runs as, which owns them.  (Both are WAL, and a reader
+# with no right to write in their directory cannot open one for certain.)
+# The deploying user reads the copy, being of that user's group.
+copy_made() {
+    ssh "$1" "cd $DEST && sudo -n -u $RUNAS $DEST/.venv/bin/python -c 'import os, sqlite3, sys
+os.umask(0o027)
+src, dst = (\"var/state/\" + sys.argv[1] + end for end in (\".db\", \"-backup.db\"))
+if os.path.exists(dst): os.remove(dst)
+sqlite3.connect(src).backup(sqlite3.connect(dst))' $2"
 }
 
 # The staged code into the live tree, on the host itself: seconds, and only
@@ -186,6 +282,18 @@ venv() {
 code_in() {
     echo "==> the code from $NEXT into $DEST"
     ssh "$1" "rsync -a --checksum --delete ${EXCLUDES[*]@Q} $NEXT/ $DEST/"
+    # The tree is the deploying user's, and the service reads it as another
+    # user, in no group of the owner's: so by what a file allows everyone.  One
+    # that came closed (a 0600 file among the sources, a directory made under
+    # another umask) would be a page that fails, found by a reader.
+    local closed
+    closed=$(ssh "$1" "find $DEST $BASE/python -path $STATE -prune -o \\( -type f ! -perm -o+r -o -type d ! -perm -o+rx \\) -print 2>/dev/null | head -5")
+    if [ -n "$closed" ]; then
+        echo "FAILED: on $1 the user the service runs as cannot read:" >&2
+        echo "$closed" >&2
+        echo "        chmod o+r (o+rx for a directory) there, as the deploying user, and deploy again." >&2
+        exit 1
+    fi
 }
 
 # One host: everything from here on is done once for each, with what was built above.
@@ -210,10 +318,8 @@ ship() {
         max=$(ssh "$HOST" "systemctl show ubsite -p MemoryMax --value" 2>/dev/null || true)
         if [ "$max" != "infinity" ] && { [ -z "$max" ] || [ "$max" -lt "$EMBED_NEEDS" ]; }; then
             echo "STOPPED: on $HOST the service's MemoryMax is ${max:-unknown}, and Search by meaning needs 6G." >&2
-            echo "         Nothing was copied.  deploy/README.md, Search by meaning, step 1: from here," >&2
-            echo "           scp deploy/ubsite.service $HOST:/tmp/ubsite.service" >&2
-            echo "         and as root there," >&2
-            echo "           install -m0644 -o root -g root /tmp/ubsite.service /etc/systemd/system/ubsite.service" >&2
+            echo "         Nothing was copied.  The unit there is not this tree's: deploy/README.md," >&2
+            echo "         The root steps, block B's install line, and then, as root," >&2
             echo "           systemctl daemon-reload && systemctl restart ubsite" >&2
             echo "         Or UBSITE_EMBED_HOSTS=\"\" $0 ... to deploy without Search by meaning." >&2
             exit 1
@@ -281,7 +387,7 @@ ship() {
         # under $DEST.  By size, which is cheap and catches a missing or truncated
         # copy; the SHA-256s are in data/audio/<key>-files.tsv for when that is
         # not enough.  And each compact copy, under the reading's compact_root.
-        local key root want have missing
+        local key root want have missing closed
         for key in $(sqlite3 var/ub.db "SELECT key FROM audio_source ORDER BY id"); do
             root=$(sqlite3 var/ub.db "SELECT root FROM audio_source WHERE key='$key'")
             case "$root" in /*) ;; *) root="$DEST/$root" ;; esac
@@ -299,7 +405,16 @@ ship() {
                 [ "$key" = ai ] && echo "(./deploy/deploy.sh --audio copies the AI voice)" >&2
                 exit 1
             fi
-            echo "    $(echo "$want" | wc -l) files present"
+            # And readable by the user the service runs as, which is not their
+            # owner: Merritt Horn's came off the disc as 0400, the owner's
+            # alone, and were so on every host until 2026-11-29.
+            closed=$(ssh "$HOST" "find '$root' \\( -type f ! -perm -o+r -o -type d ! -perm -o+rx \\) -print 2>/dev/null | wc -l")
+            if [ "$closed" != 0 ]; then
+                echo "FAILED: on $HOST the user the service runs as cannot read $closed of the files and directories under $root." >&2
+                echo "        As their owner there:  chmod -R o+rX '$root'" >&2
+                exit 1
+            fi
+            echo "    $(echo "$want" | wc -l) files present, readable by the service"
             croot=$(sqlite3 var/ub.db "SELECT COALESCE(compact_root, '') FROM audio_source WHERE key='$key'")
             [ -n "$croot" ] || continue
             want=$(sqlite3 -separator ' ' var/ub.db \
@@ -437,43 +552,49 @@ ship() {
     echo "==> $HOST done (not restarted)"
 }
 
+# Is each host what the root steps make it?  Before the copies below, which
+# need the group and the sudoers line, and before anything is shipped.
+for HOST in $HOSTS; do
+    ready "$HOST"
+done
+
 # The quiz's board (ubsite/board.py), each site's own since 2026-11-18: the one
 # thing a site holds that readers gave it, and no build can make again.  Before
 # anything is shipped, a copy of each host's, made by SQLite's own backup on the
-# host, is brought here to var/board/, named for the host and dated; never
-# shipped back.  None from a host where nobody has joined.  (The copies named
-# quiz-<date>.db, without a host, are the VPS's, from when it kept the one
-# board for both sites.)
+# host (copy_made, above), is brought here to var/board/, named for the host
+# and dated; never shipped back.  None from a host where nobody has joined.
+# (The copies named quiz-<date>.db, without a host, are the VPS's, from when it
+# kept the one board for both sites.)
 for HOST in $HOSTS; do
-    if ssh "$HOST" "test -f $DEST/var/quiz.db"; then
+    if ssh "$HOST" "test -f $STATE/quiz.db"; then
         when="$(date +%F-%H%M%S)"
         mkdir -p "$HERE/var/board"
-        ssh "$HOST" "cd $DEST && .venv/bin/python -c 'import sqlite3; sqlite3.connect(\"var/quiz.db\").backup(sqlite3.connect(\"var/quiz-backup.db\"))'"
-        rsync -a "$HOST:$DEST/var/quiz-backup.db" "$HERE/var/board/quiz-$HOST-$when.db"
-        ssh "$HOST" "rm -f $DEST/var/quiz-backup.db"
+        copy_made "$HOST" quiz
+        rsync -a "$HOST:$STATE/quiz-backup.db" "$HERE/var/board/quiz-$HOST-$when.db"
+        ssh "$HOST" "sudo -n -u $RUNAS rm -f $STATE/quiz-backup.db"
         echo "==> $HOST's quiz board, backed up: var/board/quiz-$HOST-$when.db"
     fi
 done
 
-# The accounts (ubsite/account.py), each host's own var/user.db: who has signed
-# in there, and what each keeps.  The host backs them up itself every night, by
-# its own crontab (`python -m ubsite.account backup`; deploy/README.md,
-# Backups), and keeps those copies 29 days.  This machine is on only while it
-# is worked at, so it takes one copy off the host as it deploys, before
-# anything is shipped: made there by SQLite's own backup, as the board's is,
-# whatever build the host is running; read back here; and kept alone, the copy
-# of the deploy before going as this one comes, and this one at 29 days
-# (Makefile, accounts-prune), since Privacy says within 30.  And it says how
-# the host's own nightly copies stand, nobody watching a crontab.  None from a
-# host with no accounts.
+# The accounts (ubsite/account.py), each host's own var/state/user.db: who has
+# signed in there, and what each keeps.  The host backs them up itself every
+# night, by its own timer (deploy/ubsite-backup.timer, which runs `python -m
+# ubsite.account backup`; deploy/README.md, Backups), and keeps those copies
+# 29 days.  This machine is on only while it is worked at, so it takes one copy
+# off the host as it deploys, before anything is shipped: made there by
+# SQLite's own backup, as the board's is, whatever build the host is running;
+# read back here; and kept alone, the copy of the deploy before going as this
+# one comes, and this one at 29 days (Makefile, accounts-prune), since Privacy
+# says within 30.  And it says how the host's own nightly copies stand, nobody
+# watching a timer.  None from a host with no accounts.
 for HOST in $HOSTS; do
-    if ssh "$HOST" "test -f $DEST/var/user.db"; then
+    if ssh "$HOST" "test -f $STATE/user.db"; then
         when="$(date +%F-%H%M%S)"
         mkdir -p -m 700 "$HERE/var/accounts"
         copy="$HERE/var/accounts/user-$HOST-$when.db"
-        ssh "$HOST" "cd $DEST && umask 077 && rm -f var/user-backup.db && .venv/bin/python -c 'import sqlite3; sqlite3.connect(\"var/user.db\").backup(sqlite3.connect(\"var/user-backup.db\"))'"
-        rsync -a "$HOST:$DEST/var/user-backup.db" "$copy"
-        ssh "$HOST" "rm -f $DEST/var/user-backup.db"
+        copy_made "$HOST" user
+        rsync -a "$HOST:$STATE/user-backup.db" "$copy"
+        ssh "$HOST" "sudo -n -u $RUNAS rm -f $STATE/user-backup.db"
         chmod 600 "$copy"
         # Read back, as it lies: an untested backup is a rumour.
         .venv/bin/python -c 'import sqlite3, sys
@@ -483,9 +604,11 @@ if s != "ok": sys.exit("the copy of the accounts does not read back whole: " + s
 print("    read back whole:", c.execute("SELECT COUNT(*) FROM user").fetchone()[0], "accounts")' "$copy"
         find "$HERE/var/accounts" -name "user-$HOST-*.db*" ! -name "$(basename "$copy")" -type f -delete
         echo "==> $HOST's accounts, backed up: var/accounts/$(basename "$copy")"
-        last="$(ssh "$HOST" "ls -t $DEST/var/accounts/user-*.db 2>/dev/null | head -1")"
-        if [ -z "$last" ] || [ -n "$(ssh "$HOST" "find '$last' -mtime +1 2>/dev/null")" ]; then
-            echo "==> WARNING: $HOST has made no nightly copy of its accounts since ${last:-it had any}: see its crontab (deploy/README.md, Backups)"
+        # The nightly copies are the service's user's alone, 0600 in a
+        # directory of 0700, so they are listed as that user.
+        last="$(ssh "$HOST" "sudo -n -u $RUNAS sh -c 'ls -t $STATE/accounts/user-*.db 2>/dev/null | head -1'")"
+        if [ -z "$last" ] || [ -n "$(ssh "$HOST" "sudo -n -u $RUNAS find '$last' -mtime +1 2>/dev/null")" ]; then
+            echo "==> WARNING: $HOST has made no nightly copy of its accounts since ${last:-it had any}: see its timer, systemctl list-timers ubsite-backup.timer (deploy/README.md, Backups)"
         else
             echo "    $HOST's own nightly copy: $(basename "$last")"
         fi

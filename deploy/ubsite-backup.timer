@@ -1,0 +1,17 @@
+# Install as root:root 0644 at /etc/systemd/system/ubsite-backup.timer, and
+# enable it: deploy/README.md, The root steps.
+#
+# Every night at 03:17, the host's own time, ubsite-backup.service copies the
+# accounts. Persistent: a host that was off at that hour makes its copy as it
+# comes up. `systemctl list-timers ubsite-backup.timer` says when it last ran
+# and when it runs next.
+
+[Unit]
+Description=The Urantia Book — the accounts copied for safekeeping, every night
+
+[Timer]
+OnCalendar=*-*-* 03:17:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

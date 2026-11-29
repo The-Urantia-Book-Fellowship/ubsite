@@ -3,7 +3,7 @@
 Server-side, so a page carries nothing for it: no script, no cookie, no consent
 banner.  `Counter` is a pure ASGI middleware.  After each response it puts one
 tuple on a queue, which costs a few microseconds and does no I/O.  A thread in
-each worker (`Recorder`) drains the queue into var/visits.db every couple of
+each worker (`Recorder`) drains the queue into var/state/visits.db every couple of
 seconds, and that is where the work is done:
 
   - the address is looked up in DB-IP's City Lite (`make geoip`) for country,
@@ -32,8 +32,10 @@ import threading
 import time
 from urllib.parse import urlsplit, urlunsplit
 
+from ubsite.state import STATE
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-VISITS = ROOT / "var" / "visits.db"
+VISITS = STATE / "visits.db"
 GEOIP = ROOT / "var" / "geoip" / "dbip-city-lite.mmdb"
 SCHEMA = pathlib.Path(__file__).with_name("visits.sql")
 

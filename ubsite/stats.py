@@ -1,4 +1,4 @@
-"""The private /stats page: what var/visits.db says, for the site's owner.
+"""The private /stats page: what var/state/visits.db says, for the site's owner.
 
 ubsite/visits.py records facts.  This derives the rest at report time: whether
 a user agent is a person's browser, a crawler or a link preview; what kind of
@@ -14,8 +14,9 @@ site and reads the stylesheet from its copy), and its user agent is no known
 bot.  A page a browser reads from its copy never reaches the server, and is
 not counted (Tigran, 2026-11-10).
 
-The page is behind HTTP Basic auth, against an scrypt hash in var/stats.passwd
-(`python -m ubsite.stats passwd`).  Without that file /stats does not exist.
+The page is behind HTTP Basic auth, against an scrypt hash in
+var/state/stats.passwd (`python -m ubsite.stats passwd`, run as the user the
+site runs as).  Without that file /stats does not exist.
 """
 
 from __future__ import annotations
@@ -34,9 +35,10 @@ import sys
 from collections import Counter, defaultdict
 from urllib.parse import parse_qs, urlsplit
 
-from ubsite.visits import ROOT, VISITS
+from ubsite.state import STATE
+from ubsite.visits import VISITS
 
-PASSWD = ROOT / "var" / "stats.passwd"
+PASSWD = STATE / "stats.passwd"
 PERIODS = {"1": 1, "7": 7, "30": 30, "90": 90, "all": 0}
 
 

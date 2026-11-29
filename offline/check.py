@@ -22,7 +22,7 @@ Node runs static/offline-core.js on the copy, as the service worker does
     old address, a section's page with /compare after it, which goes to the
     page's own since Compare became a setting (2026-11-08);
   - search: every query in tests/fixtures/offline-queries.txt and every one a
-    reader has typed into this machine's dev server (var/visits.db), in each of
+    reader has typed into this machine's dev server (var/state/visits.db), in each of
     its lists and a page past the first, byte for byte with app.search();
   - every link in every stored page lands somewhere the copy answers.
 
@@ -57,7 +57,7 @@ def _sha(b: bytes) -> str:
 
 def queries() -> list[str]:
     qs = [q for q in QUERIES.read_text(encoding="utf-8").splitlines() if q and not q.startswith("# ")]
-    visits = ROOT / "var" / "visits.db"
+    visits = ROOT / "var" / "state" / "visits.db"
     if visits.exists():
         con = sqlite3.connect(f"file:{visits}?mode=ro", uri=True)
         for (raw,) in con.execute("SELECT DISTINCT query FROM view WHERE path='/search' AND query IS NOT NULL"):

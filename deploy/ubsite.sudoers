@@ -1,9 +1,21 @@
 # Install as root:root 0440 at /etc/sudoers.d/ubsite:
 #
-#     sudo install -m0440 -o root -g root deploy/ubsite.sudoers /etc/sudoers.d/ubsite
+#     visudo -cf deploy/ubsite.sudoers
+#     install -m0440 -o root -g root deploy/ubsite.sudoers /etc/sudoers.d/ubsite
 #
 # This is what makes every LATER deploy password-free. It grants three verbs on
-# one unit and nothing else -- no daemon-reload, no nginx, no other service.
+# one unit and nothing else of root's -- no daemon-reload, no nginx, no other
+# service.
 tigran ALL=(root) NOPASSWD: /usr/bin/systemctl restart ubsite, \
                             /usr/bin/systemctl start ubsite, \
                             /usr/bin/systemctl stop ubsite
+
+# And anything as `ubsite`, the user the service runs as (since 2026-11-29),
+# which owns what the site writes, var/state, and nothing else: so that
+# deploy.sh can copy the board and the accounts off the host before it ships,
+# and the commands that write there can be run (python -m ubsite.account
+# setup|grant|revoke|remove, ubsite.board hide|show|rename, ubsite.stats
+# passwd). No power is added by it: the deploying user already owns the code
+# that `ubsite` runs. A rule with no pattern for arguments on purpose, which
+# sudo-rs, Ubuntu 26.04's sudo, does not take in any case.
+tigran ALL=(ubsite) NOPASSWD: ALL

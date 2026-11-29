@@ -6,7 +6,7 @@ site answers for its own board and no other origin's page may use (Tigran,
 2026-11-18: one board on the main site before, asked across origins); what the
 file keeps and does not; and a backup made as deploy.sh makes it, read back.
 Each test has a board of its own in a temporary directory: nothing here writes
-var/quiz.db.
+var/state/quiz.db.
 """
 
 import asyncio

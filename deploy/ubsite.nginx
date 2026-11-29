@@ -22,8 +22,8 @@ limit_req_zone $binary_remote_addr zone=ubsite_meaning:10m rate=20r/m;
 
 # Where nginx keeps the offline copy's chunks it has sent once (the location
 # for /offline/c/ below).  The directory is nginx's own, made by it as it
-# starts (and by `nginx -t`): it cannot read ~/ubsite/var, the home directory
-# being closed to www-data, and nothing there changes for this.  It makes the
+# starts (and by `nginx -t`): it cannot read the site's own tree, which is
+# closed to www-data, and nothing there changes for this.  It makes the
 # last level of the path only, which is why this is not /var/cache/nginx/…,
 # a directory neither host has.  Two things keep it from growing, both the
 # work of nginx's cache manager: a chunk nobody has asked for in 60 days is

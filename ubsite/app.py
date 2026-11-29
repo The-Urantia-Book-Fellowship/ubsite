@@ -1262,7 +1262,7 @@ def healthz():
 def stats_page(request: Request, days: str = "30", me: str = ""):
     """Who visits, from where, and what they read: the owner's page.
 
-    Behind HTTP Basic auth (ubsite/stats.py); without var/stats.passwd it does
+    Behind HTTP Basic auth (ubsite/stats.py); without its stats.passwd it does
     not exist.  It marks the browser that opens it with the cookie ub_me=1, so
     that the owner's own reading is not counted; ?me=count says count it after
     all (ub_me=0), and ?me=skip goes back.
@@ -2411,7 +2411,7 @@ async def quiz_board_answers(request: Request):
 # under /account is the server's alone: never in the offline copy, which the
 # worker leaves to the network (sw.js), never counted (visits.py), never kept
 # by a browser or a proxy, and none says where its reader came from or goes.
-# With no var/account.toml the site has no accounts, and all of them are 404.
+# With no account.toml (account.py CONF) the site has no accounts, and all of them are 404.
 
 ACCT_HEAD = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex", "Referrer-Policy": "no-referrer"}
 ACCT_BODY = 1024              # nginx's own limit for the site (deploy/ubsite.nginx)

@@ -17,12 +17,12 @@ what Google said waits ten minutes in `pending` meanwhile.  A session is 256
 random bits in a cookie, kept here only as its SHA-256, as the quiz's board
 keeps a browser's token.
 
-Kept, in var/user.db: Google's id for the account, the address, the name, the
+Kept, in var/state/user.db: Google's id for the account, the address, the name, the
 account's picture, when it was made and last used, which terms were agreed to
 and when; each session's hash and times; and the features given to some
 accounts and not to all (`allow`), set from the host's command line.  No IP
-address, nothing about the device, and nothing joined to var/visits.db, whose
-counter skips every address under /account (visits.py).  Deleting an account
+address, nothing about the device, and nothing joined to the visit counter's
+record, which skips every address under /account (visits.py).  Deleting an account
 removes all of it, the bytes too (secure_delete, and the journal emptied).
 
 The picture (Tigran, 2026-11-18: "we will need the profile photo as well, of
@@ -36,8 +36,9 @@ fetched costs no sign-in.
 
 Each site keeps its own (Tigran, 2026-11-18), as each keeps its own quiz
 board.  The site's secrets are not in the repository nor in the unit: they are
-var/account.toml on each host, mode 0600, as var/stats.passwd is, written by
-`python -m ubsite.account setup`; with no such file a site has no accounts,
+var/state/account.toml on each host, mode 0600, as stats.passwd beside it is,
+written by `python -m ubsite.account setup`, run as the user the site runs as
+(state.py); with no such file a site has no accounts,
 and every address under /account answers 404.  The file also names the site's
 own origin, from which the callback's address, the Origin a POST must carry
 and the cookies' names all come: never from the Host a request names.
@@ -62,9 +63,11 @@ anything else by which arrived first.  A thing removed is a row too, so that
 it is removed everywhere.
 
 The accounts are the one thing on a host that no build can make again, so
-they are backed up where they are, every night, by the host's own crontab
-(`python -m ubsite.account backup`, backup() below): a copy beside them in
-var/accounts/, read back, and every copy 29 days old deleted, which is how
+they are backed up where they are, every night, by the host's own timer
+(deploy/ubsite-backup.timer, since 2026-11-29; the crontab of the user the
+site ran as before), which runs `python -m ubsite.account backup`, backup()
+below: a copy beside them in var/state/accounts/, read back, and every copy 29
+days old deleted, which is how
 Privacy's "deleted within 30 days" is kept, by a machine that is always on.
 """
 
@@ -88,10 +91,11 @@ import urllib.parse
 import urllib.request
 
 from ubsite import settings
+from ubsite.state import STATE
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-CONF = pathlib.Path(os.environ.get("UB_ACCOUNT_CONF", ROOT / "var" / "account.toml"))
-DB = pathlib.Path(os.environ.get("UB_USER_DB", ROOT / "var" / "user.db"))
+CONF = pathlib.Path(os.environ.get("UB_ACCOUNT_CONF", STATE / "account.toml"))
+DB = pathlib.Path(os.environ.get("UB_USER_DB", STATE / "user.db"))
 UB_DB = ROOT / "var" / "ub.db"   # the book: a bookmark is a paragraph of it
 
 # The terms a reader agrees to as an account is made, by the day they last
@@ -204,7 +208,7 @@ class Refused(Exception):
 
 
 class Config:
-    """var/account.toml: the site's own origin and Google's client."""
+    """var/state/account.toml: the site's own origin and Google's client."""
 
     def __init__(self, origin: str, client_id: str, client_secret: str,
                  auth_uri: str = AUTH_URI, token_uri: str = TOKEN_URI, issuers: tuple = ISSUERS,
@@ -794,7 +798,7 @@ class Accounts:
 
     # ---- kept safe ------------------------------------------------------------------
     def backup(self, now: float | None = None) -> dict | None:
-        """A copy of the accounts beside them, var/accounts/user-<date>.db,
+        """A copy of the accounts beside them, accounts/user-<date>.db,
         made by SQLite's own backup, so that it is whole whatever the site is
         writing meanwhile, and read back, since an untested backup is a
         rumour; then every copy KEEP_DAYS old deleted.  Its own reader's
@@ -911,7 +915,7 @@ def accounts() -> Accounts:
 
 def setup(path: pathlib.Path) -> None:
     """Ask for the site's origin and Google's client, and write them where
-    only this user can read them: var/, which no deploy touches."""
+    only this user can read them: var/state/, which no deploy touches."""
     print("Signing in with Google, for this host.  From Google Cloud's console, Google Auth Platform, Clients:")
     origin = input("  this site's own origin (https://ubsite.example.org, or http://localhost:8130): ").strip().rstrip("/")
     client_id = input("  client ID: ").strip()

@@ -20,7 +20,7 @@ own, of the board or of anything.
 Playwright is in .venv as a dev requirement and drives the system's Chrome.
 It runs the app itself on 127.0.0.1:8141 and :8142 with the visit counter off,
 no offline copy, and each board in a temporary directory: it leaves the dev
-server and var/quiz.db alone.  Not a gate: tests/test_board.py and
+server and var/state/quiz.db alone.  Not a gate: tests/test_board.py and
 tests/test_quiz.py hold the static facts.
 """
 
@@ -297,7 +297,7 @@ def main() -> int:
         servers = []
         try:
             for name, base in (("a", A), ("b", B)):
-                # Each site's board beside it, as var/quiz.db is on a host.
+                # Each site's board beside it, as var/state/quiz.db is on a host.
                 env = dict(os.environ, UB_VISITS="off", UB_MEANING="off", UB_BOARD_DB=str(tmp / name / "quiz.db"))
                 servers.append(subprocess.Popen(
                     [str(ROOT / ".venv" / "bin" / "python"), "-c", SERVE, str(ROOT / "var" / "no-offline-copy"),

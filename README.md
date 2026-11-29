@@ -1,6 +1,6 @@
 # ubsite
 
-The Uversa Press text of *The Urantia Book* read together with the Uversa Press index, live at **https://ubsite.ddns.net** (pi5) and **https://ubsite.sigmaai.au** (the VPS behind sigmaai.au), the same build on both.
+The Uversa Press text of *The Urantia Book* read together with the Uversa Press index, live at **https://ubsite.sigmaai.au** (the VPS behind sigmaai.au), the main site, and at **https://ubsite.ddns.net** (pi5, which is not deployed to since 2026-11-24 and keeps the build of that day until the host that takes that site over is installed).
 
 This file is the operating manual: how to bring the site up to date when its sources change, and how to deploy it. For how it is built, read [`ARCHITECTURE.md`](ARCHITECTURE.md), and for why, [`DECISIONS.md`](DECISIONS.md); [`CLAUDE.md`](CLAUDE.md) is where to start, with the rules and the traps. For where it is going, read [`ROADMAP.md`](ROADMAP.md). The one-time root setup on each host (the unit, the certificate, nginx, sudoers) is in [`deploy/README.md`](deploy/README.md). It is done on both and need not be repeated.
 
@@ -8,7 +8,7 @@ This file is the operating manual: how to bring the site up to date when its sou
 
 ## The one idea
 
-**The site shows `var/ub.db`, and nothing else.** That file is built on this machine from three sibling repositories and shipped to the two hosts, pi5 and the VPS behind sigmaai.au. Nothing updates by itself. When the index session commits a correction, the site carries it only after someone rebuilds and deploys. Until then, a paragraph can stand with nothing beside it while the index plainly cites it.
+**The site shows `var/ub.db`, and nothing else.** That file is built on this machine from three sibling repositories and shipped to its hosts, the VPS behind sigmaai.au first among them. Nothing updates by itself. When the index session commits a correction, the site carries it only after someone rebuilds and deploys. Until then, a paragraph can stand with nothing beside it while the index plainly cites it.
 
 `/healthz` gives each commit the database was built from, and whether a source was dirty (the footer gave their dates until 2026-10-18).
 
@@ -185,23 +185,25 @@ A release is a tag on `main`. Put a heading `## [X.Y.Z] - YYYY-MM-DD` under `## 
 ### 6. Deploy
 
 ```
-./deploy/deploy.sh               # rebuild + check here, ship code and database to both hosts, restart each
-./deploy/deploy.sh sigmaai.au    # the same, to one host (pi5 or sigmaai.au)
+./deploy/deploy.sh               # rebuild + check here, ship code and database to every host, restart each
+./deploy/deploy.sh sigmaai.au    # the same, to one host
 ./deploy/deploy.sh --no-data     # code or templates only; leave the hosts' databases alone
 ./deploy/deploy.sh --audio       # also copy the AI voice first, after `make tts` changed it
 ./deploy/deploy.sh --allow-dirty # ship a database built from uncommitted press files, which it otherwise refuses
 ```
 
-The script builds once, then does the rest for each host in turn, pi5 then sigmaai.au, and stops at the first that fails:
+On a host the site runs as a user of its own, `ubsite`, which owns what the service writes, `var/state/`, and nothing else (since 2026-11-29); the script logs in as the deploying user, who owns the code. Everything of the site's there is under `/home/ubsite/srv`: the tree, `app`, the staged copy beside it, `app.next`, and uv's Python and cache. `deploy/README.md` has the layout and the steps that need root.
+
+The script builds once, asks of each host whether it is what those root steps make it (the user, the directories, the unit running as that user in the tree it deploys to), copies the quiz's board and the accounts off it, and then does the rest for each host in turn, stopping at the first that fails:
 
 1. runs `make data`, `make check` and `make offline` again, so a deploy never ships an unchecked database or offline copy, refuses a database built from uncommitted press files (`python -m build dirty`, unless `--allow-dirty`), copies the recordings' compact copy (`var/audio/compact/`, 1.85 GB the first time, nothing after) and checks that the host holds every recording the database serves, and every compact copy, at the path and size it records;
-2. rsyncs the code to `<host>:/home/tigran/ubsite.next`, beside the live tree, without `.git`, `.venv`, `var/` or `export/`, nor any file git neither tracks nor ignores, such as a draft beside the code or an editor's swap file;
-3. copies `var/geoip/dbip-city-lite.mmdb` when `make geoip` has changed it (the visit counter's places; see [Visits](#visits)), and runs `uv pip sync` in the host's venv against the requirements staged in `ubsite.next`;
-4. ships the offline copy, its chunks before the manifest that names them, pruning chunks that neither it nor the manifest before it names (see [Work offline](#work-offline)); then `var/ub.db`, last, as `ub.db.new`, `mv`d into place, so a half-copied file is never the one being served; and only then copies the staged code into `/home/tigran/ubsite`, on the host, the moment before the restart (since 2026-11-09: until then the code went live first, and the old process drew the new templates for as long as the rest took);
-5. runs `sudo systemctl restart ubsite`. This is password-free: the sudoers drop-in from `deploy/README.md` step 4 allows exactly that and nothing else;
-6. polls `/healthz` for 30 s, and prints the unit's status if it never reports ok.
+2. rsyncs the code to `<host>:/home/ubsite/srv/app.next`, beside the live tree, without `.git`, `.venv`, `var/` or `export/`, nor any file git neither tracks nor ignores, such as a draft beside the code or an editor's swap file, nor this machine's plans (`.claude/`);
+3. copies `var/geoip/dbip-city-lite.mmdb` when `make geoip` has changed it (the visit counter's places; see [Visits](#visits)), and runs `uv pip sync` in the host's venv against the requirements staged in `app.next`, the venv's interpreter being uv's own Python kept in `/home/ubsite/srv/python`, where the user the service runs as can run it;
+4. ships the offline copy, its chunks before the manifest that names them, pruning chunks that neither it nor the manifest before it names (see [Work offline](#work-offline)); then `var/ub.db`, last, as `ub.db.new`, `mv`d into place, so a half-copied file is never the one being served; and only then copies the staged code into `/home/ubsite/srv/app`, on the host, the moment before the restart (since 2026-11-09: until then the code went live first, and the old process drew the new templates for as long as the rest took), and stops if anything in the tree is closed to the user that must read it;
+5. runs `sudo systemctl restart ubsite`. This is password-free: the sudoers drop-in from `deploy/README.md` (block B) allows that, and a command run as `ubsite`, and nothing else;
+6. polls `/healthz` for a minute, and prints the unit's status if it never reports ok.
 
-It takes about a minute and a half, mostly the rebuild and the gates. The big copies to pi5 go over its fast link, `pi5f`; to sigmaai.au, over the internet. The script refuses to run on a host against its own live tree.
+It takes about a minute and a half, mostly the rebuild and the gates. The big copies to sigmaai.au go over the internet; a host at home has a fast link of its own (`van`'s is `vanf`). The script refuses to run on a host against its own live tree.
 
 ### 7. Verify live
 
@@ -296,16 +298,16 @@ Boson's licence requires its acknowledgment, "This audio was created with Boson 
 
 ## Visits
 
-The site counts its visitors itself, server-side, so a page carries nothing for it: no script, and no cookie for readers. `ubsite/visits.py` is an ASGI middleware that notes each request on a queue and goes on. A thread in each worker writes the queue to **`var/visits.db`** every two seconds, kept apart from `ub.db` so that a deploy never touches it. Each address is placed (country, region, city) and hashed with a salt that is replaced every UTC day, and then dropped. **No IP address is stored.** The cost to a page is lost in the noise: on the development machine a section page took a median 3.75 ms with it on and 3.76 ms with it off.
+The site counts its visitors itself, server-side, so a page carries nothing for it: no script, and no cookie for readers. `ubsite/visits.py` is an ASGI middleware that notes each request on a queue and goes on. A thread in each worker writes the queue to **`var/state/visits.db`** every two seconds, kept apart from `ub.db`, with the rest of what the service writes (`ubsite/state.py`), so that a deploy never touches it. Each address is placed (country, region, city) and hashed with a salt that is replaced every UTC day, and then dropped. **No IP address is stored.** The cost to a page is lost in the noise: on the development machine a section page took a median 3.75 ms with it on and 3.76 ms with it off.
 
 The numbers are on **`/stats`**, behind a password:
 
 ```
 make geoip                                # DB-IP City Lite -> var/geoip/ (monthly; deploy ships it)
-ssh pi5 'cd ~/ubsite && .venv/bin/python -m ubsite.stats passwd'   # prints a password, once
+ssh sigmaai.au 'cd /home/ubsite/srv/app && sudo -u ubsite .venv/bin/python -m ubsite.stats passwd'   # prints a password, once
 ```
 
-Each host counts its own visitors, in its own `var/visits.db`, and has its own `/stats`. The VPS has a copy of pi5's `var/stats.passwd`, so one password opens both. Without `var/stats.passwd`, `/stats` is a 404. The browser that logs in gets the cookie `ub_me=1`, and its own visits stop counting; the page has a link to count them again. The page shows:
+Each host counts its own visitors, in its own `var/state/visits.db`, and has its own `/stats`. The VPS has a copy of pi5's `stats.passwd`, so one password opens both. Without `var/state/stats.passwd`, `/stats` is a 404. On a host both are the files of the user the service runs as, so the command above is run as that user. The browser that logs in gets the cookie `ub_me=1`, and its own visits stop counting; the page has a link to count them again. The page shows:
 
 - visits per day;
 - countries and their cities;
@@ -375,7 +377,7 @@ A site may also ask for **a passage or a paper by reference**: `/api/v1/paragrap
 - **`build/versions.py`** makes the versions. `ub.db` remembers no earlier build, so the history is a ledger in **`data/text/`**, checked in and append-only like `data/slugs.tsv`. A build that changes anything a site receives appends a version; one that changes nothing, which is almost every press commit, does not. The ledger is written only after the build passes, and `check_db` requires that it describes the database.
 - **`build/foundation.py`** gives every paragraph and section the Urantia Foundation's reference, `uf_ref`, beside ours. It reads them from the Foundation's own HTML (SRT v1.22, a zip in the press repo). The two numberings differ in 106 paragraphs, and sites join their translations by the Foundation's. Both number the ACKNOWLEDGMENT 0:12.10, though the Foundation prints no number beside it. The differences must be exactly the runs in `tests/known-uf-refs.tsv`, or the build fails.
 - **`ubsite/api.py`** only selects the stored records and concatenates them. Each worker keeps each reply gzipped, so the whole text is compressed once per deploy. Replies carry an ETag (a site that is up to date gets a 304) and `Access-Control-Allow-Origin: *`.
-- **Calls are counted apart from page views**, in `api_call` in `var/visits.db`. `/stats` lists each caller by its User-Agent, which `/api` asks every site to set to its own name.
+- **Calls are counted apart from page views**, in `api_call` in `var/state/visits.db`. `/stats` lists each caller by its User-Agent, which `/api` asks every site to set to its own name.
 - **The licence:** the English text is public domain; credit is requested, not required (Tigran, 2026-10-11). The edition as a whole, with its index, is CC BY-NC-SA 4.0, as `/api` and every page's footer say (Tigran, 2026-10-14).
 - **nginx** rate-limits `/api/` per address, with a burst of 5. The limit is 40 a minute while the first sites are built against the API, and is to come down to 10, since a syncing site needs one request a day. Every machine on this LAN shares one public address, and so one bucket.
 

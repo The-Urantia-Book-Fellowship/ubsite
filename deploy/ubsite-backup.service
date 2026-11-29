@@ -1,0 +1,60 @@
+# Install as root:root 0644 at /etc/systemd/system/ubsite-backup.service, with
+# ubsite-backup.timer, which starts it every night: deploy/README.md, The root
+# steps.
+#
+# The accounts (ubsite/account.py, var/state/user.db) are the one thing on a
+# host that no build makes again, and the host copies them itself, being the
+# machine that is always on: `python -m ubsite.account backup` makes a copy
+# beside them, var/state/accounts/user-<date>.db, by SQLite's own backup, reads
+# it back, and deletes every copy 29 days old, which is how Privacy's "deleted
+# within 30 days" is kept. One line to the journal each night:
+# journalctl -u ubsite-backup.
+#
+# A system timer since 2026-11-29, when the site came to run as a user of its
+# own, which has no crontab and no login; the login user's crontab before
+# (DECISIONS.md, Accounts). On a host with no accounts it says so and ends.
+
+[Unit]
+Description=The Urantia Book — the accounts copied for safekeeping
+
+[Service]
+Type=oneshot
+User=ubsite
+Group=ubsite
+WorkingDirectory=/home/ubsite/srv/app
+ExecStart=/home/ubsite/srv/app/.venv/bin/python -m ubsite.account backup
+
+# It copies a file to the directory beside it, and speaks to no one.
+PrivateNetwork=yes
+
+# ---- the sandbox: ubsite.service's, line for line (tests/test_deploy.py) ----
+NoNewPrivileges=yes
+UMask=0027
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+BindReadOnlyPaths=/home/ubsite/srv
+BindPaths=/home/ubsite/srv/app/var/state
+ReadWritePaths=/home/ubsite/srv/app/var/state
+# What else a host keeps outside /home that is none of this service's: on the
+# VPS, urantia-library, whose secrets any user there can read. Ignored where
+# there is no such directory.
+InaccessiblePaths=-/Books
+# Of /proc, its own processes only.
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallArchitectures=native

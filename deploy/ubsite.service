@@ -1,12 +1,12 @@
-# Install as root:root 0644 at /etc/systemd/system/ubsite.service.
-#
-#     sudo cp deploy/ubsite.service /etc/systemd/system/
-#     sudo systemctl daemon-reload
-#     sudo systemctl enable --now ubsite
+# Install as root:root 0644 at /etc/systemd/system/ubsite.service, with
+# ubsite-backup.service and ubsite-backup.timer beside it: deploy/README.md,
+# The root steps, which also make the user and the directories named here.
 #
 # This is a PUBLIC service. It is bound to loopback so nginx is the only door,
-# and it is hardened further than libnodes and urantia-library for the same
-# reason.
+# and it runs as a user of its own, `ubsite`, which owns what the service
+# writes and nothing else (since 2026-11-29; as the login user, from that
+# user's home, before). The code and everything a deploy ships are the
+# deploying user's: the service cannot change what it runs.
 
 [Unit]
 Description=The Urantia Book — the annotated reader
@@ -15,16 +15,16 @@ Wants=network-online.target
 
 [Service]
 Type=exec
-User=tigran
-Group=tigran
-WorkingDirectory=/home/tigran/ubsite
+User=ubsite
+Group=ubsite
+WorkingDirectory=/home/ubsite/srv/app
 
 # No --reload: that is a development watcher. Two workers on four cores leaves
 # headroom for the other two services; one would saturate the link anyway.
 # No access log: uvicorn's wrote each request to the journal, with the reader's
 # address (it trusts nginx's X-Forwarded-For) and what they searched for, where
 # the site promises that no IP address is kept (visits.py; review, 2026-11-09).
-ExecStart=/home/tigran/ubsite/.venv/bin/uvicorn ubsite.app:app \
+ExecStart=/home/ubsite/srv/app/.venv/bin/uvicorn ubsite.app:app \
     --host 127.0.0.1 --port 8130 --workers 2 --loop uvloop --http httptools \
     --no-access-log
 
@@ -58,19 +58,52 @@ Environment=ORT_DISABLE_TELEMETRY=1
 # before it ships the model, and stops where it is under 6G.
 MemoryMax=6G
 
-# The service reads a database and writes sockets. It needs nothing else.
+# What systemctl status then says of it, beside its memory and CPU: bytes read
+# and written, and bytes in and out over the network.
+IOAccounting=yes
+IPAccounting=yes
+
+# ---- the sandbox: ubsite-backup.service has every line of it, the same
+# (tests/test_deploy.py) -------------------------------------------------------
+#
+# The service reads a database and writes sockets, and what it keeps for
+# itself it writes in one directory, var/state (ubsite/state.py). It needs
+# nothing else, and sees little else: every home is hidden under an empty
+# file system, the login user's among them, and of /home only its own tree is
+# put back, read-only, with the interpreter the venv runs (deploy.sh keeps
+# uv's Python in srv/python for that reason) and the one directory it writes.
+# The user it runs as could read none of the rest in any case; this is the
+# second lock, and it covers what is world-readable too.
 NoNewPrivileges=yes
+UMask=0027
 PrivateTmp=yes
+PrivateDevices=yes
 ProtectSystem=strict
-ProtectHome=read-only
-ReadWritePaths=/home/tigran/ubsite/var
+ProtectHome=tmpfs
+BindReadOnlyPaths=/home/ubsite/srv
+BindPaths=/home/ubsite/srv/app/var/state
+ReadWritePaths=/home/ubsite/srv/app/var/state
+# What else a host keeps outside /home that is none of this service's: on the
+# VPS, urantia-library, whose secrets any user there can read. Ignored where
+# there is no such directory.
+InaccessiblePaths=-/Books
+# Of /proc, its own processes only.
+ProtectProc=invisible
 ProtectKernelTunables=yes
 ProtectKernelModules=yes
+ProtectKernelLogs=yes
 ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
 RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
 CapabilityBoundingSet=
 SystemCallFilter=@system-service
+SystemCallArchitectures=native
 
 [Install]
 WantedBy=multi-user.target

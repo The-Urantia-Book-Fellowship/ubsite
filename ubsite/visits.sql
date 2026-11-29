@@ -1,4 +1,4 @@
--- var/visits.db: what the visit counter (ubsite/visits.py) records.
+-- var/state/visits.db: what the visit counter (ubsite/visits.py) records.
 --
 -- Facts only.  ubsite/stats.py derives the rest at report time -- what kind of
 -- page a path is, which referrers are external, which agents are bots, which

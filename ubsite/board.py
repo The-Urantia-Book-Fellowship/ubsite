@@ -17,15 +17,16 @@ taken once, letters, digits, spaces and . - ' only, 1 to 32 of them, compared
 as NFKC case-folded; one that should not be there is hidden from the host's
 command line (`python -m ubsite.board`), its line and its name kept.  Kept:
 the name, the token's hash, the answers, the server's times.  No IP address,
-no cookie, nothing about the device, and nothing joined to var/visits.db.
+no cookie, nothing about the device, and nothing joined to the visit counter's
+record (visits.py).
 
 Each site keeps its own (Tigran, 2026-11-18): a page asks its own site, at
 /quiz/board/..., and no other origin's page is answered.  From 2026-10-28
 until then there was one board, on the main site, which the other site's pages
 sent to across origins, and a reader who could open one site and not the other
-had no board.  var/quiz.db is made by the first accepted write, on whichever
-host; deploy.sh never ships it, and brings a copy back from each host on each
-deploy.
+had no board.  var/state/quiz.db is made by the first accepted write, on
+whichever host; deploy.sh never ships it, and brings a copy back from each host
+on each deploy.
 """
 
 from __future__ import annotations
@@ -41,8 +42,10 @@ import threading
 import time
 import unicodedata
 
+from ubsite.state import STATE
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-DB = pathlib.Path(os.environ.get("UB_BOARD_DB", ROOT / "var" / "quiz.db"))
+DB = pathlib.Path(os.environ.get("UB_BOARD_DB", STATE / "quiz.db"))
 UB_DB = ROOT / "var" / "ub.db"
 MAX_BODY = 16 * 1024
 MAX_ANSWERS = 2000
@@ -267,7 +270,7 @@ def main(argv: list[str]) -> int:
         if argv == ["list"]:
             con = b._con(False)
             if con is None:
-                print("no board here: var/quiz.db has never been written")
+                print(f"no board here: {b.path} has never been written")
                 return 0
             for i, name, joined, hidden, n in con.execute(
                     "SELECT l.id, l.name, l.joined, l.hidden, COUNT(a.question) FROM line l"

@@ -17,7 +17,7 @@ before.
 
     .venv/bin/python tools/account_e2e.py        (after make data)
 
-Google is a stand-in on this machine: its two endpoints, which var/account.toml
+Google is a stand-in on this machine: its two endpoints, which var/state/account.toml
 may name for this (account.py config), the first sending the browser straight
 back with a code and the second answering the code with a token, after
 checking PKCE's verifier against the challenge it was sent.  Playwright is in
