@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Push ubsite to its hosts and restart it there: the VPS behind sigmaai.au
-# (ubsite.sigmaai.au), reached by that name, and whichever others $HOSTS names.
-# Each deploy gives every host the same build.  (pi5, ubsite.ddns.net, is not
-# deployed to since 2026-11-24: the host that takes that site over is named
-# here when it is installed.)
+# (ubsite.sigmaai.au), reached by that name, and van, at home (ubsite.ddns.net,
+# since 2026-11-29; pi5 before, last deployed to on 2026-11-23).  Each deploy
+# gives every host the same build.
 #
 #   ./deploy/deploy.sh                 build the database here, ship it to every host, restart
 #   ./deploy/deploy.sh sigmaai.au      the same, to that host alone
@@ -28,11 +27,11 @@
 # deploy/README.md and are not run from here -- see that file for why.
 set -euo pipefail
 
-HOSTS="${UBSITE_HOSTS:-sigmaai.au}"
+HOSTS="${UBSITE_HOSTS:-sigmaai.au van}"
 # The hosts that answer Search by meaning (ubsite/meaning.py): the model, 2.3
 # GB, and var/embed.db go to these alone, and each must give the service 6G
 # (deploy/ubsite.service MemoryMax; deploy/README.md).
-EMBED_HOSTS="${UBSITE_EMBED_HOSTS:-sigmaai.au}"
+EMBED_HOSTS="${UBSITE_EMBED_HOSTS:-sigmaai.au van}"
 EMBED_NEEDS=6442450944                          # 6G, in bytes, as systemctl says it
 # Everything of the site's on a host is under $BASE, which is the deploying
 # user's: the tree the unit runs ($DEST), the staged copy beside it, uv's

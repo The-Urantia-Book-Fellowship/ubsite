@@ -1,6 +1,6 @@
 # ubsite
 
-The Uversa Press text of *The Urantia Book* read together with the Uversa Press index, live at **https://ubsite.sigmaai.au** (the VPS behind sigmaai.au), the main site, and at **https://ubsite.ddns.net** (pi5, which is not deployed to since 2026-11-24 and keeps the build of that day until the host that takes that site over is installed).
+The Uversa Press text of *The Urantia Book* read together with the Uversa Press index, live at **https://ubsite.sigmaai.au** (the VPS behind sigmaai.au), the main site, and at **https://ubsite.ddns.net** (van, a machine at home, since 2026-11-29; pi5 until then).
 
 This file is the operating manual: how to bring the site up to date when its sources change, and how to deploy it. For how it is built, read [`ARCHITECTURE.md`](ARCHITECTURE.md), and for why, [`DECISIONS.md`](DECISIONS.md); [`CLAUDE.md`](CLAUDE.md) is where to start, with the rules and the traps. For where it is going, read [`ROADMAP.md`](ROADMAP.md). The one-time root setup on each host (the unit, the certificate, nginx, sudoers) is in [`deploy/README.md`](deploy/README.md). It is done on both and need not be repeated.
 
@@ -307,7 +307,7 @@ make geoip                                # DB-IP City Lite -> var/geoip/ (month
 ssh sigmaai.au 'cd /home/ubsite/srv/app && sudo -u ubsite .venv/bin/python -m ubsite.stats passwd'   # prints a password, once
 ```
 
-Each host counts its own visitors, in its own `var/state/visits.db`, and has its own `/stats`. The VPS has a copy of pi5's `stats.passwd`, so one password opens both. Without `var/state/stats.passwd`, `/stats` is a 404. On a host both are the files of the user the service runs as, so the command above is run as that user. The browser that logs in gets the cookie `ub_me=1`, and its own visits stop counting; the page has a link to count them again. The page shows:
+Each host counts its own visitors, in its own `var/state/visits.db`, and has its own `/stats`. The two hosts have the same `stats.passwd`, a copy, so one password opens both. Without `var/state/stats.passwd`, `/stats` is a 404. On a host both are the files of the user the service runs as, so the command above is run as that user. The browser that logs in gets the cookie `ub_me=1`, and its own visits stop counting; the page has a link to count them again. The page shows:
 
 - visits per day;
 - countries and their cities;

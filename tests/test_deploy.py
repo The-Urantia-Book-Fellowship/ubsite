@@ -124,6 +124,18 @@ class Deploy(unittest.TestCase):
         self.assertIn('PORT="${UBSITE_PORT:-%s}"' % port, text("deploy.sh"))
         self.assertEqual(said("ubsite-backup.service", "PrivateNetwork"), ["yes"])
 
+    def test_nginx_is_shown_no_home_and_none_of_what_a_host_keeps_beside_the_sites(self):
+        """The drop-in for nginx's own unit, on a host that is not the sites'
+        alone: it passes requests on to loopback and reads nothing of these."""
+        self.assertEqual(said("nginx-sandbox.conf", "ProtectHome"), ["yes"])
+        hidden = " ".join(said("nginx-sandbox.conf", "InaccessiblePaths")).split()
+        for path in ("-/data", "-/Audio", "-/Books"):
+            with self.subTest(path):
+                self.assertIn(path, hidden)                       # each "-": a host without it starts all the same
+        self.assertEqual(said("nginx-sandbox.conf", "IPAddressDeny"), [])   # the house's own readers come from private addresses
+        self.assertIn("install -m0644 -o root -g root deploy/nginx-sandbox.conf /etc/systemd/system/nginx.service.d/sandbox.conf",
+                      text("README.md"))
+
     def test_the_nightly_copy_runs_under_the_services_sandbox_line_for_line(self):
         service, backup = (sandbox(u) for u in UNITS)
         self.assertGreater(len(service), 20)

@@ -4,7 +4,7 @@ ubsite is deployed from the machine it is built on to its hosts, each of which g
 
 They are **not** in the script on purpose. A deploy script that quietly acquires root is a deploy script nobody reads twice.
 
-`ubsite.ddns.net` is on **pi5** as this is written, and pi5 is not deployed to since 2026-11-24: it keeps the build of that day, and the arrangement of before 2026-11-29, the service run by the login user from `~/ubsite`. **van** is to take that site over. The site runs there since 2026-11-29, installed as this file says (blocks A and B) and answering on its own loopback alone: its nginx, the certificates and the router's two ports are still to come, and until they have, `deploy.sh` reaches it only when it is named (`./deploy/deploy.sh van`, with `UBSITE_EMBED_HOSTS=van` for Search by meaning); it joins `HOSTS` and `EMBED_HOSTS` when it is the site.
+`ubsite.ddns.net` is on **van** since 2026-11-29, installed as this file says, with the name's certificate and the visit counter's record brought from **pi5**, which served that site from 2026-10-08 until that evening (not deployed to after 2026-11-23) and does not face the internet any more. The library that shared pi5's nginx with it, ulib.ddns.net, a mirror of the one at ulib.sigmaai.au, is to follow to van, and answers 502 there until it has.
 
 **The database is the artifact.** The source repositories are not on the hosts and do not need to be. `make data` runs on the development machine, where the LaTeX lives, and `var/ub.db` is rsynced. The hosts need no TeX and no sources.
 
@@ -154,11 +154,11 @@ ulib.sigmaai.au    ->  127.0.0.1:8000   urantia-library
 * **Port 80 is open** (a VPS has no router to forget it), and sigmaai.au's own certificate renews over HTTP-01 through it, as this one does.
 * **The recordings** are at `/Audio/Urantia/Urantia-MH-Audio-DVD`, Merritt Horn's, and `/Audio/Urantia/Urantia-USGNY-RUS-Voyner`, Григорий Войнер's Russian reading (since 2026-11-12; 4.5 GB), the paths the database records. `deploy.sh` copies neither: it holds each host's files to the database's list, by name and size, and stops where one is missing, or where the user the service runs as could not read one (Merritt Horn's came off the disc as 0400, the owner's alone, and were made readable on 2026-11-29: `chmod -R o+rX`, as their owner). Both are served by the app (`/audio/<key>/<name>`), never by nginx from the directory: 1,356 of the Russian files go out with an Info frame the database holds, put in as each is sent (`build/mp3.py`), and without it a browser plays past the place it is asked for.
 * **It runs as `ubsite` since 2026-11-29**, cut over that day from the login user's `~/ubsite`: block A; the tree made beside the old one by a deploy with `--no-data --no-restart`, its databases, model and offline copy hard links to the old tree's (`cp -al`, one file system, nothing sent twice); then, as root, the unit stopped, the old tree's state copied into `var/state` and given to `ubsite` (`visits.db*`, `quiz.db*`, `user.db*`, `account.toml`, `stats.passwd`, `accounts/`), block B, and the unit started, the site down for 78 seconds (16:37:13 to 16:38:31 by its journal), the time the commands took to type. The unit of before is kept at `/root/ubsite.service.before`. The login user's crontab line for the nightly copy went the same day, the timer having taken it over.
-* The `/stats` password is pi5's: its hash was copied, so one password opens both. Each host counts its own visitors in its own `var/state/visits.db`.
+* The `/stats` password is ubsite.ddns.net's: its hash was copied, so one password opens both. Each host counts its own visitors in its own `var/state/visits.db`.
 
 ## The host of ubsite.ddns.net
 
-At home, behind the router, which forwards 80 and 443 to it. nginx on pi5 serves two names on 443, told apart by name (TLS SNI), and the host that takes them over will serve the same:
+van, at home, behind the router, which forwards 80 and 443 to it since 2026-11-29 (to pi5 before). nginx there serves two names on 443, told apart by name (TLS SNI):
 
 ```
 ulib.ddns.net, urantia.zapto.org  ->  127.0.0.1:8000   urantia-library
@@ -172,6 +172,28 @@ Each is one `server` block. The browser sends the hostname in the TLS ClientHell
 * `ubsite.ddns.net` must not also appear in `ulib.ddns.net`'s `server_name`. Two blocks claiming one name means the first parsed wins.
 
 Steps C and D there are the VPS's with `ubsite.ddns.net` and `deploy/ubsite.nginx`. The recordings must be at the same two paths under `/Audio/Urantia/`.
+
+### Moving it to another machine at home
+
+van took the names over from pi5 on 2026-11-29. Everything was made and tried on van while pi5 went on serving, and the router's two ports moved last, in one step, since it sends 443 to one machine: so the library's name moved with the site's, before the library, and answers 502 from van until the library is there (Tigran: "In the meantime the library will be inaccessible, that is fine", it being a mirror). As it was done, and as it would be again:
+
+- **The site first**, by blocks A and B, on the machine's loopback (`UBSITE_EMBED_HOSTS=van ./deploy/deploy.sh --no-restart van` between them).
+- **The certificates are copied, not issued** (step C does not apply): the names resolve to the old machine until the router changes, so the challenge certbot answers cannot reach the new one. `/etc/letsencrypt`, whole, as root from one machine to the other (`tar -C /etc -cz letsencrypt`, and `tar -C /etc -xzpf` there), brings the certificates, their keys, the account and the renewals' settings; and `python3-certbot-nginx` must be installed beside certbot, the renewals' files saying `authenticator = nginx`. A renewal can be tried there (`certbot renew --dry-run`) only once the router points at it, and the old machine's `certbot.timer` is turned off then; on van that night both names' simulated renewals succeeded, under nginx's drop-in and with the library not yet there.
+- **The three sites**: `deploy/ubsite.nginx` as step D has it; the old machine's `no-sni-default` and the library's file, as they are; `sites-enabled/default`, which Ubuntu's package puts there, removed. And `server_tokens off;` in `nginx.conf`, where the package says `build`.
+- **nginx's own unit**, a drop-in, since the machine is not the sites' alone:
+
+```
+install -d -m0755 /etc/systemd/system/nginx.service.d
+install -m0644 -o root -g root deploy/nginx-sandbox.conf /etc/systemd/system/nginx.service.d/sandbox.conf
+systemctl daemon-reload
+nginx -t && systemctl restart nginx
+```
+
+  It hides every home and what such a machine keeps beside the sites (`/data`, `/Audio`, `/Books`, `/opt` and the like, by name) from nginx, which only passes requests on to loopback; `systemd-analyze security nginx` gives 5.2 with it, 9.4 without. A worker's own table of mounts shows each of them inaccessible (`/proc/<pid>/mountinfo`).
+- **Each name tried against the new machine before the router knows of it**, with the real certificate, from another machine of the house: `curl --resolve ubsite.ddns.net:443:ADDRESS https://ubsite.ddns.net/healthz`, and so a page, a recording's range, a chunk of the offline copy twice (`X-Cache: MISS`, then `HIT`), port 80's redirect, and a name that is neither site, which must be dropped. The library's name answers 502 until the library is there. The site files can be tried before root installs anything, by an ordinary user on spare ports with a certificate made for the trial (trap 43).
+- **At the switch**: a whole copy of the old machine's `visits.db` (SQLite's backup), its `quiz.db` where it has one (pi5 had none: nobody had joined the board there) and its `stats.passwd`; the site stopped on the new machine, the three put into its `var/state` as `ubsite`, and started; the router's 80 and 443; then, from outside the house, `/healthz` by the public name, which names the build that answers; the old machine's site, nginx and `certbot.timer` stopped and disabled; the new one named in `deploy.sh` (`HOSTS`, `EMBED_HOSTS`), and one deploy to every host.
+
+What the unit does not do for nginx: hold its packets to public addresses, as the site's are held. A reader in the house comes from a private address; nginx's workers are kept from the house's other machines by the firewall or not at all.
 
 ---
 
@@ -236,7 +258,7 @@ journalctl -u ubsite-backup -n 5 --no-pager    # what it said
 
 ## Accounts
 
-Signing in with Google (`ubsite/account.py`), each host's own, and what follows the account, a reader's settings, place and bookmarks (2026-11-19). On the VPS, ubsite.sigmaai.au, since 2026-11-19, where all three things below were done that day; not on pi5, ubsite.ddns.net, which is to have a project of its own in Google's console (Tigran, the same day), since Google asks one home page of a project. A host is switched on by the three things below, together.
+Signing in with Google (`ubsite/account.py`), each host's own, and what follows the account, a reader's settings, place and bookmarks (2026-11-19). On the VPS, ubsite.sigmaai.au, since 2026-11-19, where all three things below were done that day; not on ubsite.ddns.net, which is to have a project of its own in Google's console (Tigran, the same day), since Google asks one home page of a project. A host is switched on by the three things below, together.
 
 A host has accounts when it has `var/state/account.toml`, which holds the site's own origin and Google's client id and secret, and which no deploy touches. On the host, as the user the service runs as, no root:
 
@@ -284,7 +306,7 @@ sudo -u ubsite .venv/bin/python -m ubsite.board rename "OLD" "NEW"
 
 ## Search by meaning
 
-A host answers Search by meaning (`ubsite/meaning.py`; `ARCHITECTURE.md`, Search by meaning) where it has the model, `var/embed/bge-m3/`, and the vectors, `var/embed.db`. `deploy.sh` ships both to the hosts its `EMBED_HOSTS` names, `sigmaai.au` alone at present: not pi5, whose power does not carry four cores at full load, and the host that takes ubsite.ddns.net over from it is named there then. On a host without them `/healthz` says `"meaning": null` and the page says Search by meaning is not available on this site.
+A host answers Search by meaning (`ubsite/meaning.py`; `ARCHITECTURE.md`, Search by meaning) where it has the model, `var/embed/bge-m3/`, and the vectors, `var/embed.db`. `deploy.sh` ships both to the hosts its `EMBED_HOSTS` names, both since 2026-11-29, when van took ubsite.ddns.net over (`sigmaai.au` alone before: pi5's power did not carry four cores at full load). On a host without them `/healthz` says `"meaning": null` and the page says Search by meaning is not available on this site.
 
 Two steps need root on such a host, once, and neither is run by `deploy.sh`.
 
@@ -298,6 +320,8 @@ nginx -t && systemctl reload nginx
 ```
 
 Then, from anywhere: twelve questions one after another, of which the twelfth is answered 429, eleven being the burst and the one that is due (after that one more every three seconds), and the page says "That was many questions in a short time."
+
+On the VPS since 2026-11-29 (Tigran; of sixteen questions sent at once after it, nine were answered, six refused by nginx and one by the app's own cap, a 503); on van from its first install, its file being the repository's.
 
 **Tried here first** (2026-11-24, trap 43): nginx 1.28.3, the VPS's version, built in a scratch directory and run as an ordinary user in front of the dev server with `deploy/ubsite-sigmaai.nginx`, only the ports, the certificate and the paths changed. The file parses; `/meaning` is the page; a question is answered through it with its twenty passages in 0.15 s, in Russian too; one of 300 Cyrillic letters, the longest the page sends, is a body of 609 bytes and goes through the site's 1 KB; a body of 1.1 KB is nginx's 413, which the page words as a question too long; a GET of `/meaning/find` is the app's 405; and of a run of questions the twelfth and every one after it was a 429.
 

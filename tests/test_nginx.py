@@ -1,4 +1,4 @@
-"""The two nginx server blocks, pi5's (deploy/ubsite.nginx) and the sigmaai.au
+"""The two nginx server blocks, ubsite.ddns.net's (deploy/ubsite.nginx) and the sigmaai.au
 VPS's (deploy/ubsite-sigmaai.nginx), say the same thing but for the name and the
 certificate.  Both hosts serve the same build, so a location, a limit or a
 header added to one and not the other would make the two sites differ in a way
