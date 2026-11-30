@@ -22,7 +22,7 @@ from ubsite import app as site, l10n  # noqa: E402
 
 PAGES = {"/privacy": ("Privacy", "privacy:lead"), "/terms": ("Terms of use", "terms:lead")}
 # When each last changed, as its lead says it: moved with the page's words.
-CHANGED = {"privacy:lead": "2026-11-24", "terms:lead": "2026-11-18"}
+CHANGED = {"privacy:lead": "2026-11-30", "terms:lead": "2026-11-18"}
 
 
 class Words(unittest.TestCase):
@@ -40,9 +40,14 @@ class Words(unittest.TestCase):
         from ubsite import account, settings
         first, browser = (str(l10n.tr(k)["en"]) for k in ("privacy:account:1", "privacy:browser"))
         live = [h for h in settings.ACCOUNT_HOSTS if h != "localhost"]
-        self.assertEqual(live, ["ubsite.sigmaai.au"])
-        self.assertIn("offered at ubsite.sigmaai.au", first)
-        self.assertIn("ubsite.ddns.net has no accounts", first)
+        self.assertEqual(live, ["ubsite.sigmaai.au", "ubsite.ddns.net"])
+        # Both addresses the page names (privacy:who) offer it, each its own accounts.
+        who = str(l10n.tr("privacy:who", mail="contact@example.com")["en"])
+        for host in live:
+            self.assertIn(host, who)
+        self.assertIn("offered at both addresses", first)
+        self.assertIn("An account made at one address is not known at the other: each keeps its own.", first)
+        self.assertNotIn("has no accounts", first)
         self.assertNotIn("being added", first)
         self.assertIn("not sent to the server, unless you sign in: your settings, the place you last read and your "
                       "bookmarks are then kept with your account too", browser)

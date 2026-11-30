@@ -32,6 +32,7 @@ import threading
 import time
 from urllib.parse import urlsplit, urlunsplit
 
+from ubsite import settings
 from ubsite.state import STATE
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -45,6 +46,8 @@ OFF = os.environ.get("UB_VISITS", "").lower() in ("off", "0", "no")
 # and a reader's account (/account/ below).
 SKIP = frozenset({"/healthz", "/favicon.ico", "/apple-touch-icon.png", "/stats",
                   "/sw.js", "/manifest.webmanifest", "/account"})
+# The files Google's Search Console asks for (settings.py SITE_VERIFICATION).
+PROOFS = frozenset("/" + name for name in settings.SITE_VERIFICATION.values())
 # Set by /stats on the owner's browser, so that their own reading is not counted.
 OWNER = re.compile(rb"(?:^|;\s*)ub_me=1(?:;|$)")
 VIA = frozenset({"swap", "next"})              # listen.js's X-UB-Fetch
@@ -338,9 +341,10 @@ class Counter:
             if status not in (200, 304):
                 return
             kind, rest = "browser", ()
-        elif path in SKIP or path.startswith(("/rail/", "/offline/", "/tr/", "/bible/tr/", "/quiz/board/",
-                                              "/account/")):
-            return                                 # /rail/N: a paper opened in the left rail;
+        elif path in SKIP or path in PROOFS or path.startswith(("/rail/", "/offline/", "/tr/", "/bible/tr/",
+                                                                 "/quiz/board/", "/account/")):
+            return                                 # PROOFS: Google asking for its file, no reader;
+                                                   # /rail/N: a paper opened in the left rail;
                                                    # /offline/: a copy downloading (sw.js);
                                                    # /tr/: a section's translations, for a fold;
                                                    # /bible/tr/: a chapter's Synodal, for its page;

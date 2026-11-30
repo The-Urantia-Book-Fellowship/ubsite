@@ -805,6 +805,17 @@ def robots():
     return Response(ROBOTS, media_type="text/plain")
 
 
+@app.get("/google{token}.html", include_in_schema=False)
+def site_verification(request: Request, token: str):
+    """Google's proof that this address is its owner's (settings.py
+    SITE_VERIFICATION): the file Search Console names, with the one line it
+    asks for, on the host it was given for and on no other."""
+    name = f"google{token}.html"
+    if settings.SITE_VERIFICATION.get(request.url.hostname or "") != name:
+        raise HTTPException(status_code=404)
+    return Response(f"google-site-verification: {name}", media_type="text/html")
+
+
 @app.get("/audio/{key}/{name:path}", include_in_schema=False)
 def audio_file(request: Request, key: str, name: str):
     """A recording, by the name the database lists -- and only such a name.

@@ -348,7 +348,9 @@
       if (sh.audio.indexOf(m[1]) < 0) return { res: text(404, 'No such recording.\n') };
       return { chunk: 'audio-' + m[1], make: function (d) { return { status: 200, type: 'application/json', body: d.json }; } };
     }
-    if (/^\/(api\/|audio\/|offline\/|healthz$|sw\.js$|quiz\/board\/|account\/)/.test(path) || HOSTED.indexOf(path) >= 0) return null;
+    // And the file Google's Search Console asks a site for (app.py
+    // site_verification), which is the server's to answer, by host.
+    if (/^\/(api\/|audio\/|offline\/|healthz$|sw\.js$|google[0-9a-f]+\.html$|quiz\/board\/|account\/)/.test(path) || HOSTED.indexOf(path) >= 0) return null;
     // A reader's account is the server's (ubsite/account.py): its page too.
     if (path === '/account') return { res: away(sh, T('This page is read online.')) };
     // A copy made before 2026-10-24 does not keep it.

@@ -1061,8 +1061,9 @@ class Words(unittest.TestCase):
                 self.assertEqual(re.findall(r'href="([^"]+)"', str(l10n.tr(key)[lang])), ["/account"], key)
         self.assertNotRegex(base, r'href="/account/')
         self.assertNotIn("account", [g["key"] for g in settings.groups([])])
-        # The dev server and the main site; pi5's has none for now (Tigran, 2026-11-19).
-        self.assertEqual(settings.ACCOUNT_HOSTS, ["localhost", "ubsite.sigmaai.au"])
+        # The dev server and both sites: ubsite.ddns.net since 2026-11-30, by a
+        # project of its own in Google's console (Tigran, 2026-11-19 and 2026-11-29).
+        self.assertEqual(settings.ACCOUNT_HOSTS, ["localhost", "ubsite.sigmaai.au", "ubsite.ddns.net"])
         css = (ROOT / "ubsite" / "static" / "ub.css").read_text(encoding="utf-8")
         self.assertIn('dialog.settings .kept:not([data-acct="out"]) .kept-out, dialog.settings .kept:not([data-acct="in"]) '
                       '.kept-in,\ndialog.settings .kept[data-acct="in"] .kept-only { display: none; }', css)

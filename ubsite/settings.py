@@ -440,10 +440,22 @@ SITE_DEFAULTS: dict[str, dict] = {}
 # for every host and a stored page cannot know which host has accounts.  A
 # host named here must have its account.toml (account.py), or the link leads to a 404.
 # The dev server, and since 2026-11-19 the main site, with what follows the
-# account.  Not pi5's, ubsite.ddns.net (Tigran, that day: "let's leave pi5
-# without Google account for now. We'll implement it later as a separate
-# project in Google").
-ACCOUNT_HOSTS: list[str] = ["localhost", "ubsite.sigmaai.au"]
+# account.  And since 2026-11-30 ubsite.ddns.net, by a project of its own in
+# Google's console (Tigran, 2026-11-19: "let's leave pi5 without Google account
+# for now. We'll implement it later as a separate project in Google"; and once
+# that site was van's, 2026-11-29: "We will also need to add Google signin to
+# ubsite.ddns.net").  Each site keeps its own accounts.
+ACCOUNT_HOSTS: list[str] = ["localhost", "ubsite.sigmaai.au", "ubsite.ddns.net"]
+
+# Google's Search Console proves that an address is its owner's by a file the
+# site serves at its root, named and worded by Google (a URL-prefix property).
+# It is the one proof left for a host of ddns.net, in whose DNS we can put no
+# record, and Google asks for it again from time to time, so it stays.  By
+# host, because it is the proof of one address: ubsite.ddns.net's, for the app
+# of its own in Google's console that its accounts sign in by (2026-11-30; the
+# main site is proved by a DNS record).  app.py site_verification answers it,
+# and no other host does.
+SITE_VERIFICATION: dict[str, str] = {"ubsite.ddns.net": "googleac12221f9529c294.html"}
 
 
 # A setting that means nothing while another is off ('off', or a switch turned
