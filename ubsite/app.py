@@ -21,6 +21,7 @@ import html
 import json
 import pathlib
 import re
+import secrets
 import sqlite3
 import sys
 from urllib.parse import quote
@@ -38,7 +39,7 @@ from markupsafe import Markup, escape  # noqa: E402
 from starlette.concurrency import run_in_threadpool  # noqa: E402
 from starlette.exceptions import HTTPException  # noqa: E402
 
-from ubsite import account, api, bible, board, l10n, meaning, queries, settings, stats, visits  # noqa: E402
+from ubsite import account, api, bible, board, l10n, meaning, peer, queries, settings, stats, visits  # noqa: E402
 
 DB = ROOT / "var" / "ub.db"
 STATIC = ROOT / "ubsite" / "static"
@@ -2418,7 +2419,8 @@ async def quiz_board_answers(request: Request):
 
 
 # ---- accounts (ubsite/account.py) ------------------------------------------------
-# Signing in with Google, each site's own (Tigran, 2026-11-18).  Every address
+# Signing in with Google (Tigran, 2026-11-18), an account the same at both of
+# the site's addresses since the two hosts exchange (peer.py).  Every address
 # under /account is the server's alone: never in the offline copy, which the
 # worker leaves to the network (sw.js), never counted (visits.py), never kept
 # by a browser or a proxy, and none says where its reader came from or goes.
@@ -2631,6 +2633,42 @@ async def account_sync(request: Request):
         if e.status == 401:
             _acct_in(resp, conf, None)
         return resp
+    except sqlite3.Error:
+        return _acct_json({"error": "server"}, 503)
+    return _acct_json(out)
+
+
+@app.post("/account/peer")
+async def account_peer(request: Request):
+    """The site's other host, asking (peer.py): what changed there, taken,
+    and answered with what changed here, so that an account is the same at
+    both addresses.  No page asks this, and no browser can: it is answered
+    only to the two hosts' own secret, a Bearer header compared in constant
+    time, and to anything else it is the 404 of an address that is not
+    there.  On a host that asks (`ask` in account.toml's [peer]) it is not
+    there at all."""
+    conf = account.peer_conf() if account.config() is not None else None
+    scheme, _, token = request.headers.get("authorization", "").partition(" ")
+    if (conf is None or conf["ask"] or scheme.lower() != "bearer"
+            or not secrets.compare_digest(token.strip().encode("utf-8"), conf["secret"].encode("utf-8"))):
+        raise HTTPException(404)
+    try:
+        said = int(request.headers.get("content-length") or 0)
+    except ValueError:
+        said = peer.BODY_MAX + 1
+    try:
+        if said > peer.BODY_MAX:
+            raise account.Refused(413, "too large")
+        raw = await request.body()
+        if len(raw) > peer.BODY_MAX:
+            raise account.Refused(413, "too large")
+        try:
+            got = json.loads(raw)
+        except (ValueError, RecursionError):
+            raise account.Refused(400, "json")
+        out = await run_in_threadpool(peer.Peer(account.accounts(), gone_day=conf["gone_day"]).answer, got)
+    except account.Refused as e:
+        return _acct_json({"error": e.why}, e.status)
     except sqlite3.Error:
         return _acct_json({"error": "server"}, 503)
     return _acct_json(out)

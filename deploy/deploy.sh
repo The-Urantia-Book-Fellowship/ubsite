@@ -635,3 +635,20 @@ make -s accounts-prune
 for HOST in $HOSTS; do
     ship "$HOST"
 done
+
+# One account at both addresses (ubsite/peer.py): the host that asks the other
+# does so by its own timer (deploy/ubsite-peer.timer), nobody watching it.  So
+# a deploy says how the exchange stands on each host, asked of the build it has
+# just been given: whether the host asks, answers or exchanges with no one,
+# when the two last exchanged, and what waits to be told.  The command fails,
+# and this warns, where a host that asks has not reached the other for an hour.
+for HOST in $HOSTS; do
+    if ssh "$HOST" "test -f $STATE/user.db"; then
+        if said="$(ssh "$HOST" "cd $DEST && sudo -n -u $RUNAS .venv/bin/python -m ubsite.peer state" 2>&1)"; then
+            printf '%s\n' "$said" | sed "s/^/    $HOST: /"
+        else
+            printf '%s\n' "$said" | sed "s/^/    $HOST: /"
+            echo "==> WARNING: $HOST asks the site's other host and has not reached it for an hour: journalctl -u ubsite-peer (deploy/README.md, One account at both addresses)"
+        fi
+    fi
+done

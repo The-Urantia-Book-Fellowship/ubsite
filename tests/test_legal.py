@@ -22,7 +22,7 @@ from ubsite import app as site, l10n  # noqa: E402
 
 PAGES = {"/privacy": ("Privacy", "privacy:lead"), "/terms": ("Terms of use", "terms:lead")}
 # When each last changed, as its lead says it: moved with the page's words.
-CHANGED = {"privacy:lead": "2026-11-30", "terms:lead": "2026-11-18"}
+CHANGED = {"privacy:lead": "2026-12-01", "terms:lead": "2026-11-18"}
 
 
 class Words(unittest.TestCase):
@@ -46,14 +46,42 @@ class Words(unittest.TestCase):
         for host in live:
             self.assertIn(host, who)
         self.assertIn("offered at both addresses", first)
-        self.assertIn("An account made at one address is not known at the other: each keeps its own.", first)
         self.assertNotIn("has no accounts", first)
         self.assertNotIn("being added", first)
+        self.assertNotIn("each keeps its own", first)
+        self.assertNotIn("nothing is passed", who)
         self.assertIn("not sent to the server, unless you sign in: your settings, the place you last read and your "
                       "bookmarks are then kept with your account too", browser)
         self.assertEqual(account.KINDS, ("set", "place", "mark"))
         for k in ("privacy:account:1", "privacy:browser"):
             self.assertTrue(str(l10n.tr(k)["ru"]).strip())
+
+    def test_privacy_says_what_the_two_servers_pass_to_each_other_and_how_an_account_is_deleted(self):
+        """One account at both addresses (ubsite/peer.py; Tigran, 2026-12-01).
+        Held to the code: how often the two exchange is the asking host's
+        timer, and how long a deletion's note is kept is account.GONE_KEEP,
+        which is longer than a copy made for safekeeping lives."""
+        from ubsite import account
+        who, first, last = (l10n.tr(k, mail="contact@example.com") for k in ("privacy:who", "privacy:account:1", "privacy:account:5"))
+        timer = (ROOT / "deploy" / "ubsite-peer.timer").read_text(encoding="utf-8")
+        self.assertIn("OnCalendar=*:02/5\n", timer)
+        self.assertIn("with one exception: the accounts of readers who sign in, which the two servers pass to each other", str(who["en"]))
+        self.assertIn("An account is the same at both addresses: the two servers pass it to each other, with what it keeps, "
+                      "over an encrypted connection, every five minutes", str(first["en"]))
+        self.assertIn("каждые пять минут", str(first["ru"]))
+        days = account.GONE_KEEP // (86400 * 1000)
+        self.assertEqual(days, 35)
+        self.assertGreater(days, account.KEEP_DAYS + 1)
+        self.assertIn("deleted at once from the server of the address you are at, and from the other as the two next "
+                      "exchange, ordinarily within five minutes", str(last["en"]))
+        self.assertIn(f"kept until {days} days after both servers have removed it: a fingerprint", str(last["en"]))
+        self.assertIn(f"хранится {days} дней после того, как её удалили оба сервера", str(last["ru"]))
+        self.assertIn(f"deleted within {account.KEEP_DAYS + 1} days", str(last["en"]))
+        # The exchange is over TLS or not at all: the other host's origin is https (account.RE_ORIGIN, peer.wire()).
+        self.assertIsNone(account.RE_ORIGIN.fullmatch("http://ubsite.sigmaai.au"))
+        help_ = l10n.tr("help:account:1")
+        self.assertIn("It is one account at both of the site’s addresses, ubsite.sigmaai.au and ubsite.ddns.net", str(help_["en"]))
+        self.assertIn("Это одна учётная запись на обоих адресах сайта", str(help_["ru"]))
 
     def test_the_footer_links_them_in_every_page(self):
         base = (ROOT / "ubsite" / "templates" / "base.html").read_text(encoding="utf-8")

@@ -10,6 +10,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Added
 
+- An account is now the same at both of the site's addresses, ubsite.sigmaai.au and ubsite.ddns.net: sign in at either, with no second account to make, and your settings, your bookmarks and the place you last read are at the other within five minutes. Privacy says what the two servers pass to each other, and how an account is deleted from both.
 - Signing in with Google is offered at ubsite.ddns.net too, as at ubsite.sigmaai.au: from the menu at the corner of the page, and your settings, the place you last read and your bookmarks then follow you from one device to another. Each address keeps its own accounts.
 - Search by meaning, on a page of its own: put a question in your own words, in English or Russian, and the passages of the book likeliest to answer it come back, with the index's nearest entries before them and the King James Version's after; nothing is written by a machine. Tick By meaning in the search box and Enter asks there; a tile on the home page and a line on the search results lead to it too. It needs the network, and a question is not kept.
 - On a phone or a tablet a swipe across the text can turn to the next section, or the next paper with Whole paper on, and back the other way, a chapter at a time in the Bible; an arrow shows where it goes. Turn it on with Gestures in Settings, Reading.
@@ -291,6 +292,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### For developers
 
+- The two hosts exchange their accounts (ubsite/peer.py): the host of ubsite.ddns.net asks the main site every five minutes, POST /account/peer with a secret of the two hosts' own, and each takes what changed on the other, the later of two versions of a thing standing by a stamp the server gives each row as it writes it. An account deleted leaves a fingerprint, so that it is deleted on the other host too. deploy/README.md, One account at both addresses, has the steps for a host; python -m ubsite.peer plan says what a run would change.
 - Accounts on ubsite.ddns.net: `settings.py ACCOUNT_HOSTS` names it, by a project of its own in Google's console (the host's `var/state/account.toml`, made there by `python -m ubsite.account setup`; nginx's location for the exchange was installed with the site). Privacy says where signing in is offered, and `tests/test_legal.py` holds it to the setting.
 - ubsite.ddns.net serves the file Google's Search Console asks for as proof of the address (`settings.py SITE_VERIFICATION`, `app.py site_verification`, by host; `tests/test_site_verification.py`): no DNS record can be set for a name of ddns.net, and the proof is wanted before Google shows that site's own name and logo on its sign-in screen. Not counted as a visit, and left to the server by the offline copy.
 - ubsite.ddns.net is served by van, a machine at home, since November 29, 2026, where pi5 served it: with Search by meaning, which pi5 could not carry, and under the service's own user and unit. `deploy.sh` names both hosts again, sigmaai.au and van.

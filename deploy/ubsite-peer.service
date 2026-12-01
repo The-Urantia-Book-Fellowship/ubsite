@@ -1,0 +1,81 @@
+# Install as root:root 0644 at /etc/systemd/system/ubsite-peer.service, with
+# ubsite-peer.timer, which starts it every five minutes: deploy/README.md, One
+# account at both addresses. ON THE HOST THAT ASKS, and on that one alone: the
+# host whose var/state/account.toml names the other in its [peer] (`ask`). The
+# other only answers, at an address of the site's own, and needs no unit.
+#
+# An account is the same at both of the site's addresses (Tigran, 2026-11-30
+# and 2026-12-01; ubsite/peer.py): this host asks the other what changed in the
+# accounts there, telling it what changed here, over HTTPS with the two hosts'
+# own secret. `python -m ubsite.peer run`: one small request where nothing has
+# changed, and nothing said; a line to the journal where something was made,
+# written or deleted, or the other host could not be reached; a failure where
+# it has not been reached for an hour, or sent what no host of this site's
+# sends. journalctl -u ubsite-peer; `python -m ubsite.peer state` for how it
+# stands, and `plan` for what a run would change, changing nothing.
+
+[Unit]
+Description=The Urantia Book — the accounts exchanged with the site's other host
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubsite
+Group=ubsite
+WorkingDirectory=/home/ubsite/srv/app
+ExecStart=/home/ubsite/srv/app/.venv/bin/python -m ubsite.peer run
+# A run is a second or two; one that hangs ends before the next is due.
+TimeoutStartSec=4min
+
+# The network: the site's other host, at its public address, and the resolver
+# that finds it. Nothing of the private networks this host stands in, as the
+# site itself (ubsite.service); and it listens on nothing.
+IPAddressDeny=10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 100.64.0.0/10 169.254.0.0/16 224.0.0.0/4
+IPAddressDeny=fc00::/7 fe80::/10 ff00::/8
+SocketBindDeny=any
+
+# ---- the sandbox: ubsite.service's, line for line (tests/test_deploy.py) ----
+NoNewPrivileges=yes
+UMask=0027
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=tmpfs
+# The root. systemd makes the mount points in the directory itself, as empty
+# directories (`ls /home/ubsite/root` is the top of what the service sees),
+# and mounts /proc, /sys, a /dev of its own and an empty /run there.
+RootDirectory=/home/ubsite/root
+MountAPIVFS=yes
+# The system: /usr and the four names that lead into it, /etc (the resolver's
+# and the certificates' configuration, the time zone, the list of users), and
+# the file /etc/resolv.conf is a link to.
+BindReadOnlyPaths=/usr /usr/bin:/bin /usr/sbin:/sbin /usr/lib:/lib /usr/lib64:/lib64 /etc -/run/systemd/resolve
+# But not /usr/local, which is whatever a machine's owner installed there and
+# none of the site's (its interpreter is in the tree).
+TemporaryFileSystem=/usr/local:ro
+# The tree, and the one directory the service writes.
+BindReadOnlyPaths=/home/ubsite/srv
+BindPaths=/home/ubsite/srv/app/var/state
+ReadWritePaths=/home/ubsite/srv/app/var/state
+# The readings' masters (sources.toml [audio.mh], [audio.voyner]: the MP3s a
+# browser without Opus is sent). Where a host's disk of them is not mounted the
+# site starts all the same, and the compact copies, which are in the tree, play.
+BindReadOnlyPaths=-/Audio/Urantia/Urantia-MH-Audio-DVD -/Audio/Urantia/Urantia-USGNY-RUS-Voyner
+# Of /proc, its own processes only.
+ProtectProc=invisible
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=
+SystemCallFilter=@system-service
+SystemCallArchitectures=native

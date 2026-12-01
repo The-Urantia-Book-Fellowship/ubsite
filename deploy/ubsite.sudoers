@@ -4,11 +4,13 @@
 #     install -m0440 -o root -g root deploy/ubsite.sudoers /etc/sudoers.d/ubsite
 #
 # This is what makes every LATER deploy password-free. It grants three verbs on
-# one unit and nothing else of root's -- no daemon-reload, no nginx, no other
-# service.
+# one unit, and on the host that asks the site's other host a run of that
+# exchange under its own unit (ubsite-peer, ubsite/peer.py), and nothing else
+# of root's -- no daemon-reload, no nginx, no other service.
 tigran ALL=(root) NOPASSWD: /usr/bin/systemctl restart ubsite, \
                             /usr/bin/systemctl start ubsite, \
-                            /usr/bin/systemctl stop ubsite
+                            /usr/bin/systemctl stop ubsite, \
+                            /usr/bin/systemctl start ubsite-peer
 
 # And anything as `ubsite`, the user the service runs as (since 2026-11-29),
 # which owns what the site writes, var/state, and nothing else: so that

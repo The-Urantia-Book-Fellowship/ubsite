@@ -254,11 +254,13 @@ journalctl -u ubsite-backup -n 5 --no-pager    # what it said
 
 **To put one back**: stop the unit on its host (`sudo systemctl stop ubsite`), put the copy at `var/state/user.db` as `ubsite`, mode 0640, remove any `user.db-wal` and `user.db-shm` beside it, start the unit. Who was signed in when the copy was made still is. An account keeps what it kept then; a browser that has exchanged with the account since finds the server's number behind its own, begins again by itself and brings what it has, so that what a reader did after the copy comes back from their own devices: no bookmark is lost, one removed since may return, and the settings are the copy's. Tried in `tests/test_account.py` (`test_a_backup_put_back_loses_no_one_and_the_browser_starts_over`), on a copy the same command made.
 
+**And where the two hosts exchange their accounts** (One account at both addresses), say so on the host the copy was put back on, once the unit is up, as `ubsite`: `sudo -u ubsite .venv/bin/python -m ubsite.peer restored`. It gives the database a new id, so that every browser of that host's starts over as above, which the number alone no longer guarantees once the other host's news has raised it; and it drops the cursors, so that the next exchange tells everything, both ways. What the other host has from after the copy then comes back from it, an account deleted since is deleted again, and where the two differ the later stands. The exchange finds a database put back by itself too, by cursors it never answered with; the command is for not leaving that to be found.
+
 ---
 
 ## Accounts
 
-Signing in with Google (`ubsite/account.py`), each host's own, and what follows the account, a reader's settings, place and bookmarks (2026-11-19). On the VPS, ubsite.sigmaai.au, since 2026-11-19, where all three things below were done that day; not on ubsite.ddns.net, which is to have a project of its own in Google's console (Tigran, the same day), since Google asks one home page of a project. A host is switched on by the three things below, together.
+Signing in with Google (`ubsite/account.py`), and what follows the account, a reader's settings, place and bookmarks (2026-11-19). On the VPS, ubsite.sigmaai.au, since 2026-11-19, and on ubsite.ddns.net since 2026-11-30, by a project of its own in Google's console, since Google asks one home page of a project. Each host has its own `var/state/user.db`, and the two keep them in step by themselves (One account at both addresses, below). A host is switched on by the three things below, together.
 
 A host has accounts when it has `var/state/account.toml`, which holds the site's own origin and Google's client id and secret, and which no deploy touches. On the host, as the user the service runs as, no root:
 
@@ -277,6 +279,76 @@ And the host's name goes into `settings.py ACCOUNT_HOSTS`, in the repository, wh
 **Tried here first** (2026-11-19), since no test of the app sees nginx (trap 19): nginx 1.28.3, the VPS's version, built in a scratch directory and run as an ordinary user in front of the dev server with the VPS's file, only the ports, the certificate and the paths changed. An exchange of 3 KB and one of 1 MB reached the app, which answered for itself (401, no one being signed in); one of 1.2 MB was nginx's 413; 3 KB to `/account/logout`, and to `/account/sync/` with a slash, were nginx's 413 as before, the site's 1 KB; a GET of `/account/sync` was the app's 405 and `/account` the page, with no redirect; of eighteen exchanges at once the twelfth and after were 429, and a page asked meanwhile was sent.
 
 The accounts are `var/state/user.db`, made by the first sign-in, and what each keeps. It is the first thing on a host that cannot be made again: Backups, above, says how it is kept and put back.
+
+## One account at both addresses
+
+An account is the same at ubsite.sigmaai.au and ubsite.ddns.net (Tigran, 2026-11-30 and 2026-12-01; `ubsite/peer.py`; `DECISIONS.md` and `ARCHITECTURE.md`, Accounts). Each host keeps its own `var/state/user.db`, and a browser exchanges with the host it is read at and no other; the two servers keep the files in step, **the host of ubsite.ddns.net asking the VPS every five minutes**, over HTTPS, with a secret that is the two hosts' own. One small request where nothing has changed. No login, key or shell between the hosts, and the VPS holds nothing that opens the house.
+
+A host takes part when three things are there, and until then the code is inert: the address answers 404 and no unit runs.
+
+| | the VPS, which answers | the host at home, which asks |
+|---|---|---|
+| `var/state/account.toml`, `[peer]` | `secret` | `secret`, the same, and `ask = "https://ubsite.sigmaai.au"` |
+| nginx | `location = /account/peer`, in the site's file | the same file's, where the app answers 404 |
+| systemd | nothing | `ubsite-peer.service` and `ubsite-peer.timer` |
+
+**The secret**, 32 characters or more, is written by the host's own command, as `ubsite`, read from standard input so that it is in no command line and on no screen. Made here and sent to both, each line a command of its own:
+
+```
+S="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(48))')"
+printf '%s\n' "$S" | ssh sigmaai.au 'cd /home/ubsite/srv/app && sudo -u ubsite .venv/bin/python -m ubsite.peer setup'
+printf '%s\n' "$S" | ssh van 'cd /home/ubsite/srv/app && sudo -u ubsite .venv/bin/python -m ubsite.peer setup --ask https://ubsite.sigmaai.au'
+unset S
+```
+
+It is a table of `account.toml`, which no deploy touches and which stays the service's user's alone. The app reads the file again when it changes: no restart.
+
+**As root, on the VPS**, from `/home/ubsite/srv/app`:
+
+```
+install -m0644 -o root -g root deploy/ubsite-sigmaai.nginx /etc/nginx/sites-available/ubsite.sigmaai.au
+nginx -t
+systemctl reload nginx
+```
+
+**As root, on the host at home**, from `/home/ubsite/srv/app`:
+
+```
+sudo install -m0644 -o root -g root deploy/ubsite.nginx /etc/nginx/sites-available/ubsite.ddns.net
+sudo nginx -t
+sudo systemctl reload nginx
+sudo install -m0644 -o root -g root deploy/ubsite-peer.service /etc/systemd/system/
+sudo install -m0644 -o root -g root deploy/ubsite-peer.timer /etc/systemd/system/
+sudo visudo -cf deploy/ubsite.sudoers
+sudo install -m0440 -o root -g root deploy/ubsite.sudoers /etc/sudoers.d/ubsite
+sudo systemctl daemon-reload
+```
+
+**Then, before the timer is on, what a run would change**, on the host at home, which changes nothing on either host (its own side is done on a copy of the database, the other's asked for and not kept):
+
+```
+cd /home/ubsite/srv/app
+sudo -u ubsite .venv/bin/python -m ubsite.peer plan
+```
+
+It says how many accounts and things each host would tell and take. The first time, everything is told, both ways: every account of each host is made on the other, and an account its reader has at both is settled as a second device's first sign-in is, the elder account's settings whole, every bookmark of both, the later place. Then one run by hand under the unit, the journal's word for it, and the timer:
+
+```
+sudo systemctl start ubsite-peer
+journalctl -u ubsite-peer -n 5 --no-pager
+sudo systemctl enable --now ubsite-peer.timer
+systemctl list-timers ubsite-peer.timer
+```
+
+**What the journal says.** Nothing, where nothing changed, but systemd's own two lines to a run. `here: 2 accounts made, 39 things written; there: 1 accounts met, 1 things written; in 1 page` where something did, by what each host took. `not this time: https://ubsite.sigmaai.au not reached: ...; the last good exchange 6 min ago` while the other host cannot be reached, which is no failure: the next run begins where that one did. `FAILED` and a failed unit once that has lasted an hour, or at once where the other host sent what no host of this site's sends, or refuses what this one sent: nothing was taken from such a page and no cursor moved. `AMISS` where a host was told of an account as one it has, and had not: everything is told again in the same run, and it is to be looked into, since no rule should ever cause it. `python -m ubsite.peer state`, as `ubsite`, on either host: whether it asks or answers, when the two last exchanged, what waits to be told. A deploy asks it of both and warns where the host that asks is an hour behind.
+
+**A deploy** needs nothing more: both hosts get one build, and for the minutes between the two a host that speaks another version of the exchange is refused and the run waits. `sudo systemctl start ubsite-peer` (`ubsite.sudoers`) runs one now. **To stop the exchange**: `sudo systemctl disable --now ubsite-peer.timer` on the host at home; each site goes on alone with the accounts it has, and takes up again, telling what changed, when the timer is back.
+
+**Safeguards a keeper should know.** No more than 20 accounts are deleted on a host at the other's word in a day; a run that would is refused whole and says `deletions`, and `gone_day = N` in that host's `[peer]` lets a larger number through where it is meant. Everything is told again once a week by itself, and `sudo -u ubsite .venv/bin/python -m ubsite.peer full` does so now. After a copy of the accounts is put back: Backups, above.
+
+**Tried here first** (2026-12-01), since no test of the app sees nginx (trap 19) and each root step is a turn of Tigran's. The exchange on copies of the two hosts' real databases, the VPS's three accounts and the home host's one, the dev server answering on a spare port: `plan` said what would change and changed nothing; a run made two accounts on the home host's copy and settled the one both had, and the two files were then equal, thing for thing; a second run said nothing. The same through nginx 1.28.3, both hosts' version, built in a scratch directory and run as an ordinary user with `deploy/ubsite-sigmaai.nginx`, only the port, the certificate and the paths changed: 404 without the secret, with another, and to a GET 405; with it, 2 MB reached the app and 9 MB was nginx's 413, while `/account/sync` kept its own 1 MB; of a hundred requests at once 76 were refused, 429; and the access log holds no secret, which is a header. In Chrome, `tools/peer_e2e.py`: the site twice, a reader signing in at the second address and then at the first with no terms to tick, her bookmark and theme there; a change and a removal crossing; the later of two changes standing; no request from either site's pages to the other; and the account deleted at one, gone from the other with its bytes and its browser there signed out.
+
+---
 
 ## The quiz's board
 

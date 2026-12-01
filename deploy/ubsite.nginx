@@ -19,6 +19,7 @@ limit_req_zone $binary_remote_addr zone=ubsite_board:10m rate=10r/m;
 limit_req_zone $binary_remote_addr zone=ubsite_sync:10m rate=30r/m;
 limit_req_zone $binary_remote_addr zone=ubsite_stats:10m rate=10r/m;
 limit_req_zone $binary_remote_addr zone=ubsite_meaning:10m rate=20r/m;
+limit_req_zone $binary_remote_addr zone=ubsite_peer:1m rate=60r/m;
 
 # Where nginx keeps the offline copy's chunks it has sent once (the location
 # for /offline/c/ below).  The directory is nginx's own, made by it as it
@@ -118,6 +119,23 @@ server {
     location = /account/sync {
         client_max_body_size 1m;
         limit_req zone=ubsite_sync burst=10 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8130;
+        include /etc/nginx/proxy_params;
+    }
+
+    # The site's other host, asking (ubsite/peer.py; app.py account_peer): what
+    # changed in the accounts there, answered with what changed here, so that
+    # an account is the same at both addresses.  No page asks this: the app
+    # answers it only to the two hosts' own secret, and 404 to anything else,
+    # as it does to everyone on the host that asks.  A page of it is whole
+    # accounts, about 1 MB, and one account with every bookmark two may hold
+    # is under 8 MB (peer.py BODY_MAX).  One request every five minutes when
+    # nothing has changed, and a run of them, a page each, when much has: 60 a
+    # minute, to one address.  An exact match (trap 19).
+    location = /account/peer {
+        client_max_body_size 8m;
+        limit_req zone=ubsite_peer burst=30 nodelay;
         limit_req_status 429;
         proxy_pass http://127.0.0.1:8130;
         include /etc/nginx/proxy_params;

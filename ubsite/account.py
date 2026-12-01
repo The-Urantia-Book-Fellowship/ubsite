@@ -34,8 +34,19 @@ visit, and the picture is there offline.  Not before the reader's tick: until
 an account is made only the picture's address waits.  A picture that cannot be
 fetched costs no sign-in.
 
-Each site keeps its own (Tigran, 2026-11-18), as each keeps its own quiz
-board.  The site's secrets are not in the repository nor in the unit: they are
+An account is the same at both of the site's addresses (Tigran, 2026-11-30
+and 2026-12-01; each site kept its own from 2026-11-18): each host has its
+own var/state/user.db, and the two are kept in step by the hosts themselves,
+peer.py, which is where that is told.  What it asks of this module: every row
+that crosses carries `w`, a stamp the server gives it as it is written, the
+time the thing was made or arrived and never less than one more than the
+stamp of what it replaced, so that of two versions of one thing the later
+written is always the larger; and `g`, NULL for a row the other host has yet
+to be told of, which is what any writer leaves it at.  An account deleted
+leaves a row in `gone`, the SHA-256 of Google's id for it and when, so that it
+is deleted there too: no name, no address.
+
+The site's secrets are not in the repository nor in the unit: they are
 var/state/account.toml on each host, mode 0600, as stats.passwd beside it is,
 written by `python -m ubsite.account setup`, run as the user the site runs as
 (state.py); with no such file a site has no accounts,
@@ -74,6 +85,7 @@ Privacy's "deleted within 30 days" is kept, by a machine that is always on.
 from __future__ import annotations
 
 import base64
+import calendar
 import getpass
 import hashlib
 import json
@@ -126,6 +138,8 @@ MARKS_MAX = 2000                 # bookmarks to an account
 TEXT_MAX = 500                   # a setting's value, where it is words
 
 KEEP_DAYS = 29                   # a copy made for safekeeping is deleted at this age: Privacy says within 30 days
+GONE_KEEP = 35 * 86400 * 1000    # ms: that an account was deleted is kept this long, longer than any such copy lives
+PEER_SECRET = 32                 # characters, at least, to the secret the two hosts share
 
 SCHEMA = """
 PRAGMA journal_mode = WAL;
@@ -146,6 +160,9 @@ CREATE TABLE IF NOT EXISTS user (
   photo BLOB,                        -- the account's picture, a small copy fetched at sign-in; NULL for none
   photo_type TEXT,                   -- image/jpeg, ...
   n INTEGER NOT NULL DEFAULT 0,      -- the account's running number: the last exchange that wrote (sync()); 0, none yet
+  w INTEGER,                         -- ms: the stamp of the address, name and picture as written (peer.py); NULL, never stamped
+  g INTEGER,                         -- NULL: the other host is to be told of this row; its number in what this host tells; 0, it came from there
+  link INTEGER NOT NULL DEFAULT 0,   -- 1 once the other host has this account too
   UNIQUE (provider, subject)
 );
 CREATE TABLE IF NOT EXISTS session (
@@ -176,8 +193,18 @@ CREATE TABLE IF NOT EXISTS item (
   n INTEGER NOT NULL,                -- the account's running number as this was written
   by TEXT NOT NULL,                  -- the session that wrote it, by the first of its cookie's hash
   at INTEGER NOT NULL,               -- ms: when the place or the bookmark was made, on its device; else when this arrived
+  w INTEGER,                         -- ms: its stamp, `at` or one more than the stamp of the row it replaced, whichever is later; NULL reads as `at`
+  g INTEGER,                         -- as user.g: NULL, to tell the other host
   PRIMARY KEY (user_id, kind, key)
 ) WITHOUT ROWID;
+-- An account deleted, so that it is deleted on the other host too and no copy
+-- put back brings it again (peer.py): which, and when.  Nothing of its reader.
+CREATE TABLE IF NOT EXISTS gone (
+  dig TEXT PRIMARY KEY,              -- SHA-256 of the provider and Google's id, hex (fingerprint())
+  at INTEGER NOT NULL,               -- ms: when it was deleted, by the clock of the host it was deleted on
+  till INTEGER,                      -- ms: kept until then; NULL, until the other host has it, and for as long again after
+  g INTEGER                          -- as user.g
+);
 -- What some accounts may use and others not: given by address from the host's
 -- command line, and bound to the account itself the first time that address
 -- signs in, so that it follows the account and not an address that changes hands.
@@ -260,12 +287,84 @@ def config(path: pathlib.Path | None = None) -> Config | None:
     return _conf[1]
 
 
+_peer: tuple[tuple, dict | None] | None = None
+
+
+def peer_conf(path: pathlib.Path | None = None) -> dict | None:
+    """The exchange with the site's other host as it is set up here
+    (peer.py): account.toml's [peer], {secret, ask, gone_day}, or None where
+    the file has none, and this host exchanges with no other.  `secret` is
+    the two hosts' own, 32 characters or more; `ask`, the other host's
+    origin, is set on the host that asks and on that one alone, and a host
+    that asks answers no one.  `gone_day` is how many accounts may be deleted
+    here at the other host's word in a day.  Read again when the file changes."""
+    global _peer
+    path = pathlib.Path(path or CONF)
+    try:
+        stamp = (str(path), path.stat().st_mtime_ns)
+    except OSError:
+        return None
+    if _peer is None or _peer[0] != stamp:
+        with open(path, "rb") as fh:
+            p = tomllib.load(fh).get("peer")
+        out = None
+        if p is not None:
+            secret, ask, most = p.get("secret"), p.get("ask", ""), p.get("gone_day", 20)
+            if (not isinstance(secret, str) or len(secret) < PEER_SECRET or not isinstance(ask, str)
+                    or (ask and not RE_ORIGIN.fullmatch(ask)) or not isinstance(most, int) or isinstance(most, bool)
+                    or most < 0):
+                raise ValueError(f"account.toml: [peer] secret of {PEER_SECRET} characters or more, and ask, if it"
+                                 " is there, the other host's origin")
+            out = {"secret": secret, "ask": ask, "gone_day": most}
+        _peer = (stamp, out)
+    return _peer[1]
+
+
 def now() -> str:
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time()))
 
 
 def digest(raw: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def now_ms() -> int:
+    return int(time.time() * 1000)
+
+
+def ms_of(stamp: str) -> int:
+    """A time as now() writes one, in ms."""
+    return calendar.timegm(time.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")) * 1000
+
+
+def stamp_of(ms: int) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(ms // 1000))
+
+
+def fingerprint(provider: str, subject: str) -> str:
+    """An account as `gone` and the exchange between the hosts name it."""
+    return hashlib.sha256(f"{provider}\n{subject}".encode("utf-8")).hexdigest()
+
+
+def meta(con, key: str, default: str | None = None) -> str | None:
+    row = con.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return row[0] if row else default
+
+
+def meta_put(con, key: str, value) -> None:
+    if value is None:
+        con.execute("DELETE FROM meta WHERE key = ?", (key,))
+    else:
+        con.execute("INSERT OR REPLACE INTO meta VALUES (?, ?)", (key, str(value)))
+
+
+def next_id(con) -> int:
+    """An account's id, never one that an account had before: SQLite gives
+    the highest id again once its row is deleted, and a browser knows an
+    account by its id and the database's (ub_sync)."""
+    n = max(int(meta(con, "uid", "0")), con.execute("SELECT COALESCE(MAX(id), 0) FROM user").fetchone()[0]) + 1
+    meta_put(con, "uid", n)
+    return n
 
 
 def local(path) -> str:
@@ -450,9 +549,15 @@ class Accounts:
         # A file made before a column was: the column added, its rows as they were.
         for table, col, kind in (("user", "photo", "BLOB"), ("user", "photo_type", "TEXT"),
                                  ("pending", "picture", "TEXT NOT NULL DEFAULT ''"),
-                                 ("user", "n", "INTEGER NOT NULL DEFAULT 0")):
+                                 ("user", "n", "INTEGER NOT NULL DEFAULT 0"),
+                                 ("user", "w", "INTEGER"), ("user", "g", "INTEGER"),
+                                 ("user", "link", "INTEGER NOT NULL DEFAULT 0"),
+                                 ("item", "w", "INTEGER"), ("item", "g", "INTEGER")):
             if col not in {r[1] for r in con.execute(f"PRAGMA table_info({table})")}:
                 con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
+        # After the columns: a file made before them has none to index until now.
+        for table in ("user", "item", "gone"):
+            con.execute(f"CREATE INDEX IF NOT EXISTS {table}_g ON {table}(g)")
         con.execute("INSERT OR IGNORE INTO meta VALUES ('id', ?)", (secrets.token_hex(8),))
         return con
 
@@ -498,13 +603,18 @@ class Accounts:
             con.execute("BEGIN IMMEDIATE")
             con.execute("DELETE FROM pending WHERE expires <= ?", (int(time.time()),))
             con.execute("DELETE FROM session WHERE expires <= ?", (int(time.time()),))
-            row = con.execute("SELECT id FROM user WHERE provider = 'google' AND subject = ?", (sub,)).fetchone()
+            row = con.execute("SELECT id, email, name, photo, photo_type, w FROM user"
+                              " WHERE provider = 'google' AND subject = ?", (sub,)).fetchone()
             if row:
-                con.execute("UPDATE user SET email = ?, name = ?, seen = ? WHERE id = ?", (email, name, now(), row[0]))
-                # As Google now has it; with none there, or none to be had now,
-                # the one kept before stays.
-                if photo:
-                    con.execute("UPDATE user SET photo = ?, photo_type = ? WHERE id = ?", (photo[0], photo[1], row[0]))
+                # As Google now has it; with no picture there, or none to be
+                # had now, the one kept before stays.
+                new = (email, name) + (tuple(photo) if photo else (row[3], row[4]))
+                con.execute("UPDATE user SET seen = ? WHERE id = ?", (now(), row[0]))
+                if new != tuple(row[1:5]):
+                    # Changed, and so the other host's to hear of (peer.py):
+                    # not at every sign-in, which would send the picture each time.
+                    con.execute("UPDATE user SET email = ?, name = ?, photo = ?, photo_type = ?, w = ?, g = NULL"
+                                " WHERE id = ?", new + (max(now_ms(), (row[5] or 0) + 1), row[0]))
                 token = self._session(con, row[0], email)
                 kind = "in"
             else:
@@ -572,10 +682,18 @@ class Accounts:
             con.execute("DELETE FROM pending WHERE token = ? OR subject = ?", (digest(token), sub))
             # Two tabs may both have come back from Google: the second finds the account made.
             got = con.execute("SELECT id FROM user WHERE provider = 'google' AND subject = ?", (sub,)).fetchone()
-            user = got[0] if got else con.execute(
-                "INSERT INTO user (provider, subject, email, name, made, seen, terms, agreed, photo, photo_type)"
-                " VALUES ('google',?,?,?,?,?,?,?,?,?)",
-                (sub, email, name, now(), now(), TERMS, now(), photo[0], photo[1])).lastrowid
+            if got:
+                user = got[0]
+            else:
+                # Made after any account of this reader's that was deleted, by
+                # a whole second: `gone` deletes what was made no later than it.
+                was = con.execute("SELECT at FROM gone WHERE dig = ?", (fingerprint("google", sub),)).fetchone()
+                t = max(now_ms(), (was[0] // 1000 + 1) * 1000 if was else 0)
+                user = next_id(con)
+                con.execute(
+                    "INSERT INTO user (id, provider, subject, email, name, made, seen, terms, agreed, photo, photo_type, w)"
+                    " VALUES (?,'google',?,?,?,?,?,?,?,?,?,?)",
+                    (user, sub, email, name, stamp_of(t), now(), TERMS, now(), photo[0], photo[1], t))
             session = self._session(con, user, email)
             con.execute("COMMIT")
         finally:
@@ -635,13 +753,32 @@ class Accounts:
         con = self._con(True)
         try:
             con.execute("BEGIN IMMEDIATE")
-            for table, col in (("session", "user_id"), ("allow", "user_id"), ("item", "user_id"), ("user", "id")):
-                con.execute(f"DELETE FROM {table} WHERE {col} = ?", (user_id,))
+            self.remove_in(con, user_id, now_ms())
             con.execute("COMMIT")
             # And from the journal, where the rows written before still stand.
             con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         finally:
             con.close()
+
+    @staticmethod
+    def remove_in(con, user_id: int, at: int, told: bool = False) -> None:
+        """An account's rows gone, inside the caller's transaction, and that
+        it was deleted kept, for the other host: to tell it, or, `told`, as
+        it told us (peer.py), kept then for as long as a copy of the other
+        host's database, made while it still had the account, can live.  The
+        later of two deletions of one reader's accounts stands.  And a deletion is never dated before the account
+        it deletes was made, whatever two hosts' clocks say: it deletes, on
+        the other host, what was made no later than it."""
+        row = con.execute("SELECT provider, subject, made FROM user WHERE id = ?", (user_id,)).fetchone()
+        if row is None:
+            return
+        for table, col in (("session", "user_id"), ("allow", "user_id"), ("item", "user_id"), ("user", "id")):
+            con.execute(f"DELETE FROM {table} WHERE {col} = ?", (user_id,))
+        dig, at = fingerprint(row[0], row[1]), max(at, ms_of(row[2]))
+        was = con.execute("SELECT at FROM gone WHERE dig = ?", (dig,)).fetchone()
+        if was is None or was[0] < at:
+            con.execute("INSERT OR REPLACE INTO gone (dig, at, till, g) VALUES (?,?,?,?)",
+                        (dig, at, at + GONE_KEEP if told else None, 0 if told else None))
 
     # ---- what follows the account ---------------------------------------------------
     def _paragraphs(self, refs: set[str]) -> set[str]:
@@ -729,8 +866,8 @@ class Accounts:
             marks = con.execute("SELECT COUNT(*) FROM item WHERE user_id = ? AND kind = 'mark' AND value IS NOT NULL",
                                 (user,)).fetchone()[0]
             for kind, key, value, at in changes:
-                was = con.execute("SELECT value, n, by, at FROM item WHERE user_id = ? AND kind = ? AND key = ?",
-                                  (user, kind, key)).fetchone()
+                was = con.execute("SELECT value, n, by, at, COALESCE(w, at) FROM item"
+                                  " WHERE user_id = ? AND kind = ? AND key = ?", (user, kind, key)).fetchone()
                 if was is not None and was[0] == value and not (first and kind == "set"):
                     # As the server has it already, whoever wrote it: nothing
                     # to settle, and nothing to send back.  But a first
@@ -760,14 +897,20 @@ class Accounts:
                         marks += 1
                     elif value is None and live:
                         marks -= 1
-                con.execute("INSERT OR REPLACE INTO item (user_id, kind, key, value, n, by, at) VALUES (?,?,?,?,?,?,?)",
-                            (user, kind, key, value, n, by, at))
+                # Its stamp: later than what it replaces, whatever its device's
+                # clock said.  And g left NULL: the other host is to be told.
+                con.execute("INSERT OR REPLACE INTO item (user_id, kind, key, value, n, by, at, w) VALUES (?,?,?,?,?,?,?,?)",
+                            (user, kind, key, value, n, by, at, at if was is None else max(at, was[4] + 1)))
                 took.add((kind, key))
                 wrote = True
             if wrote or not had:
                 # A first exchange that brought nothing is still one: the
                 # account has settings from then on, every one its default.
                 con.execute("UPDATE user SET n = ? WHERE id = ?", (n, user))
+                if not had:
+                    # That it has had an exchange is the other host's to know
+                    # too, or a first device there would give it its settings.
+                    con.execute("UPDATE user SET g = NULL WHERE id = ?", (user,))
             else:
                 n = n0
             rows = con.execute("SELECT kind, key, value FROM item WHERE user_id = ? AND n > ? ORDER BY n, kind, key",
@@ -815,6 +958,15 @@ class Accounts:
                     gone.append(old.name)
         if not self.path.exists():
             return None
+        if peer_conf() is None:
+            # No other host to tell that an account was deleted, and so none
+            # to say that it has heard, which is what lets one be forgotten
+            # (peer.py): here it is forgotten by its age.
+            con = self._con(True)
+            try:
+                con.execute("DELETE FROM gone WHERE at < ?", (int(now * 1000) - GONE_KEEP,))
+            finally:
+                con.close()
         out.mkdir(mode=0o700, parents=True, exist_ok=True)
         copy = out / f"user-{time.strftime('%Y-%m-%d-%H%M%S', time.localtime(now))}.db"
         os.close(os.open(copy, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600))     # no one else's from the first byte

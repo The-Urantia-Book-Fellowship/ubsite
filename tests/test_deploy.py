@@ -30,7 +30,7 @@ from ubsite import state  # noqa: E402
 BASE = "/home/ubsite/srv"
 DEST = BASE + "/app"
 SEES = "/home/ubsite/root"        # the bare directory that is the service's root
-UNITS = ("ubsite.service", "ubsite-backup.service")
+UNITS = ("ubsite.service", "ubsite-backup.service", "ubsite-peer.service")
 
 
 def text(name: str) -> str:
@@ -136,15 +136,30 @@ class Deploy(unittest.TestCase):
         self.assertIn("install -m0644 -o root -g root deploy/nginx-sandbox.conf /etc/systemd/system/nginx.service.d/sandbox.conf",
                       text("README.md"))
 
-    def test_the_nightly_copy_runs_under_the_services_sandbox_line_for_line(self):
-        service, backup = (sandbox(u) for u in UNITS)
+    def test_the_nightly_copy_and_the_exchange_run_under_the_services_sandbox_line_for_line(self):
+        service, backup, peer = (sandbox(u) for u in UNITS)
         self.assertGreater(len(service), 20)
         self.assertEqual(backup, service)
+        self.assertEqual(peer, service)
+
+    def test_the_exchange_asks_every_five_minutes_and_reaches_what_the_site_reaches(self):
+        """The host that asks the other (ubsite/peer.py): out to the other's
+        public address and nowhere private, as the site itself, and no port."""
+        self.assertEqual(said("ubsite-peer.service", "Type"), ["oneshot"])
+        self.assertEqual(said("ubsite-peer.service", "ExecStart"), [DEST + "/.venv/bin/python -m ubsite.peer run"])
+        self.assertEqual(said("ubsite-peer.service", "IPAddressDeny"), said("ubsite.service", "IPAddressDeny"))
+        self.assertEqual(said("ubsite-peer.service", "SocketBindDeny"), ["any"])
+        self.assertEqual(said("ubsite-peer.service", "SocketBindAllow"), [])
+        self.assertEqual(said("ubsite-peer.service", "PrivateNetwork"), [])
+        self.assertEqual(said("ubsite-peer.timer", "OnCalendar"), ["*:02/5"])
+        self.assertEqual(said("ubsite-peer.timer", "WantedBy"), ["timers.target"])
+        # A run that hangs ends before the next is due.
+        self.assertEqual(said("ubsite-peer.service", "TimeoutStartSec"), ["4min"])
 
     def test_nothing_names_the_login_users_home(self):
         """The tree was there until 2026-11-29; a path left behind would be
         one the service's user cannot reach."""
-        for name in (*UNITS, "ubsite-backup.timer", "deploy.sh", "ubsite.sudoers"):
+        for name in (*UNITS, "ubsite-backup.timer", "ubsite-peer.timer", "deploy.sh", "ubsite.sudoers"):
             with self.subTest(name):
                 self.assertNotIn("/home/tigran", text(name))
 
@@ -155,12 +170,13 @@ class Deploy(unittest.TestCase):
         self.assertEqual(said("ubsite-backup.timer", "Persistent"), ["true"])
         self.assertEqual(said("ubsite-backup.timer", "WantedBy"), ["timers.target"])
 
-    def test_sudoers_grants_three_verbs_on_the_unit_and_the_services_user(self):
+    def test_sudoers_grants_three_verbs_on_the_unit_a_run_of_the_exchange_and_the_services_user(self):
         rules = re.sub(r"\\\n\s*", "", text("ubsite.sudoers"))
         rules = [re.sub(r"\s+", " ", line) for line in rules.splitlines() if line.strip() and not line.startswith("#")]
         self.assertEqual(rules, [
             "tigran ALL=(root) NOPASSWD: /usr/bin/systemctl restart ubsite, "
-            "/usr/bin/systemctl start ubsite, /usr/bin/systemctl stop ubsite",
+            "/usr/bin/systemctl start ubsite, /usr/bin/systemctl stop ubsite, "
+            "/usr/bin/systemctl start ubsite-peer",
             "tigran ALL=(ubsite) NOPASSWD: ALL",
         ])
 

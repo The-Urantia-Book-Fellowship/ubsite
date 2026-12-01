@@ -1,0 +1,19 @@
+# Install as root:root 0644 at /etc/systemd/system/ubsite-peer.timer, and
+# enable it, on the host that asks: deploy/README.md, One account at both
+# addresses.
+#
+# Every five minutes (Tigran, 2026-12-01) ubsite-peer.service asks the site's
+# other host what changed in the accounts. Not Persistent: a run missed while
+# the host was off is made up by the next. `systemctl list-timers
+# ubsite-peer.timer` says when it last ran and when it runs next.
+
+[Unit]
+Description=The Urantia Book — the accounts exchanged with the site's other host, every five minutes
+
+[Timer]
+OnCalendar=*:02/5
+AccuracySec=10s
+RandomizedDelaySec=20s
+
+[Install]
+WantedBy=timers.target

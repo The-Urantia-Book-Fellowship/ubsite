@@ -958,6 +958,114 @@ class Following(WithAccounts):
 
 
 @unittest.skipUnless(DB.exists(), "var/ub.db not built")
+@unittest.skipUnless(DB.exists(), "var/ub.db not built")
+class ForTheOtherHost(WithAccounts):
+    """What this module leaves for the exchange between the two hosts
+    (peer.py, tests/test_peer.py): every row that crosses stamped as it is
+    written and left to be told; an account's address, name and picture
+    marked only where a sign-in changed them; and of an account deleted, that
+    it was."""
+
+    device, exchange = Following.device, Following.exchange
+
+    def test_every_row_written_is_stamped_and_left_to_be_told(self):
+        a = self.device()
+        self.exchange(a, [THEME, place("101:4.2", 5000)], first=True)
+        rows = {k: (at, w, g) for k, at, w, g in self.rows("SELECT kind, at, w, g FROM item")}
+        self.assertEqual(rows["place"], (5000, 5000, None))                  # as it was made, where it replaces nothing
+        self.assertEqual((rows["set"][0], rows["set"][2]), (rows["set"][1], None))
+        # Told, and then written again: to be told again, under a later stamp
+        # whatever its device's clock says.
+        con = sqlite3.connect(self.db)
+        con.execute("UPDATE item SET g = 3")
+        con.commit()
+        con.close()
+        self.exchange(a, [place("2:0.1", 4000)])                           # made an hour before, by its device's clock
+        self.assertEqual(self.rows("SELECT at, w, g FROM item WHERE kind = 'place'"), [(4000, 5001, None)])
+        self.assertEqual(self.rows("SELECT g FROM item WHERE kind = 'set'"), [(3,)])   # what was not written is not told
+        # As the server has it already: not written, and nothing to tell.
+        self.exchange(a, [THEME])
+        self.assertEqual(self.rows("SELECT g FROM item WHERE kind = 'set'"), [(3,)])
+
+    def test_a_first_exchange_that_brings_nothing_is_to_be_told(self):
+        a = self.device()
+        con = sqlite3.connect(self.db)
+        con.execute("UPDATE user SET g = 2")
+        con.commit()
+        con.close()
+        self.exchange(a, first=True)
+        self.assertEqual(self.rows("SELECT n, g FROM user"), [(1, None)])
+
+    def test_a_sign_in_tells_only_what_it_changed(self):
+        self.sign_in(self.browser())
+        made, w = self.rows("SELECT made, w FROM user")[0]
+        self.assertEqual(account.ms_of(made), w // 1000 * 1000)             # stamped as it was made
+        con = sqlite3.connect(self.db)
+        con.execute("UPDATE user SET g = 4")
+        con.commit()
+        con.close()
+        self.sign_in(self.browser())                                       # as Google had it before
+        self.assertEqual(self.rows("SELECT w, g FROM user"), [(w, 4)])
+        self.photo = None                                                  # no picture to be had this time: the one kept stays
+        self.sign_in(self.browser())
+        self.assertEqual(self.rows("SELECT w, g, photo FROM user"), [(w, 4, JPEG)])
+        self.photo = (JPEG, "image/jpeg")
+        self.claims = {"name": "Ada Lovelace"}
+        self.sign_in(self.browser())
+        (w2, g, name), = self.rows("SELECT w, g, name FROM user")
+        self.assertEqual((g, name), (None, "Ada Lovelace"))
+        self.assertGreater(w2, w)
+
+    def test_of_an_account_deleted_that_it_was_and_nothing_of_its_reader(self):
+        b = self.device()
+        made = self.rows("SELECT made FROM user")[0][0]
+        self.assertEqual(b.post("/account/delete", {"email": ADA["email"]})[0], 200)
+        (dig, at, till, g), = self.rows("SELECT dig, at, till, g FROM gone")
+        self.assertEqual((dig, till, g), (account.fingerprint("google", ADA["sub"]), None, None))
+        self.assertGreaterEqual(at, account.ms_of(made))
+        self.assertNotIn(ADA["sub"], dig)
+        # Made again, it is made after it was deleted, by a whole second.
+        self.sign_in(self.browser())
+        self.assertGreater(account.ms_of(self.rows("SELECT made FROM user")[0][0]), at)
+        self.assertEqual(self.rows("SELECT id FROM user"), [(2,)])           # and under no id an account had before
+
+    def test_a_host_that_exchanges_with_no_other_forgets_a_deletion_by_its_age(self):
+        """With another host it is kept until that one has it (peer.py);
+        with none, nothing would ever let it go."""
+        b = self.device()
+        self.assertEqual(b.post("/account/delete", {"email": ADA["email"]})[0], 200)
+        self.sign_in(self.browser())                                       # an account, for there to be a copy
+        day = 86400
+        self.assertIsNotNone(account.accounts().backup(time.time() + 34 * day))
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM gone"), [(1,)])
+        saved = account.CONF.read_text()
+        account.CONF.write_text(saved + '\n[peer]\nsecret = "0123456789abcdef0123456789abcdef"\n')
+        self.assertIsNotNone(account.accounts().backup(time.time() + 36 * day))
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM gone"), [(1,)])      # the other host's to confirm
+        account.CONF.write_text(saved)
+        self.assertIsNotNone(account.accounts().backup(time.time() + 36 * day + 60))
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM gone"), [(0,)])
+
+    def test_a_file_made_before_the_hosts_exchanged_gains_what_it_needs(self):
+        a = self.device()
+        self.exchange(a, [THEME], first=True)
+        con = sqlite3.connect(self.db)
+        con.executescript("DROP INDEX user_g; DROP INDEX item_g; DROP INDEX gone_g; DROP TABLE gone;"
+                          "ALTER TABLE user DROP COLUMN w; ALTER TABLE user DROP COLUMN g; ALTER TABLE user DROP COLUMN link;"
+                          "ALTER TABLE item DROP COLUMN w; ALTER TABLE item DROP COLUMN g; DELETE FROM meta WHERE key = 'uid';")
+        con.close()
+        self.exchange(a, [["set", "theme", "light"], A_MARK])
+        # What was there is to be told, with what is new; a row from before
+        # has no stamp, and is read by its time.
+        self.assertEqual(self.rows("SELECT link, g, w FROM user"), [(0, None, None)])
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM item WHERE g IS NOT NULL OR w IS NULL"), [(0,)])
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM gone"), [(0,)])
+        self.sign_in(self.browser())
+        self.claims = {"sub": "222", "email": "bob@example.org", "name": "Bob"}
+        self.sign_in(self.browser())
+        self.assertEqual(self.rows("SELECT id FROM user ORDER BY id"), [(1,), (2,)])
+
+
 class Given(WithAccounts):
     def test_what_an_address_is_given_follows_the_account(self):
         a = account.accounts()
