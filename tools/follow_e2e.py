@@ -241,7 +241,8 @@ def run(tmp: pathlib.Path) -> int:
 
         print("The translations' folds follow the account, with their tab (Tigran, 2026-11-20)")
         ALL = ("(() => { const f = [...document.querySelectorAll('main .tf[data-has]')].filter(e => e.querySelector('.trfold').textContent.trim());"
-               " return f.length > 0 && f.every(e => e.classList.contains('open') && e.querySelector('.tr p.rt')); })()")
+               # A title's fold (.tfh, since 2026-11-21) holds the title's words, no paragraph.
+               " return f.length > 0 && f.every(e => e.classList.contains('open') && (e.classList.contains('tfh') || e.querySelector('.tr p.rt'))); })()")
         a.pg.goto(SITE + "/101:4")
         a.pg.evaluate("ubSettings.set('translations', 'urantia-ru uf-ru')")
         a.pg.reload()
