@@ -1877,7 +1877,19 @@ article.cmp .rc:has(.rt.now) > .playp svg { opacity: 1; }
 .tf .trtabs > .playp { align-self: center; margin-right: -.675rem; }
 .tf .who > .playp { display: inline-grid; vertical-align: -.3em; }
 .tf .tr:has(.rt.now) .playp svg { opacity: 1; }
-:root[data-listen="off"] :is(.voicecredit, .playp) { display: none; }
+/* Listening controls off (Settings): no ▶ anywhere, the English's or a
+   translation's, and no credit.  A state, as [hidden] is, and so !important:
+   listen.js makes a translation's ▶ whatever the switch says and leaves
+   hiding it to this rule, which weighed three classes, and the fold's ▶ with
+   its time (above, 2026-11-21) weighs four and has a display of its own.  So
+   with the switch off the recording's ▶ stayed in the fold under every
+   paragraph, USGNY's, the one translation with a time, and through it the
+   player and its list of every voice (Tigran's GitHub issue 3, 2026-12-01);
+   and the English's stayed in its fold when the switch was turned off with
+   the page open.  No rule written later for a ▶ somewhere new outweighs
+   this, whatever it weighs.  Not Help's sign in a sentence (.inline), a
+   picture of the button and no control, shown as it was. */
+:root[data-listen="off"] :is(.voicecredit, .playp:not(.inline)) { display: none !important; }
 /* What is being read, tinted as a search hit is; listen.js clears .hit when
    playing starts, so only one thing on the page is marked. */
 p.t.now, .papertop :is(h1, h2).now, .rt.now, header:is(.ch, .fhd).now { background: color-mix(in oklch, var(--link) 11%, transparent);

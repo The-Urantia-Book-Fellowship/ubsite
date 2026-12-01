@@ -20,7 +20,10 @@ off and on: the fold under a paragraph, opened, has the translation's ▶ at
 the start of the line that names it, which plays the recording from there
 and marks the translation's line; with three translations in tabs it is the
 one shown's and no tab, and with All each has its own; and the recording
-chosen in the bar marks the translation's line in the fold.  And where the recording lacks a section, 19:0: its ▶ there is
+chosen in the bar marks the translation's line in the fold.  And with
+Listening controls off (GitHub issue 3, 2026-12-01) no ▶ is shown, in a fold
+or a column, off as the page loads or turned off in Settings with the page
+open, when what is heard stops too, and turned on each is back.  And where the recording lacks a section, 19:0: its ▶ there is
 the browser's voice, and with Carry on into the next section on, a reading
 that comes to it from 18:7 goes on in the browser's voice and is the
 recording's again at 19:1 (the browser's speech a stand-in that is done at
@@ -307,6 +310,95 @@ def tabs(b) -> None:
        and [x is not None for x in pg.evaluate(times)] == [False, True, False],
        f"with All, each translation has its own before its name, USGNY's with its time, and the tabs' row none ({pg.evaluate(labels)}, {pg.evaluate(times)})")
     ok(not errors, "no script error: " + "; ".join(errors))
+    ctx.close()
+
+
+# What of listening a page shows: each ▶ and each voice's credit in the text
+# that has a box, counted by where it stands and whose it is, and the bar.
+# What is drawn, never what is in the page (CLAUDE.md trap 58): a
+# translation's ▶ is made whatever Settings says, and hidden.
+SHOWN = """() => { const n = {};
+  for (const b of document.querySelectorAll('main .playp, main .voicecredit, .player')) {
+    if (!b.getClientRects().length) continue;
+    const k = b.matches('.player') ? 'bar' : b.matches('.voicecredit') ? 'credit'
+      : (b.closest('.tf') ? 'fold' : b.closest('.rc') ? 'column' : 'text') + ':'
+        + ((b.closest('[data-play]') || {dataset: {}}).dataset.play || (b.closest('[data-k]') || {dataset: {}}).dataset.k || 'up');
+    n[k] = (n[k] || 0) + 1; }
+  return n; }"""
+
+
+def off(b, whole: bool) -> None:
+    """Listening controls turned off in Settings: no ▶ anywhere, a
+    translation's as the English's, and so no way to the bar and its list of
+    voices.  With it off the recording's ▶ stayed in the fold under every
+    paragraph from 2026-11-21, when it was given the paragraph's time by a
+    rule that outweighed the switch's, and through it the bar played any
+    voice (Tigran's GitHub issue 3, 2026-12-01: "Grigory Voyner's audio
+    playback persists even when it is disabled.  Moreover, through this door
+    one can also select another voice, e.g. Merritt Horn"); and the English's
+    stayed in its fold where the switch was turned off with the page open.
+    No test had turned it off with a translation shown.  Whole paper off and
+    on (trap 44)."""
+    say = "Whole paper on: " if whole else "Whole paper off: "
+    url = BASE + ("/1" if whole else "/1:1")
+    more = {"whole": True} if whole else {}
+    print("\nListening controls off, " + say.rstrip(": "))
+
+    # Off as the page loads, in the fold: USGNY's alone, and three in tabs,
+    # USGNY's the one shown.  The ▶ is made, with its time, and not drawn.
+    for name, settings in (("USGNY in the fold", {"translations": "urantia-ru"}),
+                           ("three translations in tabs, USGNY's shown",
+                            {"translations": "ud urantia-ru uf-ru", "trtab": "urantia-ru"})):
+        ctx, pg, asked, errors = context(b, dict(settings, listen=False, tropen=True, **more), phone=True)
+        pg.goto(url)
+        made = "document.querySelectorAll(\".tf [data-play='urantia-ru'] > .playp[data-t]\").length"
+        ok(until(pg, made + " > 0"), say + f"{name}: its ▶ is in the page, with its time ({pg.evaluate(made)})")
+        ok(pg.evaluate(SHOWN) == {}, say + f"{name}: and none is shown, nor a credit, nor the bar ({pg.evaluate(SHOWN)})")
+        ok(not errors and not asked, say + f"{name}: nothing asked for, no script error ({asked}, {errors})")
+        ctx.close()
+
+    # And in parallel columns, where its ▶ stands in the paragraph's stack.
+    ctx, pg, asked, errors = context(b, dict({"translations": "urantia-ru", "listen": False}, **more), wide=True)
+    pg.goto(url)
+    made = "document.querySelectorAll(\".rc[data-k='urantia-ru'] .stk > .playp[data-t]\").length"
+    ok(until(pg, made + " > 0") and pg.evaluate(SHOWN) == {},
+       say + f"in columns too: made, and none shown ({pg.evaluate(made)}, {pg.evaluate(SHOWN)})")
+    ok(not errors, say + "no script error: " + "; ".join(errors))
+    ctx.close()
+
+    # Turned off with the page open, by Settings' own switch: USGNY the first
+    # text and the English in the fold, whose ▶ has Merritt Horn's time and
+    # stayed too.  Then on again, and off while a reading is heard.
+    ctx, pg, asked, errors = context(b, dict({"translations": "urantia-ru", "english": "1", "tropen": True}, **more), phone=True)
+    pg.goto(url)
+    ok(until(pg, "document.querySelectorAll(\".tf [data-play='up'] > .playp[data-t]\").length > 0"),
+       say + "USGNY first, the English folded: the English's ▶ in the fold has its time")
+    on = pg.evaluate(SHOWN)
+    ok(on.get("fold:up", 0) > 0 and on.get("text:urantia-ru", 0) == on["fold:up"] and set(on) == {"fold:up", "text:urantia-ru"},
+       say + f"with the switch on each paragraph shows both, USGNY's under its reference and the English's in its fold ({on})")
+
+    def switch(to: bool) -> None:
+        pg.click(".gear")
+        pg.click("dialog.settings [role=tab]:has-text('Audio'):visible")
+        box = "dialog.settings input[name='listen']"
+        pg.check(box) if to else pg.uncheck(box)
+        pg.keyboard.press("Escape")
+        pg.wait_for_selector("dialog.settings", state="hidden")
+
+    switch(False)
+    ok(pg.evaluate("document.documentElement.dataset.listen") == "off" and pg.evaluate(SHOWN) == {},
+       say + f"turned off in Settings, the page open: none is shown ({pg.evaluate(SHOWN)})")
+    switch(True)
+    ok(pg.evaluate(SHOWN) == on, say + f"turned on again, each is back ({pg.evaluate(SHOWN)})")
+    pg.click("p.t.rt[data-k='urantia-ru'][id='1:1.2'] .stk > .playp")
+    ok(until(pg, "(document.querySelector('p.rt.now') || {dataset: {}}).dataset.ref === '1:1.2'")
+       and asks(pg, asked, "/audio/voyner/01-01.webm") and pg.evaluate(VOICE) == "USGNY · Grigory Voyner",
+       say + f"and USGNY's plays the recording ({sorted(set(asked))}, {pg.evaluate(VOICE)!r})")
+    switch(False)
+    ok(until(pg, "!document.querySelector('.player')") and pg.evaluate(SHOWN) == {}
+       and pg.evaluate(NOW) == {"line": None, "of": None, "para": None},
+       say + f"turned off while it is heard, the bar is gone with every ▶, and nothing is marked ({pg.evaluate(SHOWN)}, {pg.evaluate(NOW)})")
+    ok(not errors, say + "no script error: " + "; ".join(errors))
     ctx.close()
 
 
@@ -875,6 +967,8 @@ def run() -> int:
         fold(b, False)
         fold(b, True)
         tabs(b)
+        off(b, False)
+        off(b, True)
         menus(b)
         bar(b)
         lacking(b)

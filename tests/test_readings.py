@@ -236,6 +236,34 @@ class Pages(unittest.TestCase):
         self.assertIn("document.addEventListener('ub:trfold', function (ev) { foldPlay(ev.detail); });", fold)
         self.assertEqual(js.count("function trButton("), 1)
 
+    def test_listening_controls_off_hides_every_play_button(self):
+        # Tigran's GitHub issue 3, 2026-12-01: "Grigory Voyner's audio playback
+        # persists even when it is disabled.  Moreover, through this door one
+        # can also select another voice, e.g. Merritt Horn".  listen.js makes
+        # a translation's ▶ whatever the switch says, and the stylesheet hides
+        # it; its rule weighed three classes, and the fold's ▶ with its time
+        # (2026-11-21), which only a recording's has, four, with a display of
+        # its own.  So the rule is !important, as [hidden]'s is, and no rule
+        # written later for a ▶ outweighs it.  What a browser draws,
+        # tools/listen_tr_e2e.py off() asks.
+        css = re.sub(r"/\*.*?\*/", "", (ROOT / "ubsite" / "static" / "ub.css").read_text(), flags=re.S)
+        rule = ':root[data-listen="off"] :is(.voicecredit, .playp:not(.inline)) { display: none !important; }'
+        self.assertEqual(css.count(rule), 1)
+        # Nothing else of a ▶'s is !important, which alone could now win.
+        for m in re.finditer(r"([^{}]*\.playp[^{}]*)\{([^{}]*)\}", css):
+            if "!important" in m[2]:
+                self.assertEqual(m[0].strip(), rule)
+        # The one ▶ it leaves is Help's sign in a sentence, a picture of the
+        # button and no control: the only .inline there is.
+        chrome = (ROOT / "ubsite" / "templates" / "_chrome.html").read_text()
+        self.assertIn('<span class="playp{% if inline %} inline{% endif %}" aria-hidden="true"', chrome)
+        self.assertIn(".helppage .playp.inline { display: inline-grid;", (ROOT / "ubsite" / "templates" / "help.html").read_text())
+        js = (ROOT / "ubsite" / "static" / "listen.js").read_text()
+        self.assertNotIn("inline", js[js.index("function button(cls, label, name)"):js.index("var audio = new Audio();")])
+        # And the script makes no ▶ for the English with the switch off.
+        choose = js[js.index("function choose(d)"):js.index("// Offline a recording cannot be had")]
+        self.assertIn("if (S.get().listen === false) return null;", choose)
+
 
 class Russian(unittest.TestCase):
     def test_a_number_is_a_number_in_any_form(self):
