@@ -349,6 +349,14 @@ class Static(unittest.TestCase):
         self.assertIn(":root.cchart body { width: max-content; min-width: 100%; overflow-anchor: none; }", chart)
         self.assertIn(":root.cchart :is(.top, .chead, .cbar, footer) { position: sticky; left: 0; width: var(--cvw, 100vw); }", chart)
         self.assertIn(":root.cchart .cbar { top: 0;", chart)
+        # Sticky, the header is a layer of its own, and an open menu of its hung under the chart's name
+        # and the line (GitHub issue 1; CLAUDE.md trap 84): raised while one is open, and only then, to
+        # its menus' own level, over the line and an entry's card.
+        level = lambda rule: int(re.search(re.escape(rule) + r" \{[^}]*?z-index: (\d+);", css).group(1))
+        up = level(":root.cchart .top:has(details[open])")
+        self.assertEqual({up}, {level(".top ." + m) for m in ("langitems", "helpitems", "acctitems")})
+        self.assertGreater(up, max(level(".cbar"), level(".js main.cosmo .ci.on")))
+        self.assertNotIn(":root.cchart .top { z-index", chart)
         # What took the wheel and gave it to nothing; and what made a focus() on the search box move the page.
         self.assertNotIn("overscroll-behavior", chart)
         self.assertNotIn("scroll-padding", chart.replace("not as the page's scroll-padding", ""))

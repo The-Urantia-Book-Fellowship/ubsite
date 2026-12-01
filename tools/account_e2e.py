@@ -212,7 +212,8 @@ def run(tmp: pathlib.Path) -> int:
            "Settings' foot is marked signed out")
         ok(pg.evaluate(FOOT) == "Kept in this browser only. Sign in to keep them with an account.",
            "and says so: " + repr(pg.evaluate(FOOT)))
-        ok(pg.evaluate("() => document.querySelectorAll('dialog.settings [role=tab]:not([hidden])').length") == 5,
+        # The dialog's own row: Texts has two tabs of its own inside it since 2026-11-21 (.txtabs).
+        ok(pg.evaluate("() => document.querySelectorAll('dialog.settings .tabs [role=tab]:not([hidden])').length") == 5,
            "five tabs, as before")
         pg.keyboard.press("Escape")
 

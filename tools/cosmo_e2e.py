@@ -703,6 +703,62 @@ def kept(b) -> None:
     ctx.close()
 
 
+# The items a menu shows, and of each whether it is what the pointer meets: at
+# its middle and at both ends of its foot, since what lies over a menu may
+# cover half an item (CLAUDE.md trap 84).
+OWN = """(sel) => [...document.querySelectorAll(sel)].filter(e => e.getClientRects().length).map(e => {
+    const r = e.getBoundingClientRect();
+    return [[r.left + r.width / 2, r.top + r.height / 2], [r.left + 4, r.bottom - 3], [r.right - 4, r.bottom - 3]]
+      .every(p => { const u = document.elementFromPoint(p[0], p[1]); return !!u && (u === e || e.contains(u)); }); })"""
+TOPZ = "getComputedStyle(document.querySelector('.top')).zIndex"
+LANG = "document.documentElement.dataset.lang || 'en'"
+
+
+def menus(b) -> None:
+    """The header's menus on the chart: the language's, the ?'s and the
+    account's.  The header is sticky here, a layer of its own, and what of an
+    open menu hung below its foot lay under the chart's name, which showed it
+    whole and took its clicks, and under the line, which cut it off: on a
+    desktop Русский could not be chosen, nor What's new? and About (GitHub
+    issue 1, Tigran, 2026-11-30); a phone's header, two lines of it, held the
+    language's list whole.  The account's menu is shown as the head script
+    shows it on a host with accounts, by its `hidden` taken off."""
+    for w, h, path in ((1400, 900, "/cosmology"), (1400, 900, "/cosmology#michael"),
+                       (900, 700, "/cosmology"), (390, 800, "/cosmology")):
+        say = f"[menus, {w} px{', an entry open' if '#' in path else ''}] "
+        ctx, pg, errors = fresh(b, {"lang": "en"}, w=w, h=h)
+        pg.goto(BASE + path, wait_until="load")
+        pg.evaluate("document.fonts.ready.then(() => 1)")
+        until(pg, "!document.querySelector('.ctools').hidden")
+        if "#" in path:
+            ok(chosen(pg, "michael"), say + "the entry is open, under the line's end")
+        rest(pg)
+        for menu, items, least in (("langmenu", ".langitems button", 2), ("help", ".helpitems a", 3),
+                                   ("acctmenu", ".acctitems :is(a, button)", 1)):
+            if menu == "acctmenu":
+                pg.evaluate("document.querySelector('.top .acctmenu').hidden = false")
+            head = f".top .{menu} > summary"
+            hit(pg, head)
+            own = pg.evaluate(OWN, ".top " + items)
+            ok(len(own) >= least and all(own),
+               say + f"{menu}: every item is what the pointer meets ({sum(own)} of {len(own)})")
+            hit(pg, head)
+            ok(not pg.evaluate("(m) => document.querySelector('.top .' + m).open", menu)
+               and pg.evaluate(TOPZ) == "auto", say + f"{menu}: shut, the header is no higher than it was")
+        # By the mouse, where each item stands: there, back, and there again.
+        went = []
+        for to in ("ru", "en", "ru"):
+            hit(pg, ".top .langmenu > summary")
+            hit(pg, f'.top .langitems button[data-to="{to}"]')
+            until(pg, "(%s) === %s" % (LANG, json.dumps(to)), 1500)
+            went.append(pg.evaluate(LANG))
+        en, ru = pg.evaluate(LINES)
+        ok(went == ["ru", "en", "ru"] and ru > 50 and en == 0,
+           say + f"the language chosen from the list, there and back: {went}, the lines drawn {ru} Russian, {en} English")
+        ok(not errors, say + f"no error on the way ({errors[:2]})")
+        ctx.close()
+
+
 def run() -> int:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path="/usr/bin/google-chrome", headless=True)
@@ -711,6 +767,7 @@ def run() -> int:
         phone(b)
         line(b)
         kept(b)
+        menus(b)
         plain(b)
         b.close()
     return 1 if fails else 0

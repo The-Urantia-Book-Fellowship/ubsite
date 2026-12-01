@@ -3388,6 +3388,16 @@ main.cosmo { padding: .6rem 0 0; --cedge: color-mix(in oklch, var(--ink) 42%, va
 :root.cchart { overflow-y: scroll; }
 :root.cchart body { width: max-content; min-width: 100%; overflow-anchor: none; }
 :root.cchart :is(.top, .chead, .cbar, footer) { position: sticky; left: 0; width: var(--cvw, 100vw); }
+/* A menu of the header's open, the header stands over the chart's name and
+   the line.  Sticky, it is a layer of its own, and its menus' z-index counts
+   inside it and nowhere else: what of an open menu hung below the header's
+   foot lay under .chead, which has no background, showed it whole and took
+   its clicks, and under .cbar, which cut it off, so that on a desktop
+   Русский could not be chosen here, nor What's new? and About (GitHub issue
+   1, Tigran, 2026-11-30; CLAUDE.md trap 84).  Raised to the level its menus
+   have on every other page, over the line and an entry's card, and only
+   while one is open: raised always, it would stand over the tour's shields. */
+:root.cchart .top:has(details[open]) { z-index: 20; }
 .chead { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: baseline; padding: 0 1rem; }
 .chead h1 { font-size: 1.3rem; font-weight: 400; margin: 0; line-height: 1.2; }
 .cby { margin: 0; font-size: .8rem; color: var(--faint); }

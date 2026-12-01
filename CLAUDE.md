@@ -335,6 +335,8 @@ Three places where the oracle is wrong and we are right are recorded in `tests/k
 
     And what the service needs was found without root first, the service run as an ordinary user in a `bwrap` box of the same paths; each install of a unit being Tigran's, a wrong guess costs him a turn. After a change to what a unit shows a service, read a worker's mount table and list its root, there and absent both.
 
+84. **A sticky box is a layer of its own, and a `z-index` inside it counts only inside it.** On the chart the header is `position: sticky`, to stay at the window's left as the page scrolls sideways, and its menus' `z-index: 20` placed them among the header's own things and nowhere else: what of an open menu hung below the header's foot lay under the chart's name (`.chead`, sticky too and later in the page), which has no background, so that the menu looked whole and took no click (trap 61 again), and under the line (`.cbar`, 13), which cut its foot off. On a desktop Русский could not be chosen there, nor What's new? and About, nor anything in the account's menu, from 2026-11-14, when the page came to scroll, until Tigran's GitHub issue 1 (2026-11-30); a phone's header, two lines of it, held the language's list whole, and no test had opened a header's menu on the chart. The header is raised while a menu of its is open (`:root.cchart .top:has(details[open])`), and only then, since raised always it would stand over the tour's shields. Where a page positions the header, or anything else a menu hangs from, open each menu there and ask `elementFromPoint` at every item, its foot too (`tools/cosmo_e2e.py menus`).
+
 ---
 
 ## 8. Decisions on the record

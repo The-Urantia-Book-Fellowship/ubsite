@@ -219,6 +219,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Fixed
 
+- On the chart of the personalities, on a desktop, the menus at the corner of the page now work in full: Русский in the list of languages, What's new? and About under the ?, and the account's menu took no click there.
 - Thirty slips in the quiz are mended: misspellings such as Mezozoic, worls and the Boom of Psalms, the dates offered for Jesus' birth written as the book writes them, and ~135 million as about 135 million; and Paper 137's question on the wedding at Cana is asked once, not twice.
 - On a tablet upright, a phone lying down or a narrow window, where the Contents and the index are lines over the text, the text with Width Measured now stands in the middle of the window, no longer at its left with all the spare room at its right.
 - With the interface in Russian, the English text's head reads PAPER 103 again, not ДОКУМЕНТ 103, in a column of its own or alone, and so does the running head of an English paragraph; the heading 9 and 10 in Paper 139 and a reading path's lines of paper and section stay in English too, as the titles beside them are.
