@@ -12,7 +12,11 @@
 
     First the index's own entries nearest the question, one to a line, each a
     link to its line on its concept page, so that the index stays in sight
-    (Tigran, 2026-11-24).  Then the passages, the likeliest first, each a run of
+    (Tigran, 2026-11-24); shown while Settings' Index and appendices in search
+    results is on, as the ordinary search's two lists are (.byindex), whatever
+    Index and appendices itself says (GitHub issue 2, 2026-12-02), which
+    governs the entries beside a passage, as beside the text.  Then the
+    passages, the likeliest first, each a run of
     paragraphs of one section under a line saying where it is and by which
     routes it came, and set as the text itself is set (_text.html grid): the
     entries that brought it beside it, as the index stands beside the text, and
@@ -28,7 +32,7 @@
 {%- set WHY = {'meaning': 'by meaning', 'words': 'by words', 'index': 'through the index'} %}
 <div class="mnanswer"{% if lang %} data-words="{{ lang }}"{% endif %}>
 {%- if entries %}
-<section class="mnix ix"><h2>{{ t('In the index') }} <span>{{ t('({n:,})', n=entries|length) }}</span></h2>
+<section class="mnix byindex"><h2>{{ t('In the index') }} <span>{{ t('({n:,})', n=entries|length) }}</span></h2>
 <div class="grid mngrid"><ul class="hits mnentries">{% for c in entries %}<li>{{ chip(c) }}</li>{% endfor %}</ul></div>
 </section>
 {%- endif %}

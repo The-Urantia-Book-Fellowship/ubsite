@@ -869,7 +869,7 @@
       }).join(' ' + T('or') + ' ') + '?</p>';
     o += '\n';
     if (heads.length) {
-      o += '<section' + (scope ? '' : ' class="ix"') + '><h2>' + T('Headwords') + '</h2>\n<ul class="hits heads-hit">';
+      o += '<section' + (scope ? '' : ' class="byindex"') + '><h2>' + T('Headwords') + '</h2>\n<ul class="hits heads-hit">';
       heads.forEach(function (h) {
         o += '<li>';
         if (h.slug) o += '<a href="/i/' + esc(h.slug) + '">' + h.headword_html + '</a>\n  ' +
@@ -882,7 +882,7 @@
     }
     o += '\n';
     if (scope === '' || scope === 'index') {
-      o += '<section' + (scope ? '' : ' class="ix"') + '><h2>' + T('In the index') + ' ' + (idx ? count(idx) : '<span>(0)</span>') + '</h2>\n';
+      o += '<section' + (scope ? '' : ' class="byindex"') + '><h2>' + T('In the index') + ' ' + (idx ? count(idx) : '<span>(0)</span>') + '</h2>\n';
       if (idx && idx.rows.length) {
         o += '<ul class="hits">';
         idx.rows.forEach(function (e) {

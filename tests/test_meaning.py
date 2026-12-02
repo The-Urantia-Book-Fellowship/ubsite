@@ -378,7 +378,10 @@ class Answer(unittest.TestCase):
         self.assertRegex(body, r'<section class="mnp" data-sec="112:3" data-trv="[0-9a-f]{12}">')
         self.assertRegex(body, r'<p class="t[^"]*"\s+id="112:3\.7">')
         self.assertIn('<div class="tf" data-has="', body)
-        self.assertIn('<section class="mnix ix">', body)
+        # The index's list is its own switch's (.byindex), and not Index and
+        # appendices' (.ix): tests/test_search_switches.py.
+        self.assertIn('<section class="mnix byindex">', body)
+        self.assertNotIn('class="mnix ix"', body)
         self.assertIn('<ul class="hits mnentries">', body, "the index's entries one to a line, as every list is")
         self.assertIn('<section class="mnbible bybible" data-bible="kjv">', body)
         self.assertNotIn("id=\"112:3\"", body, "a passage's section has no id: an id is the page's")

@@ -871,6 +871,24 @@ def run(copy: pathlib.Path, log: pathlib.Path, srv: Server) -> int:
         t = time.time()
         pg.goto(BASE + "/search?q=morontia+mota")
         print(f"  a second: {(time.time() - t) * 1000:.0f} ms")
+        # The index's two lists on the copy's own search page (offline-core.js)
+        # go with Index and appendices in search results, and with that switch
+        # alone, as the server's do (GitHub issue 2, 2026-12-02): how many of
+        # the two headings have a box.
+        pg.goto(BASE + "/search?q=thought+adjuster")
+        ixl = ("(() => [...document.querySelectorAll('main.results h2')].filter(h => h.getClientRects().length && "
+               "/^(Headwords|In the index)/.test((h.querySelector('x-en') || h).textContent.trim())).length)()")
+        shown = [pg.evaluate(ixl)]
+        pg.evaluate("ubSettings.set('index', false)")
+        shown.append(pg.evaluate(ixl))
+        pg.evaluate("ubSettings.set('indexsearch', false)")
+        shown.append(pg.evaluate(ixl))
+        pg.evaluate("ubSettings.set('index', true)")
+        shown.append(pg.evaluate(ixl))
+        pg.evaluate("ubSettings.set('indexsearch', true)")
+        shown.append(pg.evaluate(ixl))
+        ok(shown == [2, 2, 0, 0, 2],
+           f"offline, the index's lists in a search go with their own switch alone, whatever Index and appendices says ({shown})")
         # The translations among the results (2026-10-26): ud kept, urantia-ru not.
         pg.goto(BASE + "/search?q=%D0%BE%D0%B1%D1%8A%D0%B5%D0%B4%D0%B8%D0%BD%D0%B5%D0%BD%D0%BD%D1%8B%D0%BC")
         shown = pg.evaluate("[...document.querySelectorAll('.trhits > section')].filter(s => s.offsetParent)"

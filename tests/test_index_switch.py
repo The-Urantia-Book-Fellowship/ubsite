@@ -1,13 +1,22 @@
-"""Settings' "Index and appendices": off, the site is the book alone.
+"""Settings' "Index and appendices", and "Index and appendices in search
+results": both off, the site is the book alone.
 
-The switch (settings.py `index`, Tigran, 2026-10-18) hides by CSS alone, since
-no setting reaches the server: `data-index="off"` on <html> hides the margin,
-the box of what a whole section or paper cites, the Index button, and whatever
-is marked `.ix` (ub.css).  So the test is that every way into the index or the
-appendices, on a page that is not one of their own, stands inside something
-the switch hides.  Their own pages, /index, /i/..., /appendix..., and the search
-results opened as the index alone, stay as they are.  Skipped when var/ub.db
-has not been built.
+The first switch (settings.py `index`, Tigran, 2026-10-18) hides by CSS alone,
+since no setting reaches the server: `data-index="off"` on <html> hides the
+margin, the box of what a whole section or paper cites, the Index button, and
+whatever is marked `.ix` (ub.css).  So the test is that every way into the
+index or the appendices, on a page that is not one of their own, stands inside
+something the switch hides.  Their own pages, /index, /i/..., /appendix..., and
+the search results opened as the index alone, stay as they are.
+
+A search's own lists of the index, Headwords and In the index, are the second
+switch's alone since 2026-12-02 (`indexsearch`, `.byindex`; Tigran, GitHub
+issue 2: "it should be possible to disable showing the index entries next to
+a text paragraph and still show the index entries matching search results"),
+where until then the first hid them too, as `.ix`.  So on a page of search
+results a way into the index stands inside what one of the two hides, and
+those the second hides are those two lists and nothing else; on no other page
+is anything the second's.  Skipped when var/ub.db has not been built.
 """
 
 import re
@@ -21,6 +30,8 @@ from ubsite import settings
 INTO = re.compile(r"^/(i/|index\b|appendix\b)")
 # What the switch hides, by class (ub.css).
 HIDDEN = {"ix", "a", "blanket", "marginhead"}
+# What Index and appendices in search results hides, and nothing else does.
+SEARCH = {"byindex"}
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
         "source", "track", "wbr"}
 PAGES = ["/", "/read", "/part/1", "/lists", "/lists/1955", "/api", "/101:4", "/144:3",
@@ -28,7 +39,9 @@ PAGES = ["/", "/read", "/part/1", "/lists", "/lists/1955", "/api", "/101:4", "/1
 
 
 class Links(HTMLParser):
-    """Every link into the index, and whether the switch hides it."""
+    """Every link into the index, and which switch hides it: "index", Index
+    and appendices; "search", Index and appendices in search results; or
+    neither, ""."""
 
     def __init__(self):
         super().__init__()
@@ -36,7 +49,8 @@ class Links(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
-        hid = (bool(self.stack) and self.stack[-1][1]) or bool(HIDDEN & set((a.get("class") or "").split()))
+        cls = set((a.get("class") or "").split())
+        hid = (self.stack[-1][1] if self.stack else "") or ("index" if HIDDEN & cls else "search" if SEARCH & cls else "")
         if tag == "a" and INTO.match(a.get("href") or ""):
             self.links.append((a["href"], hid))
         if tag not in VOID:
@@ -95,7 +109,11 @@ class Pages(unittest.TestCase):
                 self.assertIn('<input type="checkbox" name="index">', body)
             for href, hid in links(body):
                 seen += 1
-                self.assertTrue(hid, f"{url}: a link to {href} the switch leaves")
+                if url.startswith("/search"):
+                    self.assertTrue(hid, f"{url}: a link to {href} neither switch hides")
+                else:
+                    self.assertEqual(hid, "index", f"{url}: a link to {href} the switch leaves")
+                    self.assertNotIn('class="byindex"', body, f"{url}: the search's switch has nothing here")
         # The pages above do link into the index, in their margins, boxes and lines.
         self.assertGreater(seen, 100)
 
@@ -105,17 +123,30 @@ class Pages(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn('<aside class="blanket">', body)
         self.assertIn('<div class="marginhead">', body)
-        self.assertTrue(all(hid for _, hid in links(body)))
+        self.assertTrue(all(hid == "index" for _, hid in links(body)))
 
-    def test_search_hides_the_index_in_the_overview_only(self):
+    def test_a_search_s_lists_of_the_index_are_the_second_switch_s_alone(self):
+        """Headwords and In the index on the overview: hidden by Index and
+        appendices in search results, and by nothing Index and appendices
+        hides, so that with the index off beside the text a search still
+        lists what it finds in it (Tigran, GitHub issue 2, 2026-12-02)."""
         _, _, body = get("/search?q=jesus")
-        self.assertIn('<section class="ix"><h2>Headwords</h2>', body)
-        self.assertIn('<section class="ix"><h2>In the index', body)
+        self.assertIn('<section class="byindex"><h2>Headwords</h2>', body)
+        self.assertIn('<section class="byindex"><h2>In the index', body)
         self.assertIn('<section data-tr="up"><h2>In the text', body)
+        self.assertNotIn('class="ix"><h2>', body)
+        ls = links(body)
+        mine = [href for href, hid in ls if hid == "search"]
+        self.assertGreater(len(mine), 20, "the two lists' links into the index")
+        # Each of them is in one of the two lists, and no link of the lists
+        # is hidden by the first switch.
+        lists = "".join(re.findall(r'<section class="byindex">.*?</section>', body, re.S))
+        self.assertEqual(len(mine), len([h for h, _ in links(lists)]))
         _, _, body = get("/search?q=jesus&in=index")
         self.assertIn("<section><h2>Headwords</h2>", body)
         self.assertIn("<section><h2>In the index", body)
         self.assertNotIn('class="ix"><h2>', body)
+        self.assertNotIn('class="byindex"', body)
 
     def test_the_index_s_own_pages_stay(self):
         # An address asked for is answered: nothing on the index's own pages

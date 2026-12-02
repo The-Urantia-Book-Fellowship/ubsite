@@ -27,8 +27,10 @@ off and no offline copy to offer.
   stand where the English stood, under the paragraph's address; the entries
   that brought a passage beside it, each a link under the pointer (trap 61);
 
-  the switches: Index and appendices off takes the index's row and the
-  margin, The Bible in search results off the King James Version's list;
+  the switches: Index and appendices off takes the entries beside the
+  passages and the margin, and leaves the index's list, which Index and
+  appendices in search results off takes, alone (GitHub issue 2, item 4);
+  The Bible in search results off the King James Version's list;
 
   in Russian, a Russian question and the interface's words;
 
@@ -306,14 +308,37 @@ def run() -> int:
         ctx.close()
 
         print("the switches")
+        # What has a box, never what class it has (CLAUDE.md trap 85): the
+        # entries beside the passages, and the links of the index's own list.
+        BESIDE = "() => [...document.querySelectorAll('.mnlist .row > .a')].filter(a => a.getClientRects().length).length"
+        LISTED = "() => [...document.querySelectorAll('.mnix a')].filter(a => a.getClientRects().length).length"
         ctx, pg = fresh(b, settings={"index": False, "biblesearch": False})
         pg.goto(at(Q1))
         answered(pg)
         s = pg.evaluate(STATE)
-        margin = pg.evaluate("() => [...document.querySelectorAll('.mnlist .row > .a')].filter(a => a.getClientRects().length).length")
-        ok(not s["ix"] and margin == 0, "Index and appendices off: no row of entries, no margin")
+        margin, listed = pg.evaluate(BESIDE), pg.evaluate(LISTED)
+        ok(margin == 0, "Index and appendices off: no entries beside the passages, no margin")
+        ok(s["ix"] and listed >= 3, f"and the index's own list stands, the search's switch being on ({listed} entries)")
         ok(s["kjv"] == 0, "The Bible in search results off: no list of the King James Version")
         ok(s["passages"] >= 10, "the passages stand")
+        ctx.close()
+        ctx, pg = fresh(b, settings={"indexsearch": False})
+        pg.goto(at(Q1))
+        answered(pg)
+        s = pg.evaluate(STATE)
+        margin, listed = pg.evaluate(BESIDE), pg.evaluate(LISTED)
+        top = pg.evaluate("""() => Math.round(document.querySelector('.mnanswer > .mntext').getBoundingClientRect().top
+            - document.querySelector('.mnout').getBoundingClientRect().top)""")
+        ok(not s["ix"] and listed == 0, "Index and appendices in search results off: no list of the index's entries")
+        ok(margin >= 1, f"and the entries that brought a passage still stand beside it ({margin})")
+        ok(top == 0 and s["passages"] >= 10, f"the passages stand, at the answer's top ({top} px under it)")
+        ctx.close()
+        ctx, pg = fresh(b, settings={"index": False, "indexsearch": False})
+        pg.goto(at(Q1))
+        answered(pg)
+        s = pg.evaluate(STATE)
+        ok(not s["ix"] and pg.evaluate(LISTED) == 0 and pg.evaluate(BESIDE) == 0 and s["passages"] >= 10,
+           "both off: the book's passages alone")
         ctx.close()
 
         print("in Russian")

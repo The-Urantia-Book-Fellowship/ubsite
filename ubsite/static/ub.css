@@ -2684,12 +2684,18 @@ footer[data-copy]::before { content: "This page is from the offline copy of " at
    each, and the column around them while it holds one, for a column with
    nothing in it would still stand between the margins either side of it.
    Translations in search results off hides the column, over ubTr's rule.  And
-   the index's two lists, Headwords and In the index, go with Index and
-   appendices in search results, as with the index itself (.ix).  A list opened
+   the index's lists, the ordinary search's Headwords and In the index and the
+   entries an answer by meaning begins with (_meaning.html), go with Index and
+   appendices in search results, and with that switch alone (Tigran, GitHub
+   issue 2, 2026-12-02: "it should be possible to disable showing the index
+   entries next to a text paragraph and still show the index entries matching
+   search results -- both for normal and semantic searches").  Until then
+   they were .ix, which Index and appendices off hides with the rest of the
+   index, and this rule named the ordinary search's alone.  A list opened
    whole, ?in=study, ?in=ud or ?in=index, has none of these classes. */
 .bystudy { display: none; }
 :root:not([data-studynotes="off"]):not([data-studysearch="off"]) .bystudy { display: block; }
-:root[data-indexsearch="off"] .results > .ix { display: none; }
+:root[data-indexsearch="off"] .byindex { display: none; }
 :root[data-trsearch="off"] .trhits { display: none; }
 /* The Bible's lists (search.html .bybible), a version's while the Bible's
    pages show it (settings.py `bible`: the KJV alone unless a reader adds the
@@ -3291,7 +3297,7 @@ main.prose.charts { max-width: 92ch; }
    the margin beside it as the index stands beside the text, and its
    translations fold under it; then the study notes and the King James
    Version, lists as the ordinary search has them (.hits), shown and hidden by
-   the same switches (.ix, .bystudy, .bybible).  The page is as wide as a
+   the same switches (.byindex, .bystudy, .bybible).  The page is as wide as a
    reading path's, the text's measure and the margin; what is not a passage
    stands in the text's track, as wide as the passages' text.  What stands around the text is sized in em, of the
    text, which grows with the window (Tigran, 2026-11-22).  Every class begins
@@ -3313,7 +3319,7 @@ main.prose.meaning { max-width: calc(var(--measure) + 2rem + 26ch + 2.4rem); pad
 /* The answer's first list stands where the lead stood, at the page's top:
    nothing of the page is shown above it, the title being gone (2026-12-02). */
 .mnout > .mnanswer > section:first-child,
-:root[data-index="off"] .mnout > .mnanswer > .mnix + section { margin-top: 0; }
+:root[data-indexsearch="off"] .mnout > .mnanswer > .mnix + section { margin-top: 0; }
 .mnout h2 { margin: 0 0 .5em; }
 .mnout h2 span { color: var(--faint); font-size: .9rem; }
 /* The index's entries one to a line, as every list of results is (Tigran,

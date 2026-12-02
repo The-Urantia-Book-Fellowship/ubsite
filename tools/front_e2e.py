@@ -34,7 +34,14 @@ the visit counter off and no offline copy to offer.
   still goes to the search's page, the glass being no submit button, which
   Enter would click; with words it goes where Enter goes, and by meaning
   with By meaning ticked; Help's example has the same; and on a phone, by a
-  tap.
+  tap;
+
+  the index in search results (GitHub issue 2, item 4): the ordinary search's
+  Headwords and In the index have a box with Index and appendices off, and
+  none with Index and appendices in search results off, whatever the first
+  says; in Settings the second is live with the first off, where Notes in
+  search results is greyed with Notes off; and the first's hint within the
+  dialog at 320 and 390 px, in both languages.
 """
 
 from __future__ import annotations
@@ -428,6 +435,72 @@ def run() -> int:
         pg.wait_for_load_state()
         ok(pg.url == gone["Paradise"], f"a tap with words searches, where a click does ({pg.url})")
         ctx.close()
+
+        print("The index in search results")
+        # What has a box, never what class it has (CLAUDE.md trap 85).
+        LISTS = """() => { const box = e => !!e && e.getClientRects().length > 0,
+          h = [...document.querySelectorAll('main.results h2')], named = w => h.find(x => x.querySelector('x-en') ?
+            x.querySelector('x-en').textContent === w : x.textContent.trim().startsWith(w));
+          return {heads: box(named('Headwords')), index: box(named('In the index')), text: box(named('In the text')),
+                  links: [...document.querySelectorAll('main.results a[href^="/i/"]')].filter(box).length}; }"""
+        for settings, want, what in (
+                (None, True, "nothing changed: Headwords and In the index are listed"),
+                ({"index": False}, True, "Index and appendices off: a search still lists them"),
+                ({"indexsearch": False}, False, "Index and appendices in search results off: neither is listed"),
+                ({"index": False, "indexsearch": False}, False, "both off: neither is listed")):
+            ctx = fresh(b, settings=settings)
+            pg = ctx.new_page()
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.goto(BASE + "/search?q=jesus")
+            got = pg.evaluate(LISTS)
+            ok(got["heads"] is want and got["index"] is want and got["text"] and (got["links"] > 10) is want,
+               f"{what} ({got})")
+            if settings == {"index": False}:
+                # The same reader beside the text: no entry of the index there.
+                pg.goto(BASE + "/1:1")
+                beside = pg.evaluate("() => [...document.querySelectorAll('main .a, main .blanket, main .marginhead')]"
+                                     ".filter(e => e.getClientRects().length).length")
+                ok(beside == 0, f"and beside the text the index is gone ({beside} boxes)")
+            ctx.close()
+        # In Settings: the second switch live with the first off, as the
+        # study notes' is not with Notes off, which shows that the check can fail.
+        ROWS = """() => { const row = n => { const i = document.querySelector('dialog.settings input[name="' + n + '"]'), l = i.closest('label');
+            return {off: i.disabled, grey: parseFloat(getComputedStyle(l).opacity) < 1, on: i.checked}; };
+          return {ix: row('indexsearch'), st: row('studysearch')}; }"""
+        ctx = fresh(b, settings={"index": False, "studynotes": False})
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.goto(BASE + "/1:1")
+        pg.click("header.top .gear")
+        pg.click("#set-t-show")
+        rows = pg.evaluate(ROWS)
+        ok(not rows["ix"]["off"] and not rows["ix"]["grey"] and rows["ix"]["on"],
+           f"Settings, Index and appendices off: the second switch is live, and on ({rows['ix']})")
+        ok(rows["st"]["off"] and rows["st"]["grey"], f"where Notes in search results is greyed with Notes off ({rows['st']})")
+        pg.uncheck('dialog.settings input[name="indexsearch"]')
+        pg.keyboard.press("Escape")
+        pg.goto(BASE + "/search?q=jesus")
+        got = pg.evaluate(LISTS)
+        ok(not got["heads"] and not got["index"] and got["text"], f"turned off there, the next search lists neither ({got})")
+        ctx.close()
+        # The first switch's hint, longer by three words: within the dialog.
+        for lang in ("en", "ru"):
+            for w in (320, 390):
+                ctx = fresh(b, w=w, h=780, settings={"lang": lang}, has_touch=True, is_mobile=True)
+                pg = ctx.new_page()
+                pg.on("pageerror", lambda e: errors.append(str(e)))
+                pg.goto(BASE + "/1:1")
+                pg.click("header.top .gear")
+                pg.click("#set-t-show")
+                fit = pg.evaluate("""() => { const l = document.querySelector('dialog.settings input[name="index"]').closest('label'),
+                    sm = l.querySelector('small'), d = document.querySelector('dialog.settings').getBoundingClientRect(),
+                    p = l.closest('[role="tabpanel"]'), r = sm.getBoundingClientRect();
+                    return {right: Math.round(r.right), dialog: Math.round(d.right), over: p.scrollWidth - p.clientWidth,
+                            words: [...sm.querySelectorAll('x-en, x-ru')].filter(e => e.getClientRects().length).map(e => e.textContent).join('') || sm.textContent}; }""")
+                says = "outside search results" if lang == "en" else "вне результатов поиска"
+                ok(fit["right"] <= fit["dialog"] and fit["over"] <= 0 and says in fit["words"],
+                   f"{lang}, {w} px: the hint within the dialog ({fit})")
+                ctx.close()
 
         ok(not errors, "no script error: " + "; ".join(errors))
         b.close()

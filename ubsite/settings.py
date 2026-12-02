@@ -170,18 +170,26 @@ READING = [
      "on a touch screen, a swipe to the left goes on a section, or a paper with Whole paper on, and to the right back"),
 ]
 SHOW = [
-    # Off, the site is the book alone, with its 1955 readings if they are on:
-    # the margin, the box of what a whole section or paper cites, the Index
-    # button, the index's lines in search and on the home page, and every link
-    # to the index and the appendices (ub.css .ix).  Their own pages stay as
-    # they are, for an address asked for.  Promised to the Fellowship on
-    # 2026-10-17 (Tigran, 2026-10-18).
+    # Off, the margin, the box of what a whole section or paper cites, the
+    # Index button, the index's lines on the home page, and every link to the
+    # index and the appendices but a search's (ub.css .ix).  Their own pages
+    # stay as they are, for an address asked for.  Promised to the Fellowship
+    # on 2026-10-17 (Tigran, 2026-10-18).  With the next switch off too, the
+    # site is the book alone, with its 1955 readings if they are on; until
+    # 2026-12-02 this one did that by itself.
     ("index", "switch", "Index and appendices", True, [],
-     "beside the text, and every link to them"),
-    # The index among the search results, Headwords and In the index, while
-    # the index is shown: off, a reader who searches finds the book and leaves
-    # the index beside it.  /search?in=index still answers an address asked
-    # for (Tigran, 2026-10-28).
+     "beside the text, and every link to them outside search results"),
+    # The index among the search results, the ordinary search's Headwords and
+    # In the index and the entries an answer by meaning begins with: off, a
+    # reader who searches finds the book and leaves the index beside it.
+    # /search?in=index still answers an address asked for (Tigran, 2026-10-28).
+    # A switch of its own since 2026-12-02 (Tigran, GitHub issue 2: "I want it
+    # to become independent from" Index and appendices; "it should be possible
+    # to disable showing the index entries next to a text paragraph and still
+    # show the index entries matching search results -- both for normal and
+    # semantic searches"): until then it meant something only while the index
+    # was shown, was greyed with it off (NEEDS), and Search by meaning did not
+    # obey it.
     ("indexsearch", "switch", "Index and appendices in search results", True, [],
      "headwords, and the entries the words are found in"),
     ("redletter", "switch", "Words of Jesus in red", True, [], ""),
@@ -461,8 +469,10 @@ SITE_VERIFICATION: dict[str, str] = {"ubsite.ddns.net": "googleac12221f9529c294.
 # A setting that means nothing while another is off ('off', or a switch turned
 # off): shown, greyed, and not to be changed (ub.js disables it).  With
 # Listening off there is no voice or speed to set (Tigran, 2026-10-08), and with
-# the 1955 readings off no reading to search for, nor with the index or the
-# study notes off any of theirs.  A pair is a setting that means something
+# the 1955 readings off no reading to search for, nor with the study notes off
+# any of theirs; the index in search results needs nothing since 2026-12-02,
+# when it became a switch of its own (SHOW, above).  A pair is a setting that
+# means something
 # only while another has that value: none since 2026-11-13, when the menu of
 # the browser's voices, which meant something while the browser's voice was
 # chosen, went into the English text's own.  A setting whose own needs are
@@ -471,7 +481,7 @@ SITE_VERIFICATION: dict[str, str] = {"ubsite.ddns.net": "googleac12221f9529c294.
 # translations in columns needed until 2026-11-16, and nothing does now.
 NEEDS = {"voice": "listen", "rate": "listen",
          "follow": "listen", "onward": "listen", "notesearch": "notes",
-         "indexsearch": "index", "studysearch": "studynotes"}
+         "studysearch": "studynotes"}
 
 
 def _item(key, kind, label, default, choices, hint) -> dict:
