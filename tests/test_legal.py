@@ -22,7 +22,7 @@ from ubsite import app as site, l10n  # noqa: E402
 
 PAGES = {"/privacy": ("Privacy", "privacy:lead"), "/terms": ("Terms of use", "terms:lead")}
 # When each last changed, as its lead says it: moved with the page's words.
-CHANGED = {"privacy:lead": "2026-12-01", "terms:lead": "2026-11-18"}
+CHANGED = {"privacy:lead": "2026-12-02", "terms:lead": "2026-11-18"}
 
 
 class Words(unittest.TestCase):
@@ -67,8 +67,8 @@ class Words(unittest.TestCase):
         self.assertIn("OnCalendar=*:02/5\n", timer)
         self.assertIn("with one exception: the accounts of readers who sign in, which the two servers pass to each other", str(who["en"]))
         self.assertIn("An account is the same at both addresses: the two servers pass it to each other, with what it keeps, "
-                      "over an encrypted connection, every five minutes", str(first["en"]))
-        self.assertIn("каждые пять минут", str(first["ru"]))
+                      "over an encrypted connection, at least every five minutes", str(first["en"]))
+        self.assertIn("не реже чем каждые пять минут", str(first["ru"]))
         days = account.GONE_KEEP // (86400 * 1000)
         self.assertEqual(days, 35)
         self.assertGreater(days, account.KEEP_DAYS + 1)
@@ -82,6 +82,9 @@ class Words(unittest.TestCase):
         help_ = l10n.tr("help:account:1")
         self.assertIn("It is one account at both of the site’s addresses, ubsite.sigmaai.au and ubsite.ddns.net", str(help_["en"]))
         self.assertIn("Это одна учётная запись на обоих адресах сайта", str(help_["ru"]))
+        # At once, where a reader asks: the menu opened is a browser asking its host, which asks the other first (peer.turn()).
+        self.assertIn("within five minutes, and at once when you open your account’s menu there", str(help_["en"]))
+        self.assertIn("а если открыть там меню учётной записи — сразу", str(help_["ru"]))
 
     def test_the_footer_links_them_in_every_page(self):
         base = (ROOT / "ubsite" / "templates" / "base.html").read_text(encoding="utf-8")

@@ -5,7 +5,7 @@ asking the first as the host at home asks the main site, by its own command
 (`python -m ubsite.peer run`, which a timer runs there and this runs by hand).
 
     .venv/bin/python tools/peer_e2e.py
-    .venv/bin/python tools/peer_e2e.py --by-hand    the two sites left running, to try in a browser
+    .venv/bin/python tools/peer_e2e.py --by-hand [SECONDS]   the two sites left running, to try in a browser
 
 A reader signs in at the second address and keeps something; after an
 exchange she signs in at the first with no terms to tick, and it is there.
@@ -16,8 +16,10 @@ anything: every request a browser makes is to the address it is at.
 
 By hand (--by-hand): the same two sites and the stand-in, left running until
 stopped, their accounts in var/peer/try/, made anew at each start, and the
-second asking the first every ten seconds where its timer would every five
-minutes; each exchange that had anything to say is printed.  Signing in is
+second's timer every five minutes as on the hosts, or every SECONDS; each of
+its turns that had anything to say is printed.  What is seen sooner than that
+is the sites' own asking: the second asks the first before it answers a
+browser that asks, and tells it what a reader wrote there (peer.turn()).  Signing in is
 the stand-in's, at once and always as the one reader, Ada: no Google account
 is asked for.  The two addresses are both `localhost`, and a browser keeps
 one set of cookies for that name whatever the port: so each address in a
@@ -96,11 +98,14 @@ def run(tmp: pathlib.Path, exchange) -> int:
         at2.bookmark("101:4.3")
         until(at2.pg, "JSON.parse(localStorage.getItem('ub_sync')).n >= 2", 9000)
         ok(F.items(second).get(("set", "theme")) == "dark" and ("mark", "101:4.3") in F.items(second), "kept at the second address")
-        ok(accounts(first) == [], "and the first address knows nothing of it yet")
-        said = exchange()
-        ok("there: 1 accounts made" in said, f"the exchange says an account was made there: {said!r}")
+        # Told to the first as each answer went, with no timer's turn between.
+        for _ in range(40):
+            if len(accounts(first)) == 1 and ("mark", "101:4.3") in F.items(first):
+                break
+            time.sleep(0.25)
         ok(len(accounts(first)) == 1 and accounts(first)[0][:2] == accounts(second)[0][:2], "the account is at the first address, made when it was")
-        ok(exchange() == "", "and a second exchange has nothing to say")
+        ok(F.items(first).get(("set", "theme")) == "dark" and ("mark", "101:4.3") in F.items(first), "with what it keeps, told at once")
+        ok(exchange() == "", "and the timer's turn has nothing left to say")
 
         print("signing in at the first address: no terms to tick, and what she keeps is there")
         at1.pg.goto(FIRST + "/101:4")
@@ -122,8 +127,8 @@ def run(tmp: pathlib.Path, exchange) -> int:
             if ("mark", "101:4.5") in F.items(first) and F.items(first).get(("mark", "101:4.3"), 1) is None:
                 break
             time.sleep(0.25)
-        exchange()
-        at2.later()
+        time.sleep(3.2)                                                    # longer ago than the second host takes for fresh
+        at2.later()                                                        # the reader asks there, and its host asks the first
         until(at2.pg, "JSON.stringify(JSON.parse(localStorage.getItem('ub_marks')).map(m => m.ref)) === '[\"101:4.5\"]'", 9000)
         ok(at2.kept()["marks"] == ["101:4.5"], f"the second address's browser has the one bookmark: {at2.kept()['marks']}")
 
@@ -137,8 +142,10 @@ def run(tmp: pathlib.Path, exchange) -> int:
         at2.pg.check('dialog.settings input[name="theme"][value="system"]', force=True)    # back at its default, a second later
         at2.pg.keyboard.press("Escape")
         until(at2.pg, "JSON.parse(localStorage.getItem('ub_sync')).base.set.theme !== 'dark'", 9000)
-        exchange()
-        exchange()
+        for _ in range(40):                                                # the second's own turn, as its answer went
+            if F.items(first).get(("set", "theme"), "none") is None:
+                break
+            time.sleep(0.25)
         both = (F.items(first).get(("set", "theme"), "none"), F.items(second).get(("set", "theme"), "none"))
         ok(both == (None, None), f"the later, the default, on both hosts: {both}")
         at1.later()
@@ -157,15 +164,15 @@ def run(tmp: pathlib.Path, exchange) -> int:
         pg.click(".top .acctmenu .acct-del")                               # asked, and answered yes
         until(pg, "!localStorage.getItem('ub_who')")
         ok(accounts(first) == [], "gone from the first address")
-        ok(len(accounts(second)) == 1, "still at the second, until the two exchange")
-        said = exchange()
-        ok("here: 1 accounts deleted" in said, f"the exchange says so: {said!r}")
+        ok(len(accounts(second)) == 1, "still at the second, until its reader asks there or its timer's turn comes")
+        time.sleep(3.2)
+        at2.later()                                                        # asks: its host asks the first, and is told
+        until(at2.pg, "!localStorage.getItem('ub_who')", 9000)
+        ok(at2.pg.evaluate("!localStorage.getItem('ub_who')"), "its browser there, asking, is signed out")
         ok(accounts(second) == [], "gone from the second address")
         blob = b"".join(x.read_bytes() for x in second.parent.iterdir() if x.name.startswith("user.db"))
         ok(E.ADA["email"].encode() not in blob and E.ADA["sub"].encode() not in blob, "its bytes too")
-        at2.later()
-        until(at2.pg, "!localStorage.getItem('ub_who')", 9000)
-        ok(at2.pg.evaluate("!localStorage.getItem('ub_who')"), "and its browser there is signed out")
+        ok(exchange() == "", "and the timer's turn has nothing left to say")
         ok(not E.errors, f"no script errors ({E.errors})")
         b.close()
     return 1 if E.fails else 0
@@ -222,8 +229,10 @@ def main() -> int:
             return run(pathlib.Path(d), exchange)
 
 
-def by_hand(every: int = 10) -> int:
-    """The two sites left running, for a browser: until stopped."""
+def by_hand(every: int = 300) -> int:
+    """The two sites left running, for a browser: until stopped.  The timer's
+    turn every five minutes, as on the hosts, unless another number of
+    seconds is given: what a reader sees sooner is the sites' own asking."""
     tmp = ROOT / "var" / "peer" / "try"
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True, mode=0o700)
@@ -233,7 +242,7 @@ def by_hand(every: int = 10) -> int:
     signal.signal(signal.SIGTERM, stop)
     with sites(tmp, loud=False) as exchange:
         print(f"the first address, which answers:  {FIRST}\nthe second, which asks the first:  {SECOND}\n"
-              f"exchanging every {every} seconds; a line here where one had anything to say", flush=True)
+              f"the timer's turn every {every} seconds; a line here where one had anything to say", flush=True)
         try:
             while True:
                 said = exchange()
@@ -245,8 +254,8 @@ def by_hand(every: int = 10) -> int:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:] == ["--by-hand"]:
-        sys.exit(by_hand())
+    if sys.argv[1:2] == ["--by-hand"]:
+        sys.exit(by_hand(*map(int, sys.argv[2:3])))
     rc = main()
     print("FAILED: " + "; ".join(E.fails) if E.fails else "all good")
     sys.exit(rc)

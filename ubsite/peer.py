@@ -75,6 +75,7 @@ import base64
 import binascii
 import fcntl
 import json
+import logging
 import math
 import os
 import pathlib
@@ -82,6 +83,7 @@ import re
 import secrets
 import sqlite3
 import sys
+import time
 import urllib.error
 import urllib.request
 
@@ -101,6 +103,10 @@ BODY_MAX = 8 << 20                   # bytes: a request, which is nginx's limit 
 ANSWER_MAX = 16 << 20                # and an answer, as much as the asking host will read
 TIMEOUT = 30                         # seconds, to the other host's answer
 STALE = 3600 * 1000                  # ms: a run that cannot reach the other host fails once the last good one is this old
+QUIET = 60                           # seconds the site itself leaves the other host alone, having failed to reach it (turn())
+APART = 2000                         # ms, at least, between two turns that only tell: no more than nginx there lets through
+
+log = logging.getLogger("ubsite.peer")
 
 RE_KEY = re.compile(r"[a-z][a-z0-9_]{0,31}")
 RE_DIG = re.compile(r"[0-9a-f]{64}")
@@ -799,6 +805,78 @@ def wire(url: str, secret: str, timeout: float = TIMEOUT):
             raise Refused(502, "answer")
 
     return send
+
+
+# ---- asked for by the site itself, between its timer's turns -----------------------------------
+_quiet = 0.0                         # this process leaves the other host alone until then (time.monotonic())
+
+
+def pending(accounts: account.Accounts | None = None) -> bool:
+    """Whether this host has anything the other has yet to be told."""
+    con = (accounts or account.accounts())._con(False)
+    if con is None:
+        return False
+    try:
+        return waiting(con, int(account.meta(con, "peer:sent", "0")))
+    except sqlite3.Error:
+        return False
+    finally:
+        con.close()
+
+
+def turn(accounts: account.Accounts | None = None, wait: float = 1.0, timeout: float = 3.0, fresh: int = 0,
+         told: bool = False) -> bool:
+    """The asking host's turn of the exchange, asked for by the site itself
+    and not its timer (Tigran, 2026-12-02: "we should definitely have some
+    manual way of forcing a sync, and opening the profile menu is as good a
+    method as any"; app.py).  Twice over.  Before a reader's own exchange
+    with this host that brings nothing, which is a browser asking what is new,
+    the account's menu opened above all, and before a sign-in: the other host
+    is asked first, so that what it has is in the answer, and an account made
+    there a moment ago is known here.  And, `told`, after anything written
+    here, so that the other host has it within a second or two and a reader
+    who asks there finds it.  The timer's turn every five minutes is then
+    what makes up for one of these that failed.
+
+    Never the reader's concern: nothing is raised, and False is the answer,
+    where this host asks no other; where the other was not reached, or
+    refused, after which this process leaves it alone for a minute; where
+    another turn is at work for longer than `wait` seconds; where one ended
+    less than `fresh` ms ago; and, `told`, where nothing waits to be told,
+    another turn having told it."""
+    global _quiet
+    try:
+        conf = account.peer_conf()
+    except ValueError:
+        return False
+    if conf is None or not conf["ask"] or time.monotonic() < _quiet:
+        return False
+    accounts = accounts or account.accounts()
+    until = time.monotonic() + wait
+    try:
+        with open(accounts.path.with_name("peer.lock"), "a") as lock:
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= until:
+                        return False
+                    time.sleep(0.05)
+            since = account.now_ms() - int(state(accounts).get("ok") or 0)
+            if told:
+                if not pending(accounts):
+                    return False
+                if 0 <= since < APART:
+                    time.sleep((APART - since) / 1000)
+            elif 0 <= since < fresh:
+                return False
+            Peer(accounts, gone_day=conf["gone_day"]).run(wire(conf["ask"], conf["secret"], timeout))
+            return True
+    except (Unreachable, Refused, sqlite3.Error, OSError) as e:
+        _quiet = time.monotonic() + QUIET
+        log.warning("the other host, asked between the timer's turns: %s; left alone for %d s", getattr(e, "why", e), QUIET)
+        return False
 
 
 # ---- the host's command line ---------------------------------------------------------------

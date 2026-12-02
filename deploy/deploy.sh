@@ -534,9 +534,13 @@ ship() {
         ssh "$HOST" "sudo systemctl restart ubsite"
         echo "==> waiting for /healthz"
         local i out
-        # A minute where the host loads Search by meaning's model, which the
-        # first time is read from the disk, 2.3 GB of it.
-        for i in $(seq 1 60); do
+        # Three minutes where the host loads Search by meaning's model, 2.3 GB
+        # read from the disk once to a worker.  A minute until 2026-12-02: the
+        # VPS took longer the night before, the deploy having just copied the
+        # database and the offline copy there, and the site was up and well a
+        # moment after this had called it failed and stopped, before the next
+        # host, which was left on the build before.
+        for i in $(seq 1 180); do
             out=$(ssh "$HOST" "curl -sf http://127.0.0.1:$PORT/healthz" 2>/dev/null || true)
             case "$out" in
                 *'"ok":true'*)
@@ -561,7 +565,7 @@ ship() {
             esac
             sleep 1
         done
-        echo "FAILED: /healthz on $HOST did not report ok, or Search by meaning's model loaded, within 60s" >&2
+        echo "FAILED: /healthz on $HOST did not report ok, or Search by meaning's model loaded, within 180s" >&2
         ssh "$HOST" "systemctl --no-pager -n 20 status ubsite" || true
         exit 1
     fi

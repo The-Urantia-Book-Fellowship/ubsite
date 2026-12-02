@@ -1048,9 +1048,9 @@ class Other:
         self.server.server_close()
 
 
-class OverTheLine(Two):
-    """The asking host's line to the other (peer.wire()), and its command
-    line, which is the module's accounts and configuration: here host b's."""
+class Line(Two):
+    """Host b as the module's own accounts and configuration, asking host a
+    over a real connection on this machine's loopback."""
 
     def setUp(self):
         super().setUp()
@@ -1074,6 +1074,9 @@ class OverTheLine(Two):
                 mock.patch.object(sys, "stdin", io.StringIO(stdin)):
             code = peer.main(list(argv))
         return code, out.getvalue(), err.getvalue()
+
+class OverTheLine(Line):
+    """The asking host's line to the other (peer.wire()), and its command line."""
 
     def test_a_run_says_a_line_where_there_was_something_to_say_and_nothing_where_not(self):
         self.b.join(ADA).say(["set", "theme", "dark"], mark(REFS[0], 1000))
@@ -1243,13 +1246,135 @@ class OverTheLine(Two):
         self.assertEqual(self.a.all(), self.b.all())
 
 
-def call(method: str, path: str, body: bytes = b"", headers: dict | None = None) -> tuple[int, dict, object]:
+class Asked(Line):
+    """The exchange asked for by the site itself, between its timer's turns
+    (peer.turn(), app.py; Tigran, 2026-12-02: "we should definitely have some
+    manual way of forcing a sync, and opening the profile menu is as good a
+    method as any").  The module's accounts are host b's, which asks; a
+    browser is one signed in there, speaking to the site's own application."""
+
+    def setUp(self):
+        super().setUp()
+        peer._quiet = 0.0
+        self.apart = mock.patch.object(peer, "APART", 0)                     # no waiting between two turns that tell, but in its own test
+        self.apart.start()
+
+    def tearDown(self):
+        self.apart.stop()
+        peer._quiet = 0.0
+        super().tearDown()
+
+    def post(self, d: Device, path: str, body: dict) -> tuple[int, dict, object]:
+        with self.b.time():
+            return call("POST", path, json.dumps(body).encode(), {
+                "Content-Type": "application/json", "Origin": "https://b.example", "Cookie": "__Host-ub_sid=" + d.token})
+
+    def both(self) -> tuple[Device, Device]:
+        at_b = self.b.join(ADA)
+        at_b.say(["set", "theme", "system"])
+        self.run_()
+        at_a = self.a.join(ADA)
+        at_a.say()
+        del self.other.heard[:]
+        _real.t += 60                              # a minute since the two last exchanged
+        return at_a, at_b
+
+    def test_turns_that_only_tell_are_kept_apart(self):
+        """No more of them than nginx on the other host lets through."""
+        at_a, at_b = self.both()
+        slept = []
+        with self.b.time(), mock.patch.object(peer, "APART", 2000), mock.patch.object(peer.time, "sleep", slept.append):
+            at_b.say(["set", "theme", "dark"])
+            self.assertTrue(peer.turn(told=True))                            # a minute after the last: at once
+            self.assertEqual(slept, [])
+            at_b.say(["set", "theme", "light"])
+            self.assertTrue(peer.turn(told=True))
+        self.assertEqual(len(slept), 1)
+        self.assertTrue(1.5 < slept[0] <= 2.0, slept)
+        self.assertEqual(self.a.kept()[("set", "theme")], "light")
+
+    def test_a_browser_asking_what_is_new_is_answered_with_what_the_other_host_has(self):
+        """The account's menu opened: an exchange that brings nothing."""
+        at_a, at_b = self.both()
+        at_a.say(mark(REFS[0], 1000), ["set", "theme", "dark"])              # at the other address, a moment ago
+        st, _, got = self.post(at_b, "/account/sync", {"first": False, "db": at_b.db, "n": at_b.n, "ch": [], "v": 6})
+        self.assertEqual(st, 200)
+        self.assertCountEqual(got["ch"], [mark(REFS[0], 1000), ["set", "theme", "dark"]])
+        self.assertEqual(len(self.other.heard), 1)                           # asked once, before it answered
+        # Asked again at once, it does not ask the other host again: what it has is fresh.
+        st, _, got = self.post(at_b, "/account/sync", {"first": False, "db": got["db"], "n": got["n"], "ch": [], "v": 6})
+        self.assertEqual((st, got["ch"], len(self.other.heard)), (200, [], 1))
+
+    def test_what_a_reader_writes_here_is_told_to_the_other_host_at_once(self):
+        at_a, at_b = self.both()
+        st, _, got = self.post(at_b, "/account/sync", {"first": False, "db": at_b.db, "n": at_b.n, "v": 6,
+                                                       "ch": [mark(REFS[1], 2000), ["set", "whole", True]]})
+        self.assertEqual(st, 200)
+        k = self.a.kept()
+        self.assertEqual((k[("mark", REFS[1])], k[("set", "whole")]), (mark(REFS[1], 2000)[2], True))
+        self.assertEqual(at_a.say()["ch"], [mark(REFS[1], 2000), ["set", "whole", True]])   # and a browser there, asking
+        # An account deleted here is deleted there as the answer goes.
+        st, _, _ = self.post(at_b, "/account/delete", {"email": ADA["email"]})
+        self.assertEqual((st, self.a.q("SELECT COUNT(*) FROM user")), (200, [(0,)]))
+
+    def test_the_other_host_unreached_is_nothing_to_the_reader_and_is_left_alone_a_minute(self):
+        at_a, at_b = self.both()
+        self.other.say = (502, {}, b"Bad Gateway")
+        with self.assertLogs("ubsite.peer", "WARNING"):
+            st, _, got = self.post(at_b, "/account/sync", {"first": False, "db": at_b.db, "n": at_b.n, "ch": [], "v": 6})
+        self.assertEqual((st, got["ch"], len(self.other.heard)), (200, [], 1))
+        st, _, got = self.post(at_b, "/account/sync", {"first": False, "db": at_b.db, "n": at_b.n, "v": 6,
+                                                       "ch": [["set", "theme", "dark"]]})
+        self.assertEqual((st, self.b.kept()[("set", "theme")], len(self.other.heard)), (200, "dark", 1))
+        # The timer's turn makes up for it.
+        self.other.say = None
+        self.assertEqual(self.cli("run")[0], 0)
+        self.assertEqual(self.a.kept()[("set", "theme")], "dark")
+
+    def test_one_turn_at_a_time_and_none_where_there_is_nothing_to_tell(self):
+        at_a, at_b = self.both()
+        with self.b.time():
+            self.assertFalse(peer.turn(told=True))                           # nothing waits
+            self.assertEqual(self.other.heard, [])
+            at_b.say(["set", "theme", "dark"])
+            with open(self.b.acc.path.with_name("peer.lock"), "a") as held:
+                fcntl.flock(held, fcntl.LOCK_EX)
+                self.assertFalse(peer.turn(wait=0.2, told=True))             # another turn is at work
+            self.assertEqual(self.other.heard, [])
+            self.assertTrue(peer.turn(told=True))
+            self.assertFalse(peer.turn(fresh=3000))                          # and one ended a moment ago
+        self.assertEqual((len(self.other.heard), self.a.kept()[("set", "theme")]), (1, "dark"))
+
+    def test_signing_in_here_an_account_made_at_the_other_address_a_moment_ago_is_known(self):
+        """No second account, and no terms to tick again."""
+        from tests.test_account import id_token
+        self.a.join(ADA).say(["set", "theme", "dark"])
+        saved = (account.fetch_token, account.fetch_photo)
+        account.fetch_photo = lambda conf, url: None
+        try:
+            with self.b.time():
+                st, h, _ = call("GET", "/account/login")
+                q = dict(x.split("=", 1) for x in h["location"].split("?", 1)[1].split("&"))
+                cookie = h["set-cookie"].split(";")[0]
+                account.fetch_token = lambda conf, code, verifier: {"id_token": id_token({
+                    "iss": "https://accounts.google.com", "aud": "c", "exp": time.time() + 3600, "nonce": q["nonce"],
+                    "email_verified": True, **ADA})}
+                st, h, _ = call("GET", "/account/callback", headers={"Cookie": cookie}, query=f"code=x&state={q['state']}")
+        finally:
+            account.fetch_token, account.fetch_photo = saved
+        self.assertEqual(st, 303)
+        self.assertTrue(h["location"].startswith("/account/done"), h["location"])   # signed in, not asked to make one
+        self.assertEqual(self.b.kept(), {("set", "theme"): "dark"})
+        self.assertEqual(self.b.q("SELECT made FROM user"), self.a.q("SELECT made FROM user"))
+
+
+def call(method: str, path: str, body: bytes = b"", headers: dict | None = None, query: str = "") -> tuple[int, dict, object]:
     """The site's own application asked, as nginx would hand it a request."""
     from ubsite.app import app
     head = {"host": "ubsite.example", "content-length": str(len(body)), **{k.lower(): v for k, v in (headers or {}).items()}}
     head = [(k.encode(), v.encode()) for k, v in head.items()]
     scope = {"type": "http", "asgi": {"version": "3.0"}, "http_version": "1.1", "method": method, "scheme": "https",
-             "path": path, "raw_path": path.encode(), "query_string": b"", "root_path": "", "headers": head,
+             "path": path, "raw_path": path.encode(), "query_string": query.encode(), "root_path": "", "headers": head,
              "client": ("127.0.0.1", 1), "server": ("ubsite.example", 443)}
     out = {"status": 0, "headers": {}, "body": b""}
 
@@ -1340,6 +1465,16 @@ class TheAddress(Two):
         st, _, got = self.post(b"x" * 10, **{"Content-Length": str(peer.BODY_MAX + 1)})
         self.assertEqual(st, 413)
         self.assertEqual(self.a.q("SELECT COUNT(*) FROM user"), [(0,)])
+
+    def test_the_host_that_answers_asks_no_one(self):
+        """It cannot: the host at home asks, and the main site holds nothing that opens the house."""
+        self.assertFalse(peer.turn())
+        self.assertFalse(peer.turn(told=True))
+        d = self.a.join(ADA)
+        with self.a.time():
+            st, _, got = call("POST", "/account/sync", json.dumps({"first": True, "n": 0, "ch": [["set", "theme", "dark"]], "v": 6}).encode(),
+                              {"Content-Type": "application/json", "Origin": "https://ubsite.example", "Cookie": "__Host-ub_sid=" + d.token})
+        self.assertEqual((st, self.a.kept()), (200, {("set", "theme"): "dark"}))
 
     def test_the_address_is_the_servers_alone(self):
         """Under /account: never in the offline copy, never counted as a

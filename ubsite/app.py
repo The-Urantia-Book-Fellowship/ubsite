@@ -36,6 +36,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from fastapi.templating import Jinja2Templates  # noqa: E402
 from markupsafe import Markup, escape  # noqa: E402
+from starlette.background import BackgroundTask  # noqa: E402
 from starlette.concurrency import run_in_threadpool  # noqa: E402
 from starlette.exceptions import HTTPException  # noqa: E402
 
@@ -2452,6 +2453,31 @@ def _acct_go(to: str) -> RedirectResponse:
     return RedirectResponse(to, 303, headers=ACCT_HEAD)
 
 
+def _peer_asks() -> bool:
+    """Whether this host is the one that asks the site's other host (peer.py)."""
+    try:
+        conf = account.peer_conf()
+    except ValueError:
+        return False
+    return bool(conf and conf["ask"])
+
+
+def _peer_first() -> None:
+    """On the host that asks, before a reader's exchange that brings nothing
+    or a sign-in: the other host asked first, so that what it has is in the
+    answer (peer.turn()).  Three seconds at most, and nothing where it fails."""
+    if _peer_asks():
+        peer.turn(wait=1.0, timeout=3.0, fresh=3000)
+
+
+def _peer_after(resp: Response) -> Response:
+    """And after anything a reader wrote here: told to the other host once
+    the answer has gone, so that it is there too when the reader asks there."""
+    if _peer_asks():
+        resp.background = BackgroundTask(peer.turn, wait=10.0, timeout=10.0, told=True)
+    return resp
+
+
 def _acct_cookie(resp: Response, conf: account.Config, name: str, value: str | None, max_age: int = 0) -> None:
     """A cookie of the server's own, which no script reads, set or (None) cleared."""
     if value is None:
@@ -2532,6 +2558,7 @@ def account_callback(request: Request, code: str = "", state: str = "", error: s
     try:
         if error or not code:
             raise account.Refused(400, "cancelled" if error == "access_denied" else "google")
+        _peer_first()                # an account made at the other address a moment ago is known here
         kind, token, nxt = account.accounts().finish(conf, kept, state, code)
     except account.Refused as e:
         resp = _acct_page(request, "account.html", status_code=e.status if e.status < 500 else 400,
@@ -2551,7 +2578,7 @@ def account_callback(request: Request, code: str = "", state: str = "", error: s
         # No account yet: what Google said waits for the reader's tick.
         resp = _acct_go("/account/welcome" + to)
         _acct_cookie(resp, conf, "ub_oauth", token, account.PENDING_S)
-    return resp
+    return _peer_after(resp)
 
 
 @app.get("/account/welcome", response_class=HTMLResponse)
@@ -2578,7 +2605,7 @@ async def account_agree(request: Request):
     resp = _acct_json({"ok": True})
     _acct_cookie(resp, conf, "ub_oauth", None)
     _acct_in(resp, conf, session)
-    return resp
+    return _peer_after(resp)
 
 
 @app.get("/account/done", response_class=HTMLResponse)
@@ -2627,6 +2654,10 @@ async def account_sync(request: Request):
     conf = _acct()
     try:
         got = await _acct_post(request, conf, SYNC_BODY)
+        if not got.get("ch"):
+            # A browser asking what is new, the account's menu opened above
+            # all: the site's other host is asked first.
+            await run_in_threadpool(_peer_first)
         out = await run_in_threadpool(account.accounts().sync, request.cookies.get(conf.cookie("ub_sid"), ""), got)
     except account.Refused as e:
         resp = _acct_json({"error": e.why}, e.status)
@@ -2635,7 +2666,7 @@ async def account_sync(request: Request):
         return resp
     except sqlite3.Error:
         return _acct_json({"error": "server"}, 503)
-    return _acct_json(out)
+    return _peer_after(_acct_json(out))
 
 
 @app.post("/account/peer")
@@ -2687,7 +2718,7 @@ async def account_delete(request: Request):
         return _acct_json({"error": e.why}, e.status)
     resp = _acct_json({"ok": True})
     _acct_in(resp, conf, None)
-    return resp
+    return _peer_after(resp)
 
 
 @app.get("/quiz/{n:int}", response_class=HTMLResponse)
