@@ -100,6 +100,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Changed
 
+- The magnifying glass at the left of the search box now searches when you click or tap it, as Enter does, by meaning when By meaning is ticked; with nothing in the box it does nothing.
 - Search by meaning's page no longer has a title and a search box of its own: put your question in the search box at the top of the page, which is ticked By meaning there whatever you chose elsewhere.
 - The quiz board is one board at both of the site's addresses, and for readers who are signed in: it shows the name and picture of your Google account beside your results, the same on every device. Before you put them there you see your line as it will stand, and can reset your results instead, to start the quiz afresh; under the board you can take yourself off it again. No name is typed any more, and a line on the old board is not carried over.
 - Privacy says what becomes of a question put to Search by meaning: it goes to this site's own server and nowhere else, and is neither counted, logged nor kept.

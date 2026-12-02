@@ -25,7 +25,16 @@ the visit counter off and no offline copy to offer.
   the Home key: from a section's page and the whole paper's it goes to the
   home page, on a phone too; not with Ctrl, nor in the search box, nor in
   Settings or the changelog's tabs, whose own key it is, nor on the home page
-  itself, where it goes to the page's top.
+  itself, where it goes to the page's top;
+
+  the magnifier, the search box's button (base.html .findgo, GitHub issue
+  6): where it stood, and what a click at its middle meets; with nothing in
+  the box, or spaces, a click asks nothing and the box takes the keys; Tab
+  goes from the box to it, and Enter on it is a click; Enter in an empty box
+  still goes to the search's page, the glass being no submit button, which
+  Enter would click; with words it goes where Enter goes, and by meaning
+  with By meaning ticked; Help's example has the same; and on a phone, by a
+  tap.
 """
 
 from __future__ import annotations
@@ -71,6 +80,13 @@ OFFER = """(outcome) => { const e = new Event('beforeinstallprompt', {cancelable
   e.userChoice = new Promise(res => { window.choose = () => res({outcome: outcome}); });
   window.dispatchEvent(e); return e.defaultPrevented; }"""
 SEEN = "try { localStorage.setItem('ub_tour', 'seen'); } catch (e) {}"
+# The header's glass: how far into the box it stands, how wide it and its
+# button are, and whether the button is what a click at its middle meets.
+GLASS = """(() => { const go = document.querySelector(%s), g = go.querySelector('svg.glass'), f = go.form.querySelector('input[name="q"]'),
+  r = g.getBoundingClientRect(), e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return {left: r.left - f.getBoundingClientRect().left, rem: parseFloat(getComputedStyle(document.documentElement).fontSize),
+          glass: Math.round(r.width), w: Math.round(parseFloat(getComputedStyle(g).width)),
+          under: !!e && e.closest('.findgo') === go}; })()"""
 
 
 def fresh(b, w=1280, h=900, settings=None, known=None, extra="", **more):
@@ -321,6 +337,96 @@ def run() -> int:
         pg.wait_for_timeout(500)
         ok(pg.url == BASE + "/" and before > 0 and pg.evaluate("scrollY") == 0,
            f"on the home page itself it is the browser's, to the top ({before} px up)")
+        ctx.close()
+
+        print("The magnifier")
+        HBOX, HGO = 'header.top .find input[name="q"]', "header.top .find .findgo"
+        ctx = fresh(b)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        asked: list[str] = []
+        pg.on("request", lambda r: asked.append(r.url) if "/search" in r.url else None)
+        pg.goto(BASE + "/1:1")
+        at = pg.evaluate(GLASS % repr(HGO))
+        ok(at["under"] and abs(at["left"] - at["rem"] * .75) < 1 and at["glass"] == at["w"],
+           f"the glass stands where it stood, .75rem into the box, and the button is what is under it ({at})")
+        for words, said in (("", "with nothing in the box"), ("   ", "with spaces only")):
+            pg.fill(HBOX, words)
+            pg.locator(HBOX).blur()
+            pg.click(HGO)
+            pg.wait_for_timeout(500)
+            ok(pg.url == BASE + "/1:1" and not asked
+               and pg.evaluate(f"document.activeElement === document.querySelector({HBOX!r})"),
+               f"{said} a click searches nothing, and the box takes the keys ({pg.url}, {asked})")
+        pg.focus(HBOX)
+        pg.keyboard.press("Tab")
+        ok(pg.evaluate(f"document.activeElement === document.querySelector({HGO!r})"), "Tab goes from the box to the glass")
+        # Enter in a box clicks its form's submit button, if it has one: the
+        # glass is none, so Enter in an empty box goes on to the search's
+        # page, as ever, and the glass's rule for an empty box is not Enter's.
+        pg.fill(HBOX, "")
+        with pg.expect_navigation():
+            pg.press(HBOX, "Enter")
+        ok(pg.url == BASE + "/search?q=", f"Enter in an empty box still goes to the search's page ({pg.url})")
+        pg.goto(BASE + "/1:1")
+        pg.focus(HBOX)
+        pg.keyboard.press("Tab")
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(500)
+        ok(pg.url == BASE + "/1:1" and pg.evaluate(f"document.activeElement === document.querySelector({HBOX!r})"),
+           "the glass by the keyboard, with nothing in the box, asks nothing and gives the box the keys")
+        pg.fill(HBOX, "Paradise")
+        pg.focus(HGO)
+        with pg.expect_navigation():
+            pg.keyboard.press("Enter")
+        ok(pg.url == BASE + "/search?q=Paradise", f"and with words it searches ({pg.url})")
+        gone = {}
+        for words in ("Paradise", "1:4.2"):
+            went = []
+            for how in ("glass", "Enter"):
+                pg.goto(BASE + "/1:1")
+                pg.fill(HBOX, words)
+                with pg.expect_navigation():
+                    if how == "glass":
+                        pg.click(HGO)
+                    else:
+                        pg.press(HBOX, "Enter")
+                pg.wait_for_load_state()
+                went.append(pg.url)
+            gone[words] = went[0]
+            ok(went[0] == went[1] and went[0] != BASE + "/1:1", f"{words!r}: the glass goes where Enter goes ({went})")
+        pg.evaluate("localStorage.setItem('ub_bym', '1')")
+        pg.goto(BASE + "/1:1")
+        pg.fill(HBOX, "life after death")
+        pg.click(HGO)
+        pg.wait_for_url("**/meaning#q=*", timeout=5000)
+        ok(pg.url == BASE + "/meaning#q=life%20after%20death", f"By meaning ticked, it asks by meaning ({pg.url})")
+        pg.evaluate("localStorage.removeItem('ub_bym')")
+        pg.goto(BASE + "/help")
+        eg = pg.evaluate(f"""() => {{ const e = document.querySelector('main .eg .find .findgo'), h = document.querySelector({HGO!r});
+          return e && h && e.outerHTML === h.outerHTML; }}""")
+        ok(eg, "Help's example box has the same glass, the same markup")
+        asked.clear()
+        pg.click("main .eg .find .findgo")
+        pg.wait_for_timeout(500)
+        ok(pg.url == BASE + "/help" and not asked
+           and pg.evaluate("document.activeElement === document.querySelector('main .eg .find input')"),
+           "and with nothing in it, its glass searches nothing too")
+        ctx.close()
+        ctx = fresh(b, 390, 800, device_scale_factor=2, is_mobile=True, has_touch=True)
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.goto(BASE + "/1:1")
+        at = pg.evaluate(GLASS % repr(HGO))
+        ok(at["under"] and abs(at["left"] - at["rem"] * .75) < 1, f"on a phone the glass is the button too ({at})")
+        pg.tap(HGO)
+        pg.wait_for_timeout(500)
+        ok(pg.url == BASE + "/1:1", "a tap with nothing in the box goes nowhere")
+        pg.fill(HBOX, "Paradise")
+        with pg.expect_navigation():
+            pg.tap(HGO)
+        pg.wait_for_load_state()
+        ok(pg.url == gone["Paradise"], f"a tap with words searches, where a click does ({pg.url})")
         ctx.close()
 
         ok(not errors, "no script error: " + "; ".join(errors))

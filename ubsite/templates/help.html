@@ -182,8 +182,8 @@
     <p>{{ t('help:moving:1') }}</p>
     <div class="eg">
       <form class="find" action="/search" role="search">
-        {{ glass_svg() }}
-        <input name="q" {{ ta('aria-label', 'Search') }} {{ ta('placeholder', 'a word, or a citation like 1:4.2') }} autocomplete="off"></form>
+        <input name="q" {{ ta('aria-label', 'Search') }} {{ ta('placeholder', 'a word, or a citation like 1:4.2') }} autocomplete="off">
+        <button type="button" class="findgo" {{ ta('aria-label', 'Search') }} {{ ta('title', 'Search') }}>{{ glass_svg() }}</button></form>
     </div>
     <p>{{ t('help:moving:2') }}</p>
     {{ showme('contents') }}

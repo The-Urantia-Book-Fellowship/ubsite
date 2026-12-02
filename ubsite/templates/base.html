@@ -326,10 +326,20 @@ window.ubUnit = function (where) {
       CSS (--host); with scripts off, the name alone. #}
   <a class="brand" href="/" aria-keyshortcuts="Home">{{ mark }}<span class="nm">{{ t('The Urantia Book') }}<span class="host"></span></span></a>
   <form class="find" action="/search" role="search">
-    <svg class="glass" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="6.8" cy="6.8" r="4.6"/><path d="M10.2 10.2 14.5 14.5"/></svg>
     <input name="q" value="{{ q|default('') }}" {{ ta('aria-label', 'Search') }}
     {{ ta('title', 'Search (Ctrl+X, with any words selected)') }} aria-keyshortcuts="Control+X"
     {{ ta('placeholder', 'a word, or a citation like 1:4.2') }} autocomplete="off">
+    {#- The magnifier at the box's left end is its button (Tigran, GitHub
+        issue 6, 2026-12-02): a click or a tap is Enter, and whichever search
+        Enter would ask, the ordinary or By meaning's, it asks; with nothing
+        in the box it asks nothing, and the box takes the keys, as a click
+        there did when the glass was a picture (ub.js, after bymGo).  A
+        button, not a submit button: Enter in a box clicks the form's submit
+        button, which would have made Enter in an empty box ask nothing too,
+        where it goes to the search's page.  So with scripts off the glass is
+        a picture still.  Drawn over the box's left padding (ub.css .findgo),
+        after the box in the page, so that Tab goes from the box to it. #}
+    <button type="button" class="findgo" {{ ta('aria-label', 'Search') }} {{ ta('title', 'Search') }}>{{ chrome.glass_svg() }}</button>
     {#- The other search (meaning.html; Tigran, 2026-11-24: "In the header's
         search box", and the same day, of the link it first was: "should be a
         tickbox, not a link. So one can send the query by pressing ENTER").

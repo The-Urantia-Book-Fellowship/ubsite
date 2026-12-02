@@ -257,6 +257,17 @@ a:hover { text-decoration-thickness: 2px; }
 .find .glass { position: absolute; left: .75rem; top: 50%; width: .95rem; height: .95rem;
   transform: translateY(-50%); pointer-events: none; color: var(--link); }
 .find .glass * { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+/* The magnifier is the box's button (base.html .findgo; GitHub issue 6): the
+   whole of the box's left padding, a finger's room on a phone, and the glass
+   in it where it stood before it was one.  Hovered, the box's edge lights as
+   it does for the box itself. */
+.find .findgo { position: absolute; left: 0; top: 0; bottom: 0; width: 2.1rem; display: flex; align-items: center;
+  margin: 0; padding: 0 0 0 .75rem; border: 0; border-radius: 999px 0 0 999px; background: none;
+  color: var(--link); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.find .findgo .glass { position: static; flex: none; transform: none; }
+.find .findgo:focus-visible { outline: 0; }
+.find .findgo:focus-visible .glass { outline: 2px solid var(--link); outline-offset: 3px; border-radius: 50%; }
+.find:has(> .findgo:hover) input[name="q"] { border-color: var(--link); }
 /* Settings: a gear, drawn, not a glyph -- U+2699 turns into an emoji on some
    systems.  It was a row of three sliders until Tigran asked for the usual
    gear (2026-10-14).  The running head's gear (.runhead .set, below) is the

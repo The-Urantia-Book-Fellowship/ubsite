@@ -5078,6 +5078,21 @@
       bymGo(bymTick.form.querySelector('input[name="q"]').value.replace(/\s+/g, ' ').trim());
     }, true);
   }
+  // The magnifier, the box's button (base.html .findgo; Tigran, GitHub issue
+  // 6): with words in the box it submits the form as Enter does, and Enter's
+  // own handlers take it from there, By meaning's above and listen.js's; with
+  // nothing in it, or only spaces, it asks nothing, and the box takes the
+  // keys, as a click on the glass did when it was a picture over the box.
+  // Help's example box is one too.  The button is no submit button, which
+  // Enter in the box would click, and this would then stop Enter in an
+  // empty box, which goes to the search's page.
+  document.addEventListener('click', function (ev) {
+    var go = ev.target.closest && ev.target.closest('form.find .findgo'), q;
+    if (!go) return;
+    q = go.form.querySelector('input[name="q"]');
+    if (/\S/.test(q.value)) go.form.requestSubmit();
+    else q.focus({ preventScroll: true });
+  });
   // And Search by meaning (meaning.html, static/meaning.js).
   document.addEventListener('ub:swap', function () {
     var page = document.querySelector('main.meaning'), js;
