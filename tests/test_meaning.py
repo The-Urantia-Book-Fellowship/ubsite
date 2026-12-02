@@ -424,6 +424,21 @@ class Answer(unittest.TestCase):
             ref = re.search(r'class="mnwhere" href="/([^"]+)"', sec)[1]
             self.assertEqual(re.search(r'<p class="t[^"]*"\s+id="([^"]+)"', sec)[1], ref.split("-")[0])
 
+    def test_a_passage_s_last_paragraph_keeps_its_margin(self):
+        """The translations' fold, and on a phone the box of entries, are
+        placed against the margin under a paragraph (ub.css .tf, .a); a
+        passage's last paragraph had none until 2026-12-02, and they stood on
+        the text's last line there (Tigran: "too close to the text in 103:5.7
+        (and in most other entries), but it is normal in 112:3.4").  The
+        passage's own margin is what is wanting; tools/meaning_e2e.py measures
+        where each stands."""
+        css = (ROOT / "ubsite" / "static" / "ub.css").read_text(encoding="utf-8")
+        for rule in re.findall(r"^[^{}/\n][^{}]*\{[^}]*\}", css, re.M):
+            if ".mnp" in rule and "p.t" in rule:
+                with self.subTest(rule=rule):
+                    self.assertNotIn("margin", rule.split("{", 1)[1])
+        self.assertIn(".mnp { margin: 0 0 calc(1.5em - .85rem); }", css)
+
     def test_every_word_of_it_in_both_languages(self):
         _, _, body = self.answer("112:3.7")
         for en, ru in (("In the index", "В указателе"), ("In the text", "В тексте"), ("by meaning", "по смыслу"),

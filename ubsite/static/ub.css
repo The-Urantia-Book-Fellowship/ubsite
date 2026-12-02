@@ -3328,7 +3328,14 @@ main.prose.meaning { max-width: calc(var(--measure) + 2rem + 26ch + 2.4rem); pad
    underlined, whole (GitHub issue 2, 2026-12-02): no rule of their own; they
    had no underline until then. */
 .mnlist { min-width: 0; }
-.mnp { margin: 0 0 1.5em; }
+/* A passage ends as a section of the text does, with its last paragraph's
+   own room under it, or its fold's, .85rem, and the passage's margin is what
+   is wanting of 1.5em.  Until 2026-12-02 the last paragraph's margin was
+   taken off instead, and whatever is placed against it, the translations'
+   fold, and on a phone the box of entries, stood .85rem too high there, on
+   the text's last line (Tigran, 2026-12-02: "too close to the text in
+   103:5.7 (and in most other entries), but it is normal in 112:3.4"). */
+.mnp { margin: 0 0 calc(1.5em - .85rem); }
 .mnp + .mnp { border-top: 1px solid var(--rule); padding-top: .9em; }
 /* A passage's head begins with its reference, the link to its place, at the
    text's size and as the page's links are, underlined: every result of an
@@ -3346,7 +3353,6 @@ main.prose.meaning { max-width: calc(var(--measure) + 2rem + 26ch + 2.4rem); pad
 .mnsec { font-size: .82em; color: var(--ink); font-variant-caps: small-caps; letter-spacing: .03em; }
 .mnwhy { font-size: .82em; color: var(--faint); font-style: italic; }
 .mnwhy > span + span::before { content: "\00b7"; margin: 0 .45em; font-style: normal; }
-.mnp .grid > .row:last-child > p.t { margin-bottom: 0; }
 /* The lists are as wide as the passages' text, whatever that is: each stands
    in the text's own grid, in its first track, so that Measured it is the
    measure, at Full what the margin leaves of the page, and the whole page

@@ -94,6 +94,47 @@ def ok(cond, what):
         fails.append(what)
 
 
+# Under each paragraph of an answer, how far below the text's last line its
+# fold's line stands, and its box of entries: for a passage's last paragraph
+# and for one that another follows.  `ents` says whether the row has entries,
+# since on a phone a fold stands otherwise under a row that has them.
+STAND = """() => {
+  const out = [];
+  for (const sec of document.querySelectorAll('.mnp')) {
+    const rows = [...sec.querySelectorAll('.grid > .row')];
+    rows.forEach((row, i) => {
+      const p = row.querySelector(':scope > p.t, :scope > .verse'); if (!p) return;
+      const r = document.createRange(); r.selectNodeContents(p);
+      const foot = Math.max(...[...r.getClientRects()].filter(x => x.width > 0 && x.height > 0).map(x => x.bottom));
+      const f = row.querySelector(':scope > .tf .trfold'), a = row.querySelector(':scope > .a');
+      const box = e => e && e.getClientRects().length ? Math.round((e.getBoundingClientRect().top - foot) * 2) / 2 : null;
+      out.push({ref: p.id, last: i === rows.length - 1, ents: !!(a && a.children.length), fold: box(f), a: a && a.children.length ? box(a) : null});
+    });
+  }
+  return out;
+}"""
+
+
+def level(rows: list, what: str) -> tuple[bool, str]:
+    """Whether what stands under a passage's last paragraph (`fold`, or `a`,
+    the entries' box) stands as far below the text there as under a paragraph
+    that another follows, row for row of a kind, and never on the text's last
+    line; and the distances, said."""
+    got = {(r["last"], r["ents"]): set() for r in rows}
+    for r in rows:
+        if r[what] is not None:
+            got[(r["last"], r["ents"])].add(r[what])
+    last = set().union(*[v for (end, _), v in got.items() if end])
+    mid = set().union(*[v for (end, _), v in got.items() if not end])
+    good = bool(last) and bool(mid) and min(last | mid) >= 0
+    for ents in (False, True):
+        a, b = got.get((True, ents)) or set(), got.get((False, ents)) or set()
+        if a and b and (abs(min(a) - min(b)) > 1 or abs(max(a) - max(b)) > 1):
+            good = False
+    said = lambda xs: "none" if not xs else f"{min(xs):g} px" if min(xs) == max(xs) else f"{min(xs):g} to {max(xs):g} px"
+    return good, f"(under a last paragraph {said(last)}, under one followed {said(mid)})"
+
+
 def fresh(b, w=1280, h=900, settings=None):
     ctx = b.new_context(viewport={"width": w, "height": h}, service_workers="block")
     ctx.add_init_script(SEEN + (" try { localStorage.setItem('ub_settings', %s); } catch (e) {}"
@@ -329,6 +370,8 @@ def run() -> int:
         ok(pg.evaluate("() => document.querySelectorAll('.mnlist .tf.open').length") == 0, "folded, as the reader keeps them")
         tr_asked = len([a for a in pg.asked if "/tr/" in a[1]])
         ok(tr_asked == 0, "and nothing asked of the translations until one is opened")
+        good, said = level(pg.evaluate(STAND), "fold")
+        ok(good, "the fold's line stands as far below a passage's last paragraph as below one that another follows " + said)
         pg.locator(".mnlist .trfold").nth(2).click()
         pg.wait_for_function("() => document.querySelectorAll('.mnlist .tf.open .tr p.rt').length >= document.querySelectorAll('.mnlist .tf[data-has]').length")
         o = pg.evaluate("() => ({open: document.querySelectorAll('.mnlist .tf.open').length, all: document.querySelectorAll('.mnlist .tf[data-has]').length,"
@@ -353,6 +396,23 @@ def run() -> int:
            f"with a translation first its words stand where the English stood, under the paragraph's address ({o['ru']} of {o['n']})")
         ok(not pg.errors, "no error in the page" + (f": {pg.errors[:2]}" if pg.errors else ""))
         ctx.close()
+
+        # A passage's last paragraph had no margin under it until 2026-12-02,
+        # and what is placed against that margin stood on the text's last
+        # line (Tigran: "too close to the text in 103:5.7").
+        for name, st, what, thing in (("the index folded", {"translations": "uf-ru", "margin": "off"}, "fold", "the fold's line"),
+                                      ("the index shown", {"translations": "uf-ru"}, "fold", "the fold's line"),
+                                      ("the index off", {"translations": "uf-ru", "index": False}, "fold", "the fold's line"),
+                                      ("no translation", {}, "a", "the entries' box")):
+            ctx, pg = fresh(b, 390, 844, settings=st)
+            pg.goto(at(Q1))
+            answered(pg)
+            if what == "fold":
+                pg.wait_for_function("() => [...document.querySelectorAll('.mnlist .trfold')].some(b => b.textContent)")
+            pg.wait_for_timeout(300)
+            good, said = level(pg.evaluate(STAND), what)
+            ok(good, f"390 px, {name}: {thing} as far below a passage's last paragraph as below one that another follows {said}")
+            ctx.close()
 
         print("the lists' width")
         for width, want in (("full", "the whole page"), ("measure", "the measure")):

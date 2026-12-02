@@ -225,6 +225,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Fixed
 
+- In an answer of Search by meaning the line that opens a paragraph's translations, and on a phone its index entries, no longer stands too close under the last paragraph of a passage: it is as far below the text there as under any other paragraph.
 - Search by meaning now leaves the index's entries out of an answer when Index and appendices in search results is off in Settings.
 - On Search by meaning's page, what the page is and its examples now follow Width in Settings, as wide as the passages of an answer, where at Full they kept a narrower column.
 - With Listening controls turned off in Settings, the play button of USGNY's recording stayed in the fold under each paragraph, and through it the player and every other voice; it is gone with the rest now.
