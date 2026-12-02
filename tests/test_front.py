@@ -111,7 +111,11 @@ class TheList(unittest.TestCase):
             self.assertNotIn("fpass", get(url, raw=True)[2], url)
 
     def test_its_reference_is_a_way_there_and_no_preview(self):
-        self.assertIn("a.closest('.pop.pv, .fbar, .fpass')", JS)
+        # Among what pvLink leaves alone, whatever else is (the bar's links,
+        # tests/test_place.py; an answer by meaning's passage, test_meaning.py).
+        left = re.search(r"if \(!a \|\| a\.closest\('([^']*)'\)\) return null;", JS)
+        self.assertIsNotNone(left)
+        self.assertIn(".fpass", left[1].split(", "))
         self.assertRegex(CSS, r"\.fpq \{[^}]*color: var\(--text\);")
 
 

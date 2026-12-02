@@ -3324,17 +3324,27 @@ main.prose.meaning { max-width: calc(var(--measure) + 2rem + 26ch + 2.4rem); pad
 .mnout h2 span { color: var(--faint); font-size: .9rem; }
 /* The index's entries one to a line, as every list of results is (Tigran,
    2026-11-24: "always one line per results"); a row of them, run on, they
-   were until then. */
-.mnentries a { text-decoration: none; }
-.mnentries a:hover { text-decoration: underline; }
+   were until then.  Each a link as the ordinary search's index hits are,
+   underlined, whole (GitHub issue 2, 2026-12-02): no rule of their own; they
+   had no underline until then. */
 .mnlist { min-width: 0; }
 .mnp { margin: 0 0 1.5em; }
 .mnp + .mnp { border-top: 1px solid var(--rule); padding-top: .9em; }
-.mnh { max-width: var(--measure); margin: 0 0 .55em; display: flex; flex-wrap: wrap; align-items: baseline;
-       gap: .1em 1em; font-size: .82em; line-height: 1.35; }
-.mnwhere { color: var(--ink); text-decoration: none; font-variant-caps: small-caps; letter-spacing: .03em; }
-.mnwhere:hover { color: var(--link); text-decoration: underline; }
-.mnwhy { color: var(--faint); font-style: italic; }
+/* A passage's head begins with its reference, the link to its place, at the
+   text's size and as the page's links are, underlined: every result of an
+   answer begins with a link that looks like one, as in the ordinary search
+   (Tigran, GitHub issue 2, 2026-12-02; the whole line was the link until
+   then, in the text's ink and small capitals).  After it the paper and the
+   section, no link, small, and the routes.  The reference and the titles are
+   one item of the row (.mnat), so that on a phone the titles run on after the
+   reference and break as words do.  The link's room above and below is for a
+   finger: an inline box's own, which moves nothing. */
+.mnh { max-width: var(--measure); margin: 0 0 .45em; display: flex; flex-wrap: wrap; align-items: baseline;
+       gap: .1em .9em; line-height: 1.35; }
+.mnat { min-width: 0; }
+.mnwhere { padding: .4em .5em .4em 0; }
+.mnsec { font-size: .82em; color: var(--ink); font-variant-caps: small-caps; letter-spacing: .03em; }
+.mnwhy { font-size: .82em; color: var(--faint); font-style: italic; }
 .mnwhy > span + span::before { content: "\00b7"; margin: 0 .45em; font-style: normal; }
 .mnp .grid > .row:last-child > p.t { margin-bottom: 0; }
 /* The lists are as wide as the passages' text, whatever that is: each stands

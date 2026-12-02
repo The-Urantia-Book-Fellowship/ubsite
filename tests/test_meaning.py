@@ -388,6 +388,42 @@ class Answer(unittest.TestCase):
         ids = re.findall(r'<p class="t[^"]*"\s+id="([^"]+)"', body)
         self.assertEqual(len(ids), len(set(ids)))
 
+    def test_a_passage_begins_with_its_reference_which_is_its_link(self):
+        """As a hit of the ordinary search begins: the reference, a link to the
+        place, and after it the paper and the section, which are no link
+        (Tigran, GitHub issue 2, item 1, 2026-12-02: a "clear (blue,
+        underlined) indicator of the link" at the head of each result)."""
+        _, _, body = self.answer("112:3.7")
+        heads = re.findall(r'<header class="mnh">(.*?)</header>', body, re.S)
+        self.assertEqual(len(heads), len(re.findall(r'<section class="mnp"', body)))
+        self.assertGreaterEqual(len(heads), 10)
+        first = set()
+        for h in heads:
+            m = re.match(r'<span class="mnat"><a class="mnwhere" href="/(\d+:\d+\.\d+(?:-\d+)?)">([^<]+)</a>\s*'
+                         r'<span class="mnsec">(.*?)</span></span>\s*<span class="mnwhy">', h, re.S)
+            self.assertIsNotNone(m, h[:200])
+            self.assertEqual(m[1], m[2], "the link's words are its address")
+            self.assertEqual(h.count("<a "), 1, "one link in a passage's head")
+            self.assertNotIn("<a ", m[3])
+            first.add(m[1])
+        # The paragraph asked for is among them, alone or in a run (112:3.5-7).
+
+        def holds(ref):
+            head, _, last = ref.partition("-")
+            sec, _, n = head.rpartition(".")
+            return sec == "112:3" and int(n) <= 7 <= int(last or n)
+        self.assertTrue(any(holds(r) for r in first), sorted(first))
+        # With Paragraph previews on it is a way to the place and no card for
+        # the words under it (ub.js pvLink; tools/meaning_e2e.py tries it).
+        js = (ROOT / "ubsite" / "static" / "ub.js").read_text(encoding="utf-8")
+        left = re.search(r"if \(!a \|\| a\.closest\('([^']*)'\)\) return null;", js)
+        self.assertIsNotNone(left)
+        self.assertIn(".mnh", left[1].split(", "))
+        # The paragraph that begins a passage is the one its reference names.
+        for sec in re.findall(r'<section class="mnp".*?</section>', body, re.S):
+            ref = re.search(r'class="mnwhere" href="/([^"]+)"', sec)[1]
+            self.assertEqual(re.search(r'<p class="t[^"]*"\s+id="([^"]+)"', sec)[1], ref.split("-")[0])
+
     def test_every_word_of_it_in_both_languages(self):
         _, _, body = self.answer("112:3.7")
         for en, ru in (("In the index", "В указателе"), ("In the text", "В тексте"), ("by meaning", "по смыслу"),

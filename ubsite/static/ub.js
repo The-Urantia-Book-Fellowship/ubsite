@@ -3297,7 +3297,11 @@
     // and gone nowhere.
     // Nor the home page's passage of the moment (home.html .fpass): its
     // reference is the way to the paragraph whose words are already shown.
-    if (!a || a.closest('.pop.pv, .fbar, .fpass')) return null;
+    // Nor, for the same reason, the reference a passage of an answer by
+    // meaning begins with (_meaning.html .mnh; 2026-12-02): its paragraphs
+    // stand under it, and on a touch screen a tap on it showed their card
+    // and went nowhere.
+    if (!a || a.closest('.pop.pv, .fbar, .fpass, .mnh')) return null;
     m = PV.exec(a.getAttribute('href') || '');
     if (!m) {
       m = PVK.exec(a.getAttribute('href') || '');

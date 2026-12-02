@@ -100,6 +100,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Changed
 
+- In an answer of Search by meaning every result now begins with a link that looks like one, blue and underlined, as in the ordinary search: an index entry is underlined, and a passage begins with its reference, such as 112:3.7, which goes to its place in the book.
 - Index and appendices in search results, in Settings under Show, is now a switch of its own: with Index and appendices off a search still lists the headwords and index entries it finds, until this switch is turned off too. Until now the first switch hid them and greyed the second.
 - The magnifying glass at the left of the search box now searches when you click or tap it, as Enter does, by meaning when By meaning is ticked; with nothing in the box it does nothing.
 - Search by meaning's page no longer has a title and a search box of its own: put your question in the search box at the top of the page, which is ticked By meaning there whatever you chose elsewhere.

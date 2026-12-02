@@ -16,9 +16,13 @@
     results is on, as the ordinary search's two lists are (.byindex), whatever
     Index and appendices itself says (GitHub issue 2, 2026-12-02), which
     governs the entries beside a passage, as beside the text.  Then the
-    passages, the likeliest first, each a run of
-    paragraphs of one section under a line saying where it is and by which
-    routes it came, and set as the text itself is set (_text.html grid): the
+    passages, the likeliest first, each a run of paragraphs of one section
+    under a line that begins with its reference, which is the link to its
+    place, as a hit of the ordinary search begins (Tigran, GitHub issue 2,
+    2026-12-02: every result with "a clear (blue, underlined) indicator of the
+    link"; the whole line was the link until then, in the text's ink), then
+    its paper and section, no link, and the routes it came by; and set as the
+    text itself is set (_text.html grid): the
     entries that brought it beside it, as the index stands beside the text, and
     its translations' folds under it.  Each is a <section> with the version its
     section's translations are asked under, as a section's own page has
@@ -40,8 +44,9 @@
 <article class="mnlist" style="--refw: {{ refw }}">
 {%- for x in passages %}
 <section class="mnp" data-sec="{{ x.sec }}"{% if x.trv %} data-trv="{{ x.trv }}"{% endif %}>
-<header class="mnh"><a class="mnwhere" href="/{{ x.ref }}">{% if x.paper_n %}{{ t('Paper {n}', n=x.paper_n) }} · {% endif %}{{ x.paper_title }}
-  {%- if x.section_n %} · {{ x.section_n }}{% if x.combined %}–{{ x.combined }}{% endif %}. {{ x.section_title|safe }}{% endif %}</a>
+<header class="mnh"><span class="mnat"><a class="mnwhere" href="/{{ x.ref }}">{{ x.ref }}</a>
+  <span class="mnsec">{% if x.paper_n %}{{ t('Paper {n}', n=x.paper_n) }} · {% endif %}{{ x.paper_title }}
+  {%- if x.section_n %} · {{ x.section_n }}{% if x.combined %}–{{ x.combined }}{% endif %}. {{ x.section_title|safe }}{% endif %}</span></span>
   <span class="mnwhy">{% for w in x.why %}<span>{{ t(WHY[w]) }}</span>{% endfor %}</span></header>
 {{ grid(x.rows, x.citers, x.nciters, x.tr_has) }}
 </section>

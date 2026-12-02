@@ -19,8 +19,16 @@ off and no offline copy to offer.
 
   no question in any address asked of the server, only in a POST's body;
 
+  the links (GitHub issue 2, item 1): every result begins with a link that
+  looks like one, underlined and in the links' colour, as in the ordinary
+  search: an index entry whole, a passage's reference, a verse's; a passage's
+  link says its address, is what the pointer meets, and the paper and section
+  after it are no link; within the window on a phone;
+
   a link followed and Back: the answer again, at the line left; a passage's
-  link with Whole paper off and on (CLAUDE.md trap 44);
+  link with Whole paper off and on (CLAUDE.md trap 44), and with Paragraph
+  previews on, where it goes to the place and no card comes for the words
+  already under it;
 
   the reader's texts: with a translation ticked each passage's fold says how
   many it holds, a tap opens them all, and with a translation first its words
@@ -125,6 +133,31 @@ def lead_then_q1(pg) -> dict:
     return w
 
 
+# The links of an answer, as they are drawn (GitHub issue 2, item 1): of each
+# kind how many there are, how many are underlined and in the links' colour,
+# and whether the first, brought to the window's middle, is what the pointer
+# meets there (CLAUDE.md trap 61).
+LINKS = """() => { const probe = document.createElement('span'); probe.style.color = 'var(--link)';
+  document.body.appendChild(probe); const blue = getComputedStyle(probe).color; probe.remove();
+  const kind = sel => { const as = [...document.querySelectorAll(sel)].filter(a => a.getClientRects().length), a = as[0];
+    let under = false, first = '';
+    if (a) { a.scrollIntoView({block: 'center'}); const r = a.getBoundingClientRect(),
+      e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      under = !!e && (e === a || a.contains(e)); first = a.textContent.replace(/\\s+/g, ' ').trim().slice(0, 40); }
+    return {n: as.length, lined: as.filter(x => getComputedStyle(x).textDecorationLine.includes('underline')).length,
+            blue: as.filter(x => getComputedStyle(x).color === blue).length, under: under, first: first}; };
+  const heads = [...document.querySelectorAll('.mnp > .mnh')], ink = getComputedStyle(document.querySelector('.mnlist p.t')).color;
+  const out = {entries: kind('.mnix .mnentries a'), heads: kind('.mnp > .mnh a'), bible: kind('.mnbible .hits li > a:first-child'),
+    said: heads.filter(h => { const a = h.querySelectorAll('a'); return a.length === 1 && a[0].matches('a.mnwhere') &&
+                                     '/' + a[0].textContent.trim() === a[0].getAttribute('href'); }).length,
+    plain: heads.filter(h => { const t = h.querySelector('.mnsec'); return t && !t.closest('a') && !t.querySelector('a') &&
+                                      t.textContent.trim().length > 3; }).length,
+    ink: heads.every(h => { const t = h.querySelector('.mnsec'); return t && getComputedStyle(t).color !== blue; }),
+    wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    out: heads.filter(h => h.getBoundingClientRect().right > document.documentElement.clientWidth + 1).length,
+    tall: Math.round((document.querySelector('.mnp > .mnh a') || document.body).getBoundingClientRect().height)};
+  scrollTo(0, 0); return out; }"""
+
 STATE = """() => ({
   box: document.querySelector('.find input[name="q"]').value,
   hash: decodeURIComponent(location.hash),
@@ -189,6 +222,16 @@ def run() -> int:
         ok(not s["lead"] and not s["tries"] and not s["say"], "what the page is and its examples make way for the answer")
         ok(pg.evaluate("() => !!document.querySelector('.mnlist p.t .jesus, .mnlist p.t .num')"),
            "a passage is set as the text is: its reference, the red letter")
+        look = pg.evaluate(LINKS)
+        for kind, what in (("entries", "the index's entries"), ("heads", "the passages' references"), ("bible", "the King James Version's")):
+            k = look[kind]
+            ok(k["n"] >= 3 and k["lined"] == k["n"] and k["blue"] == k["n"],
+               f"{what}: {k['n']} links, {k['lined']} underlined, {k['blue']} in the links' colour")
+            ok(k["under"], f"and the first is what the pointer meets ({k['first']})")
+        ok(look["heads"]["n"] == s["passages"] and look["said"] == look["heads"]["n"],
+           f"each passage begins with one link, whose words are its address ({look['heads']['first']})")
+        ok(look["plain"] == look["heads"]["n"] and look["ink"],
+           "the paper and the section after it are no link, in the text's ink")
         first1 = s["first"]
         pg.locator(HBOX).fill(Q2)
         pg.keyboard.press("Enter")
@@ -236,6 +279,45 @@ def run() -> int:
         ok(urllib.parse.urlparse(pg.url).path == paper and urllib.parse.urlparse(pg.url).fragment == href[1:],
            f"with Whole paper on the link goes to the paper's page, at the passage ({pg.url.replace(BASE, '')})")
         ctx.close()
+
+        # With Paragraph previews on a reference shows its paragraph in a card,
+        # and on a touch screen a tap shows the card and goes nowhere: not a
+        # passage's own, whose words stand under it (ub.js pvLink), while an
+        # entry beside it, to another place, has its card still.
+        ctx, pg = fresh(b, settings={"preview": True})
+        pg.goto(at(Q1))
+        answered(pg)
+        pg.locator(".mnp a.mnwhere").first.hover()
+        pg.wait_for_timeout(700)
+        ok(pg.evaluate("() => !document.querySelector('.pop.pv')"), "Paragraph previews on: no card at a passage's own reference")
+        href = pg.evaluate("() => document.querySelector('.mnp a.mnwhere').getAttribute('href')")
+        pg.locator(".mnp a.mnwhere").first.click()
+        pg.wait_for_url(lambda u: "/meaning" not in u)
+        ok(href.split("-")[0].rsplit(".", 1)[0] in pg.url, f"and a click on it goes to its place ({pg.url.replace(BASE, '')})")
+        ctx.close()
+        ctx = b.new_context(viewport={"width": 390, "height": 780}, service_workers="block", has_touch=True, is_mobile=True)
+        ctx.add_init_script(SEEN + " try { localStorage.setItem('ub_settings', %s); } catch (e) {}" % json.dumps(json.dumps({"preview": True})))
+        pg = ctx.new_page()
+        pg.goto(at(Q1))
+        answered(pg)
+        href = pg.evaluate("() => document.querySelector('.mnp a.mnwhere').getAttribute('href')")
+        pg.locator(".mnp a.mnwhere").first.scroll_into_view_if_needed()
+        pg.locator(".mnp a.mnwhere").first.tap()
+        pg.wait_for_url(lambda u: "/meaning" not in u, timeout=8000)
+        ok(href.split("-")[0].rsplit(".", 1)[0] in pg.url, f"on a phone a tap on it goes there too, with previews on ({pg.url.replace(BASE, '')})")
+        ctx.close()
+        for w in (390, 320):
+            for lang in ("en", "ru"):
+                ctx = b.new_context(viewport={"width": w, "height": 780}, service_workers="block", has_touch=True, is_mobile=True)
+                ctx.add_init_script(SEEN + " try { localStorage.setItem('ub_settings', %s); } catch (e) {}" % json.dumps(json.dumps({"lang": lang})))
+                pg = ctx.new_page()
+                pg.goto(at(Q1))
+                answered(pg)
+                look = pg.evaluate(LINKS)
+                ok(look["wide"] <= 0 and look["out"] == 0 and look["heads"]["under"] and look["heads"]["lined"] == look["heads"]["n"] == 20,
+                   f"{w} px, {lang}: each passage's head within the window, its reference the link under the finger "
+                   f"({look['tall']} px tall with its room)")
+                ctx.close()
 
         print("the reader's texts")
         ctx, pg = fresh(b, settings={"translations": "uf-ru"})
