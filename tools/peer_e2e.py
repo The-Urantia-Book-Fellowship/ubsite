@@ -11,8 +11,11 @@ A reader signs in at the second address and keeps something; after an
 exchange she signs in at the first with no terms to tick, and it is there.
 What she changes at either is at the other; of two changes to one thing the
 later stands; and deleting the account at one address signs her out at the
-other, where nothing of it is left.  No page of either site asks the other
-anything: every request a browser makes is to the address it is at.
+other, where nothing of it is left.  The quiz's board is one: her results,
+put on it at the second address, are on the first's as the answer goes, her
+row marked as hers there; taken off at the first, they are off the second's
+when she next looks.  No page of either site asks the other anything: every
+request a browser makes is to the address it is at.
 
 By hand (--by-hand): the same two sites and the stand-in, left running until
 stopped, their accounts in var/peer/try/, made anew at each start, and the
@@ -31,6 +34,7 @@ from __future__ import annotations
 
 import http.server
 import io
+import json
 import os
 import pathlib
 import secrets
@@ -52,6 +56,7 @@ import signal  # noqa: E402
 
 import account_e2e as E  # noqa: E402
 import follow_e2e as F  # noqa: E402
+import quiz_e2e as Q  # noqa: E402
 
 ROOT = E.ROOT
 FIRST, SECOND = "http://localhost:8146", "http://localhost:8147"      # the one that answers, the one that asks
@@ -151,6 +156,47 @@ def run(tmp: pathlib.Path, exchange) -> int:
         at1.later()
         until(at1.pg, "!JSON.parse(localStorage.getItem('ub_settings')).theme", 9000)
         ok("theme" not in at1.kept()["set"], f"and in the browser whose change was the earlier: {at1.kept()['set']}")
+
+        print("the quiz's board is one at both addresses")
+
+        def lines(base: str) -> list:
+            with urllib.request.urlopen(base + "/quiz/board/lines", timeout=5) as r:
+                return json.loads(r.read())["lines"]
+
+        def answers(db: pathlib.Path) -> int:
+            con = sqlite3.connect(db)
+            try:
+                return con.execute("SELECT COUNT(*) FROM answer").fetchone()[0]
+            finally:
+                con.close()
+        n = Q.take(at2.pg, 32, base=SECOND)
+        at2.pg.wait_for_selector(".qjoin button.solid")                    # signed in, and not on the board: the offer
+        at2.pg.click(".qjoin button.solid")
+        at2.pg.wait_for_selector(".qplace")
+        on = lines(SECOND)
+        ok(len(on) == 1 and {k: on[0][k] for k in ("name", "right", "answered", "papers")}
+           == {"name": E.ADA["name"], "right": n, "answered": n, "papers": 1}, f"put on at the second address: {on}")
+        for _ in range(40):                                                # told to the first as the answer went
+            if lines(FIRST):
+                break
+            time.sleep(0.25)
+        ok(lines(FIRST) == lines(SECOND), f"and on the first's board, the same line: {lines(FIRST)}")
+        at1.pg.goto(FIRST + "/quiz/board")
+        until(at1.pg, "!!document.querySelector('.qtable tr.you')")
+        ok(at1.pg.evaluate("() => document.querySelector('.qtable tr.you .qwho > span:last-child').textContent") == E.ADA["name"],
+           "her row marked as hers at the first address, where she never put it on")
+        ok(at1.pg.evaluate("() => { const p = document.querySelector('.qtable tr.you img.qpic'); return !!p && p.complete && p.naturalWidth > 0; }"),
+           "with her picture, from that site's own copy")
+        at1.pg.click(".qfoot .qown button")                                 # Take me off the board, there
+        at1.pg.click(".qfoot .qjoin button.solid")
+        until(at1.pg, "!document.querySelector('.boardrun > .qtable')")
+        ok(lines(FIRST) == [] and answers(first) == 0, "taken off at the first address: gone, and the answers kept for it")
+        time.sleep(3.2)                                                    # longer ago than the second host takes for fresh
+        at2.pg.goto(SECOND + "/quiz/board")                                # she looks there: its host asks the first
+        until(at2.pg, "!!document.querySelector('.qfoot .qjoin h2')", 9000)
+        ok(not at2.pg.evaluate("() => !!document.querySelector('.boardrun > .qtable')") and answers(second) == 0,
+           "off the second's board when she next looks, the answers gone there too")
+        ok(at2.pg.evaluate(Q.SAID, ".qfoot .qjoin h2") == "Put your results on the board?", "and she is offered again")
 
         print("no page asked the other address anything")
         ok(not [a for a in at1.asked if SECOND in a], "the first address's pages")

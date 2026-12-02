@@ -187,7 +187,8 @@ class Deploy(unittest.TestCase):
         self.assertIn("systemctl show ubsite -p WorkingDirectory --value", sh)
         self.assertIn('[ "$(fact unit_user)" != "$RUNAS" ] || [ "$(fact unit_dir)" != "$DEST" ]', sh)
         check = sh.index('    ready "$HOST"\ndone')
-        self.assertLess(check, sh.index('copy_made "$HOST" quiz'))
+        self.assertLess(check, sh.index('copy_made "$HOST" user'))
+        self.assertNotIn('copy_made "$HOST" quiz', sh)            # the board is kept with the accounts since 2026-12-02
         self.assertLess(check, sh.index('    ship "$HOST"\ndone'))
 
     def test_the_venvs_interpreter_is_kept_where_the_service_can_run_it(self):

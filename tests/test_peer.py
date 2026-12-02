@@ -34,7 +34,7 @@ from unittest import mock
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from ubsite import account, peer  # noqa: E402
+from ubsite import account, board, peer  # noqa: E402
 
 DB = ROOT / "var" / "ub.db"
 CONF = account.Config("https://ubsite.example", "client", "secret")
@@ -43,6 +43,8 @@ BEN = {"sub": "220169484474386276335", "email": "ben@example.org", "name": "Ben 
 JPEG = b"\xff\xd8\xff\xe0" + b"a-picture" * 8
 REFS = ["101:4.2", "2:0.1", "1:1.1", "196:3.1"]
 DAY = 86400 * 1000
+# Paper 32's six questions (build/quiz.py ids 366-371), each with its right answer.
+P32 = [[366, 1, 2], [367, 1, 7], [368, 1, 8], [369, 1, 4], [370, 1, 2], [371, 1, 32]]
 
 
 class Clock:
@@ -99,6 +101,7 @@ class Host:
         self.acc = account.Accounts(d / f"{name}.db")
         self.acc._con(True).close()              # the file, made as a first sign-in makes it
         self.peer = peer.Peer(self.acc)
+        self.board = board.Board(self.acc)
 
     @contextlib.contextmanager
     def time(self):
@@ -127,6 +130,37 @@ class Host:
         with self.time():
             return self.acc.remove(who["email"])
 
+    def uid(self, who: dict) -> int | None:
+        row = self.q("SELECT id FROM user WHERE subject = ?", who["sub"])
+        return row[0][0] if row else None
+
+    # The quiz's board, as its routes work it for a reader signed in here.
+    def put_on(self, who: dict, *answers) -> dict:
+        with self.time():
+            return self.board.join(self.uid(who), [list(a) for a in answers])
+
+    def answer(self, who: dict, *answers) -> dict:
+        with self.time():
+            return self.board.add(self.uid(who), [list(a) for a in answers])
+
+    def take_off(self, who: dict) -> dict:
+        with self.time():
+            return self.board.leave(self.uid(who))
+
+    def hide(self, who: dict, hidden: bool = True) -> bool:
+        with self.time():
+            return self.board.hide(self.uid(who), hidden)
+
+    def lines(self) -> list:
+        """The board as this host shows it: read again whenever a writer here,
+        or the exchange, has said that it changed (board.changed())."""
+        return self.board.lines()["lines"]
+
+    def answers(self, who: dict = ADA) -> dict:
+        """The answers kept for the account's line here: {(question, layout): mask}."""
+        return {(q, v): m for q, v, m in self.q(
+            "SELECT a.question, a.v, a.mask FROM answer a JOIN user u ON u.id = a.user_id WHERE u.subject = ?", who["sub"])}
+
     def q(self, sql: str, *args) -> list:
         con = sqlite3.connect(self.acc.path)
         try:
@@ -146,14 +180,18 @@ class Host:
             "SELECT kind, key, value FROM item i JOIN user u ON u.id = i.user_id WHERE u.subject = ?", who["sub"])}
 
     def all(self) -> dict:
-        """Every account and all it keeps, as it stands here: the two hosts
-        are in step where this is equal on both.  Not what each keeps of an
-        account deleted, which each lets go in its own time."""
+        """Every account and all it keeps, its line on the board and the
+        answers kept for it too, as it stands here: the two hosts are in step
+        where this is equal on both.  Not what each keeps of an account
+        deleted, which each lets go in its own time."""
         out = {}
         for uid, sub, *head in self.q("SELECT id, subject, made, terms, agreed, n > 0, email, name, photo_type, photo,"
                                       " COALESCE(w, 0) FROM user"):
             out[sub] = (tuple(head), {(k, key): (v, at, w) for k, key, v, at, w in self.q(
-                "SELECT kind, key, value, at, COALESCE(w, at) FROM item WHERE user_id = ?", uid)})
+                "SELECT kind, key, value, at, COALESCE(w, at) FROM item WHERE user_id = ?", uid)},
+                (self.q("SELECT since, e, at, hid, hid_w FROM board WHERE user_id = ?", uid) or [board.NONE])[0],
+                {(q, v): (e, m, at) for q, v, e, m, at in self.q(
+                    "SELECT question, v, e, mask, at FROM answer WHERE user_id = ?", uid)})
         return out
 
     def meta(self, key: str) -> str | None:
@@ -435,6 +473,30 @@ class Told(Two):
                 self.assertEqual(len(host.kept()), 3)
                 self.in_step()
 
+    def test_an_account_that_removed_more_bookmarks_than_it_may_keep_still_crosses(self):
+        """Found in review on 2026-12-02, in the exchange as it had gone live
+        the day before.  A bookmark removed stays as a row, so that its
+        removal reaches the other devices, and a block was refused whole for
+        more things than an account may keep: such an account stopped the
+        exchange, for every account after it, at the next telling of
+        everything.  No reader comes to it by reading; ten requests of a
+        script's do."""
+        self.b.join(ADA).say(["set", "theme", "dark"])
+        uid = self.b.uid(ADA)
+        book = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
+        refs = [r for (r,) in book.execute("SELECT ref FROM paragraph ORDER BY id LIMIT ?",
+                                           (peer.SETS_MAX + peer.MARKS_MAX + 100,))]
+        book.close()
+        con = sqlite3.connect(self.b.acc.path)
+        con.executemany("INSERT INTO item (user_id, kind, key, value, n, by, at, w) VALUES (?, 'mark', ?, NULL, 1, 'x', ?, ?)",
+                        [(uid, ref, 1000 + i, 1000 + i) for i, ref in enumerate(refs)])
+        con.commit()
+        con.close()
+        self.in_step()
+        self.assertEqual(len(self.a.kept()), len(refs) + 1)
+        self.run_(full=True)                      # and told whole, again
+        self.in_step()
+
     def test_when_an_account_was_last_used_does_not_cross(self):
         """Defect 10: it would send every account in use across each day,
         picture and all."""
@@ -541,6 +603,37 @@ class Deleted(Two):
         for h in (self.a, self.b):
             self.assertEqual(h.kept(), {("mark", REFS[1]): mark(REFS[1], 2000, "of the second")[2], ("set", "whole"): True}, h.name)
         self.assertEqual(self.amiss, 0)             # by the rule itself, and not mended afterwards
+
+    def test_two_accounts_met_at_one_address_only_and_deleted_there_do_not_come_back(self):
+        """Found in the review of 2026-12-02, in the exchange as it had gone
+        live.  Two accounts of one reader, each made at its own address; they
+        meet at the one, whose answer is lost, so the other still holds its
+        own as it was made, the later; the reader deletes at the first, whose
+        clock is behind.  Dated by the elder's making alone, the deletion was
+        earlier than the other host's account, which was kept there, told
+        again, and made the account anew at both."""
+        self.a.join(ADA).say(["set", "theme", "dark"])
+        _real.t += 2
+        self.b.join(ADA).say(["set", "lang", "ru"])
+        self.a.skew = -4000
+        self.lose = 1
+        with self.assertRaises(Lost):
+            self.run_()                           # met at a; b never hears
+        self.assertTrue(self.a.delete(ADA))
+        self.in_step()
+        self.assertEqual(self.a.q("SELECT COUNT(*) FROM user") + self.b.q("SELECT COUNT(*) FROM user"), [(0,), (0,)])
+        # And the other way about: met at b, which hears, and deleted there.
+        self.a.skew = 0
+        _real.t += 60
+        self.a.join(ADA).say(["set", "theme", "dark"])
+        _real.t += 2
+        self.b.join(ADA).say(["set", "lang", "ru"])
+        self.in_step()
+        self.b.skew = -4000
+        self.assertTrue(self.b.delete(ADA))
+        self.in_step()
+        self.assertEqual(self.a.q("SELECT COUNT(*) FROM user") + self.b.q("SELECT COUNT(*) FROM user"), [(0,), (0,)])
+        self.assertEqual(self.amiss, 0)
 
     def test_a_deletion_is_never_dated_before_the_account_it_deletes(self):
         """An account made by a clock that is fast, deleted by one that is not."""
@@ -705,6 +798,269 @@ class Meeting(Two):
                     self.run_()
 
 
+class OnTheBoard(Two):
+    """The quiz's board over the exchange (board.py; Tigran, 2026-12-02: one
+    board at both addresses, a line the account's).  Not "the later stands":
+    of two answers the earlier does, and a line taken off takes with it every
+    answer given before.  Each test that names a fault is one the design's
+    review found before anything was built."""
+
+    def both(self) -> None:
+        """Ada's account at both addresses, and the two in step."""
+        self.b.join(ADA).say(["set", "theme", "dark"])
+        self.in_step()
+
+    def test_a_line_put_on_at_one_address_is_at_the_other_with_its_answers(self):
+        self.both()
+        self.b.put_on(ADA, *P32[:3])
+        got = self.run_()
+        self.assertEqual((got["pages"], got["there"]["answers"]), (1, 3))
+        self.assertEqual(self.a.lines(), self.b.lines())
+        ada = {"key": board.line_key("google", ADA["sub"]), "name": ADA["name"], "pic": ""}
+        self.assertEqual(self.a.lines(), [{**ada, "right": 3, "answered": 3, "papers": 0}])
+        # An account with nothing but an answer to tell is found by it.
+        self.b.answer(ADA, *P32[3:5])
+        self.run_()
+        self.assertEqual(self.a.lines()[0]["right"], 5)
+        # And from the host that answers to the one that asks.
+        self.a.answer(ADA, P32[5])
+        self.in_step()
+        self.assertEqual(self.b.lines(), [{**ada, "right": 6, "answered": 6, "papers": 1}])
+        # With nothing changed, nothing of the board is told.
+        self.run_()
+        self.assertNotIn("quiz", json.dumps(self.asked[-1]) + json.dumps(self.said[-1]))
+
+    def test_of_two_answers_to_one_question_the_earlier_stands_at_both(self):
+        """Not the later, as of everything else an account keeps: the first
+        answer a reader gave, at whichever address it was given."""
+        self.both()
+        self.a.put_on(ADA)
+        self.in_step()
+        self.a.answer(ADA, [366, 1, 1])           # wrong, and first, at one address
+        self.b.answer(ADA, [366, 1, 2])           # right, and later, at the other, each unseen by the other
+        self.b.answer(ADA, [367, 1, 7])           # and the other way about
+        self.a.answer(ADA, [367, 1, 1])
+        self.in_step()
+        for h in (self.a, self.b):
+            self.assertEqual(h.answers(), {(366, 1): 1, (367, 1): 7}, h.name)
+        self.assertEqual(self.a.lines()[0]["right"], 1)
+
+    def test_taken_off_at_one_address_it_is_off_at_the_other_an_answer_on_its_way_too(self):
+        self.both()
+        self.b.put_on(ADA, *P32[:2])
+        self.in_step()
+        self.a.take_off(ADA)
+        self.b.answer(ADA, P32[2])                # meanwhile at the other address, where the line still stands
+        got = self.run_()
+        self.assertEqual(got["there"]["answers"], 0)        # come dead, and never written there
+        self.in_step()
+        for h in (self.a, self.b):
+            self.assertEqual((h.lines(), h.answers()), ([], {}), h.name)
+        with self.assertRaises(account.Refused) as e:
+            self.b.answer(ADA, P32[3])            # not on the board: the browser offers again
+        self.assertEqual(e.exception.status, 404)
+        # Put on again, it begins from nothing, and nothing given before comes back,
+        # not when everything is told again either.
+        self.b.put_on(ADA, P32[4])
+        self.in_step()
+        self.run_(full=True)
+        self.in_step()
+        for h in (self.a, self.b):
+            self.assertEqual(h.answers(), {(370, 1): 2}, h.name)
+        self.assertEqual(self.amiss, 0)
+
+    def test_a_leaving_stands_whatever_the_two_hosts_clocks_say(self):
+        """No answer's time is compared with a leaving's: here every answer
+        was given, by its host's clock, a minute after the line was taken off."""
+        self.both()
+        self.a.skew = 60000
+        self.a.put_on(ADA, *P32[:2])
+        self.in_step()
+        self.b.take_off(ADA)
+        self.in_step()
+        for h in (self.a, self.b):
+            self.assertEqual((h.lines(), h.answers()), ([], {}), h.name)
+        self.b.put_on(ADA, P32[2])                # and what is given after it is kept, by the slower clock too
+        self.in_step()
+        for h in (self.a, self.b):
+            self.assertEqual(h.answers(), {(368, 1): 8}, h.name)
+
+    def test_each_leaving_is_past_the_last_though_the_clock_was_set_back(self):
+        """Or a line taken off twice would be, to the other host, taken off
+        once, and what was given between the two would stand there."""
+        self.both()
+        self.b.put_on(ADA, P32[0])
+        self.b.take_off(ADA)
+        self.in_step()
+        self.b.skew = -3600 * 1000                # this host's clock, an hour back
+        self.b.put_on(ADA, P32[1])
+        self.in_step()
+        self.b.take_off(ADA)
+        self.in_step()
+        for h in (self.a, self.b):
+            self.assertEqual((h.lines(), h.answers()), ([], {}), h.name)
+        self.b.put_on(ADA, P32[2])
+        self.in_step()
+        self.assertEqual(self.a.answers(), {(368, 1): 8})
+
+    def test_hidden_at_one_address_it_is_hidden_at_both_and_its_reader_is_not_told(self):
+        self.both()
+        self.b.put_on(ADA, P32[0])
+        self.in_step()
+        self.assertTrue(self.a.hide(ADA))
+        self.in_step()
+        self.assertEqual((self.a.lines(), self.b.lines()), ([], []))
+        me = self.b.board.me(self.b.uid(ADA))
+        self.assertEqual((me["on"], me["place"]), (True, None))
+        self.assertTrue(self.a.hide(ADA, False))
+        self.in_step()
+        self.assertEqual(len(self.b.lines()), 1)
+
+    def test_hidden_at_one_address_while_taken_off_at_the_other_each_hears_of_the_others(self):
+        """The line's row is three things under one mark: taking the other
+        host's leaving must not make the row its own, the hiding untold."""
+        self.both()
+        self.b.put_on(ADA, P32[0])
+        self.in_step()
+        self.a.hide(ADA)
+        self.b.take_off(ADA)
+        self.run_()
+        self.b.put_on(ADA, P32[1])
+        self.in_step()
+        self.assertEqual((self.a.lines(), self.b.lines()), ([], []))          # put on again, and hidden still, at both
+        self.assertEqual(self.a.q("SELECT hid FROM board") + self.b.q("SELECT hid FROM board"), [(1,), (1,)])
+
+    def test_every_writer_of_a_line_leaves_it_for_the_other_host_to_be_told(self):
+        """A row changed in place keeps its mark, and the change is not told
+        until everything is: the line's row is written whole by every one."""
+        self.both()
+        for h in (self.b, self.a):                # the row its own, and the row come from the other host
+            for act in (lambda: h.put_on(ADA, P32[0]), lambda: h.hide(ADA), lambda: h.hide(ADA, False),
+                        lambda: h.take_off(ADA)):
+                act()
+                self.assertEqual(h.q("SELECT g FROM board"), [(None,)], h.name)
+                self.in_step()
+                self.assertNotEqual(self.a.q("SELECT g FROM board") + self.b.q("SELECT g FROM board"), [(None,), (None,)])
+
+    def test_the_account_deleted_its_line_is_gone_at_both(self):
+        self.both()
+        self.b.put_on(ADA, *P32)
+        self.in_step()
+        self.assertTrue(self.a.delete(ADA))
+        self.in_step()
+        for h in (self.a, self.b):
+            self.assertEqual(h.q("SELECT COUNT(*) FROM board") + h.q("SELECT COUNT(*) FROM answer"), [(0,), (0,)], h.name)
+            self.assertEqual(h.lines(), [])
+            self.assertIsNone(h.meta("peer:orphans"))
+
+    def test_deleted_and_made_again_the_second_accounts_line_is_kept_and_nothing_of_the_firsts(self):
+        """As the test of that name for what an account keeps (Deleted): the
+        deletion told again goes before the second account, whole, its line
+        with it; told first, the line would be laid over the first account's
+        and deleted with it."""
+        self.b.join(ADA).say(["set", "theme", "dark"])
+        self.b.put_on(ADA, *P32[:2])
+        self.run_()
+        self.a.peer.page = self.b.peer.page = 1
+        self.assertTrue(self.a.delete(ADA))
+        self.a.join(BEN)
+        self.a.join(ADA)
+        self.a.put_on(ADA, P32[5])
+        self.b.answer(ADA, P32[2])                # of the first, later
+        self.lose = 1
+        with self.assertRaises(Lost):
+            self.run_()                           # the deletion and the second account numbered, and not heard
+        self.b.answer(ADA, P32[3])
+        self.run_()
+        self.a.answer(ADA, P32[4])
+        self.in_step()
+        for h in (self.a, self.b):
+            self.assertEqual(h.answers(), {(371, 1): 32, (370, 1): 2}, h.name)
+            self.assertEqual([x["answered"] for x in h.lines()], [2], h.name)
+        self.assertEqual(self.amiss, 0)
+
+    def test_a_deletion_told_again_is_followed_by_the_account_made_since_whole_its_line_with_it(self):
+        """Though the other host has that account, and was told all of it
+        before: the deletion deletes there whatever was made no later than
+        it, and what is told after it must be enough to stand alone."""
+        self.b.join(ADA).say(["set", "theme", "light"])
+        self.in_step()
+        self.assertTrue(self.a.delete(ADA))
+        self.a.join(ADA).say(["set", "theme", "dark"], mark(REFS[0], 1000))
+        self.a.put_on(ADA, *P32[:2])
+        self.in_step()
+        self.assertEqual(self.a.q("SELECT link FROM user"), [(1,)])
+        self.a.do("UPDATE gone SET g = NULL")     # as when the other host tells of the first account once more
+        self.run_()
+        told = self.said[-1]
+        self.assertEqual((len(told["gone"]), len(told["blocks"])), (1, 1))
+        b = told["blocks"][0]
+        self.assertEqual((len(b["items"]), len(b["quiz"]["ans"]), "prof" in b), (2, 2, True))
+        self.in_step()
+        self.assertEqual(self.b.answers(), {(366, 1): 2, (367, 1): 7})
+
+    def test_two_accounts_of_one_reader_meeting_have_one_line_and_the_elders_settings_whole(self):
+        """An account the other host has never had goes whole, its line and
+        its answers under the one number with the rest.  Told apart, the line
+        alone would meet the other account with no settings, which reads as
+        every one of them put back to its default."""
+        self.a.join(ADA).say(["set", "theme", "dark"])
+        self.a.put_on(ADA, [366, 1, 1], P32[1])
+        first = self.a.q("SELECT at FROM board")
+        self.b.skew = 2000
+        self.b.join(ADA).say(["set", "lang", "ru"])
+        self.b.put_on(ADA, P32[0], P32[2])
+        self.drop = 1
+        with self.assertRaises(Lost):
+            self.run_()                           # numbered, and never arrived
+        self.b.answer(ADA, P32[3])
+        self.a.peer.page = self.b.peer.page = 1
+        self.run_()
+        told = self.asked[0]["blocks"]
+        self.assertEqual((len(told), len(told[0]["items"]), len(told[0]["quiz"]["ans"])), (1, 1, 3))
+        self.in_step()
+        for h in (self.a, self.b):
+            k = h.kept()
+            self.assertEqual((k[("set", "theme")], k[("set", "lang")]), ("dark", None), h.name)
+            self.assertEqual(h.answers(), {(366, 1): 1, (367, 1): 7, (368, 1): 8, (369, 1): 4}, h.name)
+            self.assertEqual(len(h.lines()), 1, h.name)
+            self.assertEqual(h.q("SELECT at FROM board"), first, h.name)      # put on when it first was, at either address
+
+    def test_a_row_of_the_board_with_no_account_or_no_line_is_cleared_counted_and_stops_nothing(self):
+        """No writer makes one; a hand in the file, or the build before this
+        one put back, could.  Left, either would stop the exchange for every
+        account at the next numbering."""
+        self.both()
+        self.b.join(BEN).say(["set", "theme", "light"])
+        ada = self.b.uid(ADA)
+        self.b.do("INSERT INTO answer (user_id, question, v, e, mask, at) VALUES (?, 366, 1, 0, 2, 5)", ada)      # no line
+        self.b.do("INSERT INTO board (user_id, since, e, at) VALUES (999, 0, 0, 5)")                             # no account
+        self.b.do("INSERT INTO answer (user_id, question, v, e, mask, at) VALUES (999, 366, 1, 0, 2, 5)")
+        with self.assertLogs("ubsite.peer", "WARNING"):
+            self.in_step()
+        self.assertEqual(self.b.q("SELECT COUNT(*) FROM board") + self.b.q("SELECT COUNT(*) FROM answer"), [(0,), (0,)])
+        self.assertEqual(self.b.meta("peer:orphans"), "3")
+        self.assertEqual(len(self.a.q("SELECT 1 FROM user")), 2)                # and the other account crossed all the same
+
+    def test_an_answer_to_a_question_this_hosts_build_has_not_is_kept(self):
+        """For the minutes of a deploy the two hosts' builds differ: not
+        refused, which would stop the exchange, and counted for nothing."""
+        self.both()
+        self.b.put_on(ADA, P32[0])
+        self.b.do("INSERT INTO answer (user_id, question, v, e, mask, at) VALUES (?, 99998, 1, 0, 1, ?)",
+                  self.b.uid(ADA), self.b.now())
+        self.in_step()
+        self.assertEqual(self.a.answers(), {(366, 1): 2, (99998, 1): 1})
+        self.assertEqual(self.a.lines()[0]["answered"], 1)
+
+    def test_at_the_boards_door_only_a_layout_its_question_has_or_has_had(self):
+        """A reader could once send any layout to 999 of each question: more
+        rows than a block may hold, and the block refused whole."""
+        self.both()
+        self.b.put_on(ADA, [366, 1, 2], [366, 2, 2], [366, 999, 2], [99998, 1, 1])
+        self.assertEqual(self.b.answers(), {(366, 1): 2})
+
+
 class PutBack(Two):
     """Defects 2 and 9: a database put back from last night's copy, on
     either host, and the full exchange that follows."""
@@ -713,6 +1069,8 @@ class PutBack(Two):
         self.at_b, self.at_a = self.b.join(ADA), None
         self.at_b.say(["set", "theme", "dark"], mark(REFS[0], 1000))
         self.b.join(BEN)
+        self.b.put_on(ADA, *P32[:2])              # and a line on the board, with two answers
+        self.b.put_on(BEN, P32[0])
         self.run_()
         self.at_a = self.a.join(ADA)
         self.at_a.say()
@@ -730,7 +1088,10 @@ class PutBack(Two):
         self.a.skew = self.b.skew = 5000
         self.at_a.say(["set", "theme", "light"], mark(REFS[1], 2000))
         self.at_b.say(mark(REFS[2], 3000))
+        self.a.take_off(ADA)                      # the line taken off, and put on again with one other answer
         self.b.delete(BEN)
+        self.in_step()
+        self.a.put_on(ADA, P32[5])
         self.in_step()
         return copy
 
@@ -740,6 +1101,8 @@ class PutBack(Two):
             self.assertEqual(k[("set", "theme")], "light", h.name)
             self.assertEqual({key for kind, key in k if kind == "mark"}, {REFS[0], REFS[1], REFS[2]}, h.name)
             self.assertEqual(h.q("SELECT COUNT(*) FROM user"), [(1,)], h.name)   # and the deleted stays deleted
+            # The leaving outlives the copy put back: nothing given before it is on the board again.
+            self.assertEqual((h.answers(), [x["answered"] for x in h.lines()]), ({(371, 1): 32}, [1]), h.name)
         self.assertEqual(self.a.all(), self.b.all())
 
     def test_on_the_host_that_answers(self):
@@ -881,6 +1244,47 @@ class Refusing(Two):
         with self.a.time():
             self.assertEqual(self.a.peer.answer(req)["took"]["made"], 1)
 
+    def test_what_no_host_of_this_sites_would_send_of_a_line(self):
+        self.b.join(ADA).say(["set", "theme", "dark"])
+        self.b.put_on(ADA, P32[0])
+        self.b.take_off(ADA)
+        self.b.put_on(ADA, *P32[:2])              # put on again: under a `since` that is not nothing
+        with self.b.time():
+            req = json.loads(json.dumps(self.b.peer.ask()))
+        ahead = self.a.now() + 10 * 60 * 1000
+        self.assertEqual(len(req["blocks"][0]["quiz"]["ans"]), 2)
+
+        def with_(change):
+            r = json.loads(json.dumps(req))
+            change(r["blocks"][0], r["blocks"][0]["quiz"])
+            return r
+
+        for why, change in [
+            ("line", lambda b, q: b.__setitem__("quiz", [])),
+            ("ahead", lambda b, q: q.__setitem__("since", ahead)),
+            ("line", lambda b, q: q.__setitem__("e", q["since"] + 1)),               # put on under a leaving that is not yet
+            ("line", lambda b, q: q.__setitem__("at", None)),
+            ("ahead", lambda b, q: q.__setitem__("at", ahead)),
+            ("line", lambda b, q: q.__setitem__("hid", [2, 0])),
+            ("line", lambda b, q: q.__setitem__("hid", [True, 0])),
+            ("ahead", lambda b, q: q["hid"].__setitem__(1, ahead)),
+            ("answers", lambda b, q: q.__setitem__("ans", "all of them")),
+            ("answers", lambda b, q: q["ans"].append(q["ans"][0])),                   # a question twice under one layout
+            ("answers", lambda b, q: q["ans"][0].__setitem__(2, q["since"] + 1)),
+            ("answers", lambda b, q: q["ans"][0].__setitem__(3, 0)),
+            ("answers", lambda b, q: q["ans"][0].__setitem__(3, 512)),
+            ("answers", lambda b, q: q["ans"][0].__setitem__(0, 0)),
+            ("answers", lambda b, q: q["ans"][0].__setitem__(1, 1.0)),
+            ("answers", lambda b, q: q["ans"][0].append(1)),
+            ("ahead", lambda b, q: q["ans"][0].__setitem__(4, ahead)),
+        ]:
+            with self.subTest(why=why):
+                self.refused(with_(change), why)
+        # A question under two of its layouts is no fault, and as it was it is taken.
+        ok = with_(lambda b, q: q["ans"].append([q["ans"][0][0], 2] + q["ans"][0][2:]))
+        with self.a.time():
+            self.assertEqual(self.a.peer.answer(ok)["took"]["answers"], 3)
+
     def test_another_version_and_what_is_no_request(self):
         req = self.page()
         self.refused({**req, "v": peer.V + 1}, "version", 409)
@@ -946,6 +1350,21 @@ class InAnyOrder(Two):
             if what < 0.12 or not devices:
                 who = r.choice(self.READERS)
                 devices.append((who, h.join(who)))
+            elif what < 0.27:
+                # The quiz's board: a line put on, answers given, taken off, hidden by hand.
+                who, act = r.choice(self.READERS), r.random()
+                given = [[366 + r.randrange(6), 1, r.choice([1, 2, 4, 7, 8, 32])] for _ in range(r.randrange(0, 4))]
+                try:
+                    if act < 0.35:
+                        h.put_on(who, *given)
+                    elif act < 0.75:
+                        h.answer(who, *given)
+                    elif act < 0.90:
+                        h.take_off(who)
+                    else:
+                        h.hide(who, r.random() < 0.6)
+                except account.Refused:
+                    pass                                                    # no such account there, or not on the board
             elif what < 0.70:
                 who, d = r.choice(devices)
                 t = d.host.now()
@@ -970,11 +1389,12 @@ class InAnyOrder(Two):
             else:
                 self.a.peer.page = self.b.peer.page = r.choice([1, 1, 600, peer.PAGE])
                 self.lose = 1 if r.random() < 0.3 else 0
+                self.drop = 1 if r.random() < 0.15 else 0          # or the request itself never arrives
                 try:
                     self.run_(full=r.random() < 0.1)
                 except Lost:
                     pass
-                self.lose = 0
+                self.lose = self.drop = 0
         self.lose = 0
         self.a.peer.page = self.b.peer.page = peer.PAGE
         self.in_step()
@@ -983,9 +1403,14 @@ class InAnyOrder(Two):
         self.run_(full=True)
         self.settle()
         self.assertEqual((self.a.all(), self.b.all()), (was, was))
+        self.assertEqual(self.a.lines(), self.b.lines())                    # one board, at both addresses
         for h in hosts:                                                     # and no thing of an account that is not
-            self.assertEqual(h.q("SELECT COUNT(*) FROM item WHERE user_id NOT IN (SELECT id FROM user)"), [(0,)])
+            for t in ("item", "board", "answer"):
+                self.assertEqual(h.q(f"SELECT COUNT(*) FROM {t} WHERE user_id NOT IN (SELECT id FROM user)"), [(0,)], t)
+            self.assertIsNone(h.meta("peer:orphans"))                       # nor was one ever cleared away (trap 86)
             self.assertEqual(h.q("SELECT COUNT(*) FROM user WHERE link = 0"), [(0,)])
+            # No answer but under its line's last putting on.
+            self.assertEqual(h.q("SELECT COUNT(*) FROM answer a JOIN board b USING (user_id) WHERE a.e <> b.since"), [(0,)])
 
     def test_the_two_come_to_the_same(self):
         for seed in range(40):
@@ -1056,15 +1481,16 @@ class Line(Two):
         super().setUp()
         self.other = Other(self.a)
         d = pathlib.Path(self.tmp.name)
-        self.saved = (account.CONF, account._conf, account._accounts, account._peer)
+        self.saved = (account.CONF, account._conf, account._accounts, account._peer, board._board)
         account.CONF = d / "account.toml"
         account.CONF.write_text('origin = "https://b.example"\n[google]\nclient_id = "c"\nclient_secret = "s"\n')
         account._conf = account._peer = None
         account._accounts = self.b.acc
+        board._board = self.b.board
         peer.set_up(SECRET, self.other.url)
 
     def tearDown(self):
-        account.CONF, account._conf, account._accounts, account._peer = self.saved
+        account.CONF, account._conf, account._accounts, account._peer, board._board = self.saved
         self.other.close()
         super().tearDown()
 
@@ -1092,14 +1518,14 @@ class OverTheLine(Line):
         self.assertEqual(code, 0)
         self.assertIn(f"asks {self.other.url}", out)
         self.assertRegex(out, r"the last good exchange: \d+ s ago")
-        self.assertIn("to tell: 0 accounts, 0 things, 0 deletions", out)
+        self.assertIn("to tell: 0 accounts, 0 things, 0 lines of the board, 0 answers, 0 deletions", out)
         # And on the host that answers, by the same command: what it has told is not waiting.
         account._accounts = self.a.acc
         peer.set_up(SECRET, "")
         code, out, _ = self.cli("state")
         self.assertEqual(code, 0)
         self.assertIn("answers", out)
-        self.assertIn("to tell: 0 accounts, 0 things, 0 deletions", out)
+        self.assertIn("to tell: 0 accounts, 0 things, 0 lines of the board, 0 answers, 0 deletions", out)
 
     def test_a_host_with_no_account_of_its_own_yet_asks_all_the_same(self):
         """One set up anew, its file not yet made: the other host's accounts are its too."""
@@ -1316,6 +1742,28 @@ class Asked(Line):
         # An account deleted here is deleted there as the answer goes.
         st, _, _ = self.post(at_b, "/account/delete", {"email": ADA["email"]})
         self.assertEqual((st, self.a.q("SELECT COUNT(*) FROM user")), (200, [(0,)]))
+
+    def test_a_line_put_on_here_is_on_the_other_hosts_board_as_the_answer_goes(self):
+        at_a, at_b = self.both()
+        st, _, got = self.post(at_b, "/quiz/board/join", {"a": P32[:3]})
+        self.assertEqual((st, got["on"], got["place"], got["of"], got["name"]), (200, True, 1, 1, ADA["name"]))
+        self.assertEqual(self.a.lines()[0]["right"], 3)
+        st, _, got = self.post(at_b, "/quiz/board/answers", {"a": P32[3:]})
+        self.assertEqual((st, self.a.lines()[0]["right"]), (200, 6))
+        st, _, got = self.post(at_b, "/quiz/board/leave", {})
+        self.assertEqual((st, got["on"], self.a.lines(), self.a.answers()), (200, False, [], {}))
+
+    def test_a_readers_own_line_is_asked_of_the_other_host_first_and_never_for_one_signed_out(self):
+        at_a, at_b = self.both()
+        self.a.put_on(ADA, *P32[:2])              # at the other address, a moment ago
+        with self.b.time():
+            st, _, got = call("GET", "/quiz/board/me", headers={"Cookie": "__Host-ub_sid=" + at_b.token})
+        self.assertEqual((st, got["on"], got["place"], len(self.other.heard)), (200, True, 1, 1))
+        del self.other.heard[:]
+        _real.t += 60
+        with self.b.time():
+            st, _, got = call("GET", "/quiz/board/me")
+        self.assertEqual((st, got, self.other.heard), (401, {"error": "signed out"}, []))
 
     def test_the_other_host_unreached_is_nothing_to_the_reader_and_is_left_alone_a_minute(self):
         at_a, at_b = self.both()

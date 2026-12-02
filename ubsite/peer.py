@@ -12,8 +12,10 @@ reached.  This module keeps the two files in step.
 What crosses: an account (Google's id for it, the address, the name, the
 picture, when it was made, the terms agreed to, whether it has had an
 exchange), everything it keeps (`item`: the settings, the place, the
-bookmarks, a removal too), and that an account was deleted (`gone`).  What
-does not: a session, which is a host's cookie; an account's id and its running
+bookmarks, a removal too), its line on the quiz's board with the answers kept
+for it (`board`, `answer`; Tigran, 2026-12-01: "The board too, later", and
+2026-12-02, a line the account's), and that an account was deleted (`gone`).
+What does not: a session, which is a host's cookie; an account's id and its running
 number, which a browser knows its own host by; when it was last used; what a
 host's command line has given some accounts (`allow`).
 
@@ -51,6 +53,12 @@ first sign-in is (account.py sync(), `first`): the elder account's settings
 whole, every live bookmark of both, the later place.  Not a setting at a
 time: a setting left out means its default, and the two cannot be mixed.
 
+A line on the board has rules of its own, and stamps of its own (board.py:
+meet(), first()).  Not "the later stands": of two answers to one question the
+EARLIER does, the first a reader gave at whichever address, and a line taken
+off takes with it every answer given before, one still on its way too.  Each
+of its rules is a largest-of, so a first meeting needs none besides.
+
 A full exchange is "tell everything": both hosts mark every row NULL and the
 cursors go back to nothing, under a token the asking host makes, so that it
 is begun once however many times its first page is sent.  It is how the two
@@ -87,10 +95,10 @@ import time
 import urllib.error
 import urllib.request
 
-from ubsite import account, settings
+from ubsite import account, board, settings
 from ubsite.account import Refused
 
-V = 1                                # the exchange's version: a host that speaks another is refused
+V = 2                                # the exchange's version: a host that speaks another is refused (2, the board's line in a block)
 PAGE = 1 << 20                       # bytes, about: a page is whole blocks, and at least one
 AHEAD = 5 * 60 * 1000                # ms: nothing is dated further ahead of this host's clock
 GONE_DAY = 20                        # accounts deleted at the other host's word in 24 hours, no more
@@ -98,6 +106,9 @@ GONE_KEEP = account.GONE_KEEP        # a deletion is kept this long: longer than
 FULL_EVERY = 7 * 86400 * 1000        # everything told again, this often
 SETS_MAX = 200                       # settings to an account, this build's and any it does not know
 MARKS_MAX = 2 * account.MARKS_MAX    # bookmarks: every one of two accounts each at a browser's limit
+THINGS_MAX = 20000                   # things to a block, the bookmarks removed among them, which stay as rows: more than
+                                     # the book has paragraphs, a bookmark being one's, so no honest block is refused for its size
+ANSWERS_MAX = 20000                  # answers to a block: many times what the board's door lets an account have (board.py _add())
 ROUNDS = 1000                        # pages to a run
 BODY_MAX = 8 << 20                   # bytes: a request, which is nginx's limit for the address too (deploy/ubsite.nginx)
 ANSWER_MAX = 16 << 20                # and an answer, as much as the asking host will read
@@ -116,7 +127,8 @@ RE_DAY = re.compile(r"\d{4}-\d\d-\d\d")
 # A picture is what it says it is by its first bytes.
 MAGIC = {"image/jpeg": (b"\xff\xd8\xff",), "image/png": (b"\x89PNG\r\n\x1a\n",),
          "image/gif": (b"GIF87a", b"GIF89a"), "image/webp": (b"RIFF",)}
-TABLES = ("gone", "user", "item")
+TABLES = ("gone", "user", "item", "board", "answer")
+KEPT = ("item", "board", "answer")   # what an account keeps, a row to each thing, by user_id
 
 
 def _int(v, most: int, why: str, status: int = 422) -> int:
@@ -138,6 +150,19 @@ def number(con) -> int:
     an account's rows under one number, so that they travel as one block.  An
     account the other host has never had goes whole.  The last number given."""
     g = int(account.meta(con, "g", "0"))
+    # A line or an answer of no account.  None is written by this build
+    # (board.py finds the account inside each write's own transaction); the
+    # build before this one knows neither table, and were it ever put back, an
+    # account deleted under it would leave them.  Counted, so that a test can
+    # hold that nothing needed this (trap 86).
+    lost = sum(con.execute(f"DELETE FROM {t} WHERE user_id NOT IN (SELECT id FROM user)").rowcount
+               for t in ("answer", "board"))
+    # And an answer of no line, which no writer makes either: found by
+    # _block(), it would stop the exchange for every account.
+    lost += con.execute("DELETE FROM answer WHERE user_id NOT IN (SELECT user_id FROM board)").rowcount
+    if lost:
+        account.meta_put(con, "peer:orphans", int(account.meta(con, "peer:orphans", "0")) + lost)
+        log.warning("%d rows of the board that were no account's, deleted", lost)
     again = [dig for (dig,) in con.execute("SELECT dig FROM gone WHERE g IS NULL ORDER BY at, dig")]
     if again:
         # A deletion told, or told again, and its reader has an account here,
@@ -147,26 +172,31 @@ def number(con) -> int:
         for uid, provider, subject in con.execute("SELECT id, provider, subject FROM user").fetchall():
             if account.fingerprint(provider, subject) in again:
                 con.execute("UPDATE user SET g = NULL WHERE id = ?", (uid,))
-                con.execute("UPDATE item SET g = NULL WHERE user_id = ?", (uid,))
+                for t in KEPT:
+                    con.execute(f"UPDATE {t} SET g = NULL WHERE user_id = ?", (uid,))
     for dig in again:
         g += 1
         con.execute("UPDATE gone SET g = ? WHERE dig = ?", (g, dig))
-    for (uid,) in con.execute("SELECT id FROM user WHERE g IS NULL UNION SELECT user_id FROM item WHERE g IS NULL"
-                              " ORDER BY 1").fetchall():
+    for (uid,) in con.execute("SELECT id FROM user WHERE g IS NULL"
+                              + "".join(f" UNION SELECT user_id FROM {t} WHERE g IS NULL" for t in KEPT)
+                              + " ORDER BY 1").fetchall():
         row = con.execute("SELECT link FROM user WHERE id = ?", (uid,)).fetchone()
         if row is None:
             raise Refused(500, f"a row of no account: {uid}")
         g += 1
         which = " AND g IS NULL" if row[0] else ""
         con.execute(f"UPDATE user SET g = ? WHERE id = ?{which}", (g, uid))
-        con.execute(f"UPDATE item SET g = ? WHERE user_id = ?{which}", (g, uid))
+        for t in KEPT:
+            con.execute(f"UPDATE {t} SET g = ? WHERE user_id = ?{which}", (g, uid))
     account.meta_put(con, "g", g)
     return g
 
 
 def _block(con, g: int) -> dict | None:
-    row = (con.execute("SELECT id FROM user WHERE g = ?", (g,)).fetchone()
-           or con.execute("SELECT user_id FROM item WHERE g = ? LIMIT 1", (g,)).fetchone())
+    row = con.execute("SELECT id FROM user WHERE g = ?", (g,)).fetchone()
+    for t in KEPT:
+        # An account with only its line, or an answer, to tell is found by it.
+        row = row or con.execute(f"SELECT user_id FROM {t} WHERE g = ? LIMIT 1", (g,)).fetchone()
     if row is None:
         return None
     u = con.execute("SELECT provider, subject, email, name, made, terms, agreed, n, link, g, w, photo, photo_type"
@@ -182,6 +212,15 @@ def _block(con, g: int) -> dict | None:
                       for kind, key, value, at, w in con.execute(
                           "SELECT kind, key, value, at, COALESCE(w, at) FROM item WHERE user_id = ? AND g = ?"
                           " ORDER BY kind, key", (row[0], g))]
+    # Its line on the board: the line's row with every batch of answers, so
+    # that the answers are never read without the `since` they were given under.
+    line = con.execute("SELECT since, e, at, hid, hid_w, g FROM board WHERE user_id = ?", (row[0],)).fetchone()
+    ans = [list(a) for a in con.execute("SELECT question, v, e, mask, at FROM answer WHERE user_id = ? AND g = ?"
+                                        " ORDER BY question, v", (row[0], g))]
+    if ans and line is None:
+        raise Refused(500, f"answers of no line: {row[0]}")
+    if line is not None and (line[5] == g or ans):
+        block["quiz"] = {"since": line[0], "e": line[1], "at": line[2], "hid": [line[3], line[4]], "ans": ans}
     return block
 
 
@@ -191,8 +230,7 @@ def give(con, after: int, budget: int = PAGE) -> tuple[list, list, int, bool]:
     more).  Whole blocks, and at least one whatever its size."""
     gone, blocks, upto, size = [], [], after, 0
     marks = sorted({g for (g,) in con.execute(
-        "SELECT g FROM gone WHERE g > ?1 UNION SELECT g FROM user WHERE g > ?1 UNION SELECT g FROM item WHERE g > ?1",
-        (after,))})
+        " UNION ".join(f"SELECT g FROM {t} WHERE g > ?1" for t in TABLES), (after,))})
     for g in marks:
         if size >= budget:
             return gone, blocks, upto, True
@@ -308,7 +346,12 @@ def _head(b, now: int, follows: dict) -> dict:
             raise Refused(422, "picture")
         out["prof"] = (_int(prof.get("w"), now + AHEAD, "ahead"), out["email"], out["name"], kind or "", photo or b"")
     items = b.get("items")
-    if not isinstance(items, list) or len(items) > SETS_MAX + MARKS_MAX + 1:
+    # Not by what an account may keep, which is counted once the block is
+    # taken (Taking.block()): a bookmark removed stays as a row, and an
+    # account may have removed more than it may keep.  Until 2026-12-02 the cap
+    # here was that one, and such an account's whole block would have been
+    # refused, and with it the exchange, at the next telling of everything.
+    if not isinstance(items, list) or len(items) > THINGS_MAX:
         raise Refused(422, "block")
     out["items"] = {}
     for row in items:
@@ -316,7 +359,43 @@ def _head(b, now: int, follows: dict) -> dict:
         if (kind, key) in out["items"]:
             raise Refused(422, "item")
         out["items"][(kind, key)] = (value, at, w)
+    if b.get("quiz") is not None:
+        out["quiz"] = _quiz(b["quiz"], now)
     return out
+
+
+def _quiz(q, now: int) -> tuple[tuple, dict]:
+    """An account's line on the board as it came, checked: (the line, as
+    board.line_of() gives one; its answers, {(question, layout): (e, mask,
+    at)}), or Refused.  Held to shape, as a browser's answers are
+    (board.answers_of()); whether a question is one the quiz has is not asked,
+    since for the minutes of a deploy the two hosts' builds differ, and the
+    board counts only what it knows."""
+    if not isinstance(q, dict):
+        raise Refused(422, "line")
+    since = _int(q.get("since"), now + AHEAD, "ahead")
+    e, at, hid = q.get("e"), q.get("at"), q.get("hid")
+    if (e is None) != (at is None):
+        raise Refused(422, "line")
+    if e is not None:
+        # Put on under a `since` no later than the one it now has.
+        e, at = _int(e, since, "line"), _int(at, now + AHEAD, "ahead")
+    if not isinstance(hid, list) or len(hid) != 2 or hid[0] not in (0, 1) or isinstance(hid[0], bool):
+        raise Refused(422, "line")
+    line = (since, e, at, hid[0], _int(hid[1], now + AHEAD, "ahead"))
+    ans = q.get("ans")
+    if not isinstance(ans, list) or len(ans) > ANSWERS_MAX:
+        raise Refused(422, "answers")
+    out = {}
+    for a in ans:
+        if not isinstance(a, list) or len(a) != 5:
+            raise Refused(422, "answers")
+        question, v, under, mask, when = a
+        k = (_int(question, 99999, "answers"), _int(v, 999, "answers"))
+        if not k[0] or not k[1] or not _int(mask, 511, "answers") or k in out:
+            raise Refused(422, "answers")
+        out[k] = (_int(under, since, "answers"), mask, _int(when, now + AHEAD, "ahead"))
+    return line, out
 
 
 def _rank(x) -> tuple:
@@ -352,7 +431,7 @@ class Taking:
 
     def __init__(self, con, accounts: account.Accounts, now: int, gone_day: int = GONE_DAY):
         self.con, self.accounts, self.now, self.gone_day = con, accounts, now, gone_day
-        self.report = {"made": 0, "gone": 0, "met": 0, "dropped": 0, "written": 0, "ours": 0}
+        self.report = {"made": 0, "gone": 0, "met": 0, "dropped": 0, "written": 0, "ours": 0, "answers": 0}
         self.removed = False
         self.amiss = False           # told of an account as one this host has, which it has not
 
@@ -428,6 +507,14 @@ class Taking:
                 con.execute("UPDATE user SET made = ?, terms = ?, agreed = ? WHERE id = ?", theirs + (uid,))
             elif ours < theirs:
                 tell = True
+            if u[1] != b["made"]:
+                # Two accounts of one reader, made apart: the later making is
+                # kept beside the elder's, for a deletion to be dated by
+                # (account.py remove_in()).  Until 2026-12-02 it was dated by
+                # the elder's alone, and where the other host had not yet
+                # heard of the meeting it kept its own account, the later
+                # made, and told of it again: deleted, the account came back.
+                con.execute("UPDATE user SET late = MAX(COALESCE(late, ''), ?) WHERE id = ?", (max(u[1], b["made"]), uid))
             if "prof" in b:
                 here = (u[6] or 0, u[7], u[8], u[9] or "", u[10] or b"")
                 if b["prof"] > here:
@@ -488,9 +575,39 @@ class Taking:
             con.execute("UPDATE user SET g = NULL WHERE id = ?", (uid,))
         elif u is not None and "prof" in b:
             con.execute("UPDATE user SET g = 0 WHERE id = ?", (uid,))            # head and profile as the other has them
+        if "quiz" in b:
+            self.line(uid, *b["quiz"])
         counts = dict(con.execute("SELECT kind, COUNT(*) FROM item WHERE user_id = ? AND (kind = 'set' OR value IS NOT NULL)"
                                   " GROUP BY kind", (uid,)).fetchall())
         if counts.get("set", 0) > SETS_MAX or counts.get("mark", 0) > MARKS_MAX:
+            raise Refused(409, "more than an account may keep")
+
+    def line(self, uid: int, theirs: tuple, answers: dict) -> None:
+        """The account's line on the board as the other host has it, met with
+        the line here (board.py, whose rules these are).  The line's row is
+        three things under one `g`: 0 only where the row now stands as the
+        other host's in every part, and otherwise told again.  An answer's is
+        0 where it stands as theirs, and NULL where ours is the earlier."""
+        con = self.con
+        line = board.meet(board.line_of(con, uid), theirs)
+        board.put(con, uid, line, 0 if line == theirs else None)
+        for (question, v), c in answers.items():
+            if c[0] < line[0]:
+                continue                         # given before the line was last taken off, which the other host has yet to hear
+            k = (uid, question, v)
+            a = con.execute("SELECT e, mask, at FROM answer WHERE user_id = ? AND question = ? AND v = ?", k).fetchone()
+            if a is not None and (a == c or board.first(a, c) == a):
+                if a != c:
+                    self.report["ours"] += 1     # ours is the first: told again
+                con.execute("UPDATE answer SET g = ? WHERE user_id = ? AND question = ? AND v = ?",
+                            (0 if a == c else None,) + k)
+            else:
+                con.execute("INSERT OR REPLACE INTO answer (user_id, question, v, e, mask, at, g) VALUES (?,?,?,?,?,?,0)",
+                            k + c)
+                self.report["answers"] += 1
+        if con.execute("DELETE FROM answer WHERE user_id = ? AND e < ?", (uid, line[0])).rowcount:
+            self.removed = True                  # gone from the journal too, as at the host where the line was taken off
+        if con.execute("SELECT COUNT(*) FROM answer WHERE user_id = ?", (uid,)).fetchone()[0] > ANSWERS_MAX:
             raise Refused(409, "more than an account may keep")
 
 
@@ -543,6 +660,8 @@ class Peer:
 
     def _done(self, con, t: Taking | None, keep: bool = True) -> None:
         con.execute("COMMIT" if keep else "ROLLBACK")
+        if keep and t is not None:
+            board.changed(self.accounts)         # a line may have come, or gone: every worker reads the board again
         if keep and t is not None and t.removed:
             # An account deleted is gone from the journal too (account.py _remove()).
             con.execute("PRAGMA wal_checkpoint(TRUNCATE)")
@@ -887,13 +1006,17 @@ def _ago(ms: int) -> str:
 
 def _counts(d: dict) -> str:
     words = (("made", "accounts made"), ("gone", "accounts deleted"), ("met", "accounts met"), ("written", "things written"),
-             ("ours", "kept as ours, the later"), ("dropped", "of a deleted account, dropped"))
+             ("answers", "answers of the quiz written"), ("ours", "kept as ours"),
+             ("dropped", "of a deleted account, dropped"))
     return ", ".join(f"{d[k]} {w}" for k, w in words if d.get(k)) or "nothing"
 
 
 def _told(req: dict) -> str:
     things = sum(len(b["items"]) for b in req["blocks"])
-    return (f"{len(req['blocks'])} accounts with {things} things" + (f", {len(req['gone'])} deletions" if req["gone"] else "")
+    lines = [b["quiz"] for b in req["blocks"] if b.get("quiz")]
+    return (f"{len(req['blocks'])} accounts with {things} things"
+            + (f", {len(lines)} lines of the board with {sum(len(q['ans']) for q in lines)} answers" if lines else "")
+            + (f", {len(req['gone'])} deletions" if req["gone"] else "")
             if req["blocks"] or req["gone"] else "nothing")
 
 
@@ -1004,7 +1127,8 @@ def main(argv: list[str]) -> int:
               + (f"; everything being told again ({s['full']})" if s.get("full") else ""))
         if s:
             w = s["waiting"]
-            print(f"to tell: {w['user']} accounts, {w['item']} things, {w['gone']} deletions; deletions kept: {s['gone']}")
+            print(f"to tell: {w['user']} accounts, {w['item']} things, {w['board']} lines of the board, {w['answer']} answers,"
+                  f" {w['gone']} deletions; deletions kept: {s['gone']}")
         return 1 if conf and conf["ask"] and now - ok > STALE else 0
     if cmd == "restored":
         print(f"this database is now {restored(accounts)}: its browsers start over, and the next exchange tells everything")

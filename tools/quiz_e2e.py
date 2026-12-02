@@ -1,27 +1,38 @@
 """The quiz's board, end to end, in Chrome (ubsite/board.py, static/quiz.js;
-Tigran, 2026-11-18: each site its own board, and no switch for it in Settings).
+Tigran, 2026-12-02: one board at both addresses, a line the account's, under
+the name and the picture Google gives it).
 
-Two sites, each the app on a port of its own with a board of its own, as
-ubsite.ddns.net and ubsite.sigmaai.au are: Settings has no Quiz board row;
-nothing is asked of a board before a quiz ends, and nothing sent before a
-name is given; a quiz finished brings the offer, a name joins, and the place
-is said; the board's page lists the line, this browser's marked; a later quiz
-sends its answers and makes no second offer; the other site's board is its
-own, empty, with no file made; a browser that holds a token from another
-board (as one that joined from the other site, when one site kept the board
-for both) is offered again, and its first answers go with the name, those it
-had marked sent among them; a browser that kept the old switch off is offered
-all the same; with Quiz off there is no offer, no link and no request; a name
-taken on one board is free on the other; and no page asks any site but its
-own, of the board or of anything.
+A reader signed out takes a quiz: nothing is asked of the board, and a line
+leads to signing in; the board's page says the same under its table.  Signed
+in through that line, the reader is on the board's page with the offer, which
+names them and shows their picture as their line will; taken, the board lists
+the line, with its picture from this site's own copy, the reader's row marked,
+and under it the way to take it off.  Signed in and not on the board, a quiz
+finished sends nothing: the board is asked only whether the line is on it.  A
+later quiz sends its answers and makes no second offer; more first answers
+than go in one request go in two; an answer the board will not take is tried
+once to a page and not for ever; and with Quiz off a reader on the board can
+still take their line off.  A reader sees their own results before anyone else
+does: the offer shows the whole line the board then shows, counted in the
+browser.  And Reset my results, a button beside Put me on the board and, for a
+reader on the board, beside Take me off the board, starts afresh: what the
+browser keeps forgotten, and the line taken off first where it is on.  A line hidden from the host's command line is on no one's
+board, and its reader is not told.  A second reader on the same browser is
+offered in their own name, with a letter where the account has no picture,
+and their line gets every first answer the browser has.  A line taken off is
+gone, the answers kept for it with it, and its reader is offered again.  With
+Quiz off there is no offer, no link and no request.  A page from before the
+board was the accounts', which sends a token and no cookie, is answered 401.
+And at a phone's width the board fits its window.
 
     .venv/bin/python tools/quiz_e2e.py        (after make data)
 
-Playwright is in .venv as a dev requirement and drives the system's Chrome.
-It runs the app itself on 127.0.0.1:8141 and :8142 with the visit counter off,
-no offline copy, and each board in a temporary directory: it leaves the dev
-server and var/state/quiz.db alone.  Not a gate: tests/test_board.py and
-tests/test_quiz.py hold the static facts.
+The site and the stand-in for Google are tools/account_e2e.py's, which starts
+them with accounts of their own in a temporary directory, the visit counter
+off and no offline copy: the dev server and var/state/user.db are left alone.
+How two sites' boards meet is tools/peer_e2e.py's.  Pictures of the page as it
+goes are left in var/board-work/.  Not a gate: tests/test_board.py,
+tests/test_peer.py and tests/test_quiz.py hold the static facts.
 """
 
 from __future__ import annotations
@@ -29,53 +40,34 @@ from __future__ import annotations
 import json
 import os
 import pathlib
+import sqlite3
 import subprocess
 import sys
-import tempfile
 import time
 import urllib.request
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import Error as PlaywrightError, sync_playwright
+
+import account_e2e as E
+from account_e2e import ok, until
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-A, B = "http://127.0.0.1:8141", "http://127.0.0.1:8142"
-fails: list[str] = []
-
-
-def ok(cond, what):
-    print(("  ok  " if cond else "  FAIL") + " " + what)
-    if not cond:
-        fails.append(what)
-
-
-def until(pg, js: str, ms: int = 5000) -> bool:
-    """Whether `js` comes true within `ms` (polled: CLAUDE.md trap 41)."""
-    end = time.time() + ms / 1000
-    while time.time() < end:
-        if pg.evaluate(js):
-            return True
-        pg.wait_for_timeout(100)
-    return bool(pg.evaluate(js))
-
+SITE = E.SITE
+SHOTS = ROOT / "var" / "board-work"
+BEN = {"sub": "220169484474386276335", "email": "ben.reader@example.org", "name": "Ben Reader"}      # and no picture
 
 # What a reader of English is shown of an element: the interface's words stand
 # in both languages (CLAUDE.md trap 33).
 SAID = """(sel) => { const el = document.querySelector(sel); if (!el || !el.getClientRects().length) return null;
-  const c = el.cloneNode(true); c.querySelectorAll('x-ru').forEach(x => x.remove()); return c.textContent.trim(); }"""
+  const c = el.cloneNode(true); c.querySelectorAll('x-ru').forEach(x => x.remove()); return c.textContent.replace(/\\s+/g, ' ').trim(); }"""
 SHOWN = "(sel) => { const el = document.querySelector(sel); return !!el && el.getClientRects().length > 0; }"
 KEPT = "() => JSON.parse(localStorage.getItem('ub_quiz') || 'null')"
-
-
-def fresh(b, seed: str = "", **kw):
-    """A first visit, with the tour seen (help.js) and no worker, so that every
-    page is the server's; `seed` is run before each page's own scripts."""
-    ctx = b.new_context(viewport={"width": 1100, "height": 900}, service_workers="block", **kw)
-    ctx.add_init_script("try { localStorage.setItem('ub_tour', 'seen'); %s } catch (e) {}" % seed)
-    asked: list[str] = []
-    ctx.on("request", lambda r: asked.append(r.method + " " + r.url))
-    return ctx, asked
-
-
+# The board as drawn: each row's place, name, score, whether it is marked as
+# the reader's, and its picture, an image that has loaded or a letter.
+ROWS = """() => [...document.querySelectorAll('.boardrun > .qtable tbody tr')].map(tr => { const p = tr.querySelector('.qpic');
+  return {n: +tr.cells[0].textContent, name: tr.querySelector('.qwho span:last-child').textContent, right: +tr.cells[2].textContent,
+          you: tr.classList.contains('you'), pic: p.tagName === 'IMG' ? (p.complete && p.naturalWidth > 0 ? p.getAttribute('src') : 'broken')
+                                                                         : 'letter ' + p.textContent}; })"""
 # Which of the page's questions is asked now: a paper's come in a new order
 # each time (quiz.js shuffle), so it is found by its words.
 NOW = """() => { const qs = JSON.parse(document.getElementById('ub-quiz').textContent).q,
@@ -83,240 +75,328 @@ NOW = """() => { const qs = JSON.parse(document.getElementById('ub-quiz').textCo
   return qs.findIndex(q => { d.innerHTML = q.q; return d.textContent === t; }); }"""
 
 
-# Each question's answers as last shown, by their places as written (data-k).
-SEEN: dict[int, list[int]] = {}
-
-
-def take(pg, base: str, paper: int, wrong: int = 0, go: bool = True) -> list[int]:
+def take(pg, paper: int, wrong: int = 0, base: str | None = None) -> int:
     """A paper's quiz, answered to its score: right, but the first `wrong`
-    asked.  The ids in the order asked."""
-    if go:
-        pg.goto(f"{base}/quiz/{paper}")
+    asked.  How many questions it had."""
+    pg.goto(f"{base or SITE}/quiz/{paper}")
     qs = pg.evaluate("() => JSON.parse(document.getElementById('ub-quiz').textContent).q")
-    order = []
     for i in range(len(qs)):
-        k = pg.evaluate(NOW)
-        q = qs[k]
-        order.append(q["id"])
-        SEEN[q["id"]] = pg.evaluate("() => [...document.querySelectorAll('.quizrun .qopt')].map(b => +b.dataset.k)")
+        q = qs[pg.evaluate(NOW)]
         mask = q["m"]
         if i < wrong:                       # one answer that is not the set
             mask = next(1 << k for k in range(len(q["a"])) if 1 << k != q["m"])
-        multi = bin(q["m"]).count("1") > 1
         for k in range(len(q["a"])):
             if mask >> k & 1:
                 pg.click(f'.quizrun .qopt[data-k="{k}"]')
-        if multi:
+        if bin(q["m"]).count("1") > 1:
             pg.click(".quizrun .qcheck")
         pg.click(".quizrun .qnext")
     pg.wait_for_selector(".quizrun .qbig")
-    return order
+    return len(qs)
 
 
 def board_asks(asked: list[str]) -> list[str]:
-    return [a for a in asked if "/quiz/board/" in a]
+    return [a.replace(SITE, "") for a in asked if "/quiz/board/" in a]
 
 
-def lines(base: str) -> list[dict]:
-    with urllib.request.urlopen(base + "/quiz/board/lines", timeout=5) as r:
+def lines() -> list[dict]:
+    with urllib.request.urlopen(SITE + "/quiz/board/lines", timeout=5) as r:
         return json.loads(r.read())["lines"]
 
 
+def sign_in(pg, new: bool) -> None:
+    """Through the line that leads to signing in, and on to the board's page."""
+    pg.click(".qsign a")
+    if new:
+        pg.wait_for_url(lambda u: "/account/welcome" in u)
+        pg.check(".acct-agree")
+        pg.click(".acct-make")
+    pg.wait_for_url(SITE + "/quiz/board")
+    until(pg, "!document.querySelector('.boardrun .qwait')")
+
+
+def shown(pg, sel: str, ms: int = 8000) -> bool:
+    """Whether `sel` comes to be shown, through a page that is loaded again on
+    the way: a second reader on the same browser is asked first, and the page
+    then starts over with what is theirs (account.js)."""
+    end = time.time() + ms / 1000
+    while time.time() < end:
+        try:
+            if pg.evaluate(SHOWN, sel):
+                return True
+        except PlaywrightError:
+            pass
+        pg.wait_for_timeout(150)
+    return False
+
+
+def sign_out(pg) -> None:
+    if not pg.evaluate("() => document.querySelector('.top .acctmenu').open"):
+        pg.click(".top .acctmenu > summary")
+    until(pg, "document.querySelector('.top .acctmenu .acct').dataset.state === 'in'")
+    pg.click(".top .acctmenu .acct-bye")
+    until(pg, "!localStorage.getItem('ub_who')")
+
+
+def board(pg) -> None:
+    pg.goto(SITE + "/quiz/board")
+    until(pg, "!document.querySelector('.boardrun .qwait')")
+
+
 def run(tmp: pathlib.Path) -> int:
+    db = tmp / "user.db"
+    SHOTS.mkdir(parents=True, exist_ok=True)
+
+    def q(sql: str, *args) -> list:
+        con = sqlite3.connect(db)
+        try:
+            return con.execute(sql, args).fetchall()
+        finally:
+            con.close()
+
+    def cli(*argv) -> str:
+        env = dict(os.environ, UB_USER_DB=str(db), UB_ACCOUNT_CONF=str(tmp / "account.toml"))
+        r = subprocess.run([str(ROOT / ".venv" / "bin" / "python"), "-m", "ubsite.board", *argv], cwd=ROOT, env=env,
+                           capture_output=True, text=True)
+        return r.stdout + r.stderr
+
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path="/usr/bin/google-chrome", headless=True)
+        ctx, pg, asked = E.fresh(b, width=1280)
 
-        print("Settings, and a quiz to its end, on the first site")
-        ctx, asked = fresh(b)
-        pg = ctx.new_page()
-        pg.goto(A + "/quiz/32")
-        ok(pg.evaluate("() => !document.querySelector('dialog.settings [name=quizboard]') &&"
-                       " !!document.querySelector('dialog.settings [name=quiz]')"),
-           "Settings has Quiz, and no Quiz board")
-        ok("quizboard" not in pg.content().replace("quiz quizboard", ""), "and the page says nothing of such a setting")
-        ok(pg.evaluate(SHOWN, ".qtoboard a"), "the link to the board stands under the questions")
-        take(pg, A, 32, wrong=1)
-        ok(pg.evaluate(SAID, ".qscore p:nth-of-type(2)") == "5 of 6 right", "six answered, one wrong: 5 of 6 right")
-        ok(until(pg, "!!document.querySelector('.qjoinbox form.qjoin')"), "the offer follows the score")
-        ok(pg.evaluate(SAID, ".qjoin h2") == "Put your name on the board?", "in its words")
-        ok(not board_asks(asked), "nothing was asked of a board, or sent, before a name is given")
-        ok(not (tmp / "a" / "quiz.db").exists(), "and the site has made no board yet")
-        pg.fill("#qname", "Ganid")
-        pg.click(".qjoin button[type=submit]")
-        ok(until(pg, "!!document.querySelector('.qplace')"), "a name given, the place is said")
-        ok(pg.evaluate(SAID, ".qplace") == "Ganid is on the board, in place 1 of 1. See the board", "Ganid, 1 of 1")
-        ok(board_asks(asked) == [f"POST {A}/quiz/board/join"], "by one POST, to this site's own board")
-        k = pg.evaluate(KEPT)
-        ok(bool(k and k.get("token")) and k.get("line") == 1 and len(k["sent"]) == 6 and "pending" not in k,
-           "the browser keeps its token and line, and what it has sent")
-        token = k["token"]
-        ok((tmp / "a" / "quiz.db").exists(), "the first name made the site's board")
+        print("A reader signed out")
+        n32 = take(pg, 32, wrong=1)
+        ok(pg.evaluate(SAID, ".qsign") == "Sign in to put your results on the quiz board.", "after a quiz, a line that leads to signing in")
+        ok(not pg.evaluate(SHOWN, ".qjoin") and not pg.evaluate(SHOWN, ".qjoinbox button"), "and no offer, nor any button")
+        ok(board_asks(asked) == [], f"nothing asked of the board: {board_asks(asked)}")
+        board(pg)
+        ok(pg.evaluate(SAID, ".boardrun > p") == "No one is on the board yet.", "the board's page: no one on it")
+        ok(pg.evaluate(SAID, ".qfoot .qsign") == "Sign in to put your results on the quiz board.", "and the same line under it")
+        ok(board_asks(asked) == ["GET /quiz/board/lines"], f"only the lines asked for, with no one signed in: {board_asks(asked)}")
+        mine = "() => { const r = document.querySelector('.qmine .qtable tbody tr'); return r ? [...r.cells].slice(2).map(c => +c.textContent) : null; }"
 
-        print("the board's page")
-        pg.click(".qplace a")
-        ok(until(pg, "!!document.querySelector('.boardrun table')"), "See the board goes to it")
-        row = pg.evaluate("() => [...document.querySelectorAll('.boardrun tbody tr')].map(tr =>"
-                          " [tr.className, ...[...tr.cells].map(c => c.textContent)])")
-        ok(row == [["you", "1", "Ganid", "5", "6", "1"]], f"one line, this browser's: Ganid, 5 right of 6, one paper ({row})")
-        ok(f"GET {A}/quiz/board/lines" in asked, "read from this site")
-
-        print("a later quiz")
+        print("Signed in through that line: the offer, on the board's page")
         del asked[:]
-        take(pg, A, 33)
-        ok(until(pg, "!!document.querySelector('.qplace')"), "its answers go to the board, and the place is said")
-        ok(not pg.evaluate(SHOWN, ".qjoin"), "with no second offer")
-        ok(board_asks(asked) == [f"POST {A}/quiz/board/answers"], "by one POST of what had not been sent")
-        ok(lines(A)[0]["answered"] == 6 + pg.evaluate("() => JSON.parse(document.getElementById('ub-quiz').textContent).count"),
-           "which the board has counted")
-        ok(not [a for a in asked if not a.split(" ", 1)[1].startswith(A + "/")], "no page asked any site but its own")
-        ctx.close()
+        sign_in(pg, new=True)
+        ok(pg.evaluate(SAID, ".qfoot .qjoin h2") == "Put your results on the board?", "the offer")
+        said = pg.evaluate(SAID, ".qfoot .qjoin") or ""
+        ok("your name and picture as Google gives them" in said and "Everyone can see it" in said, "says what the board will show, and to whom")
+        ok(pg.evaluate(SAID, ".qfoot .qmine .qwho > span:last-child") == "Ada Reader", "names the reader as their line will")
+        until(pg, "!!document.querySelector('.qmine .qtable')")
+        ok(pg.evaluate(mine) == [n32 - 1, n32, 1], f"and shows the whole line, counted in the browser: {pg.evaluate(mine)}")
+        ok(pg.evaluate("() => (document.querySelector('.qfoot .qmine img.qpic') || {src: ''}).src.startsWith('data:image/png;base64,')"),
+           "with their picture, as the browser keeps it")
+        ok("take your results off again" in said, "and how to take them off")
+        ok(pg.evaluate("() => [...document.querySelectorAll('.qfoot .qjoin .qacts button')].map(b => { const c = b.cloneNode(true); c.querySelectorAll('x-ru').forEach(x => x.remove()); return c.textContent.trim(); })") == ["Put me on the board", "Reset my results"], "with two buttons: to put the line on, and to start afresh")
+        ok([a for a in board_asks(asked) if a.startswith("POST")] == [], "nothing sent before the reader asks")
+        ok(lines() == [], "and no one is on the board")
+        pg.screenshot(path=str(SHOTS / "1-offer.png"))
 
-        print("the other site: a board of its own")
-        ok(lines(B) == [], "its lines are its own: none")
-        ok(not (tmp / "b" / "quiz.db").exists(), "and it has made no file for the asking")
-        ctx, asked = fresh(b)
-        pg = ctx.new_page()
-        pg.goto(B + "/quiz/board")
-        ok(until(pg, "!!document.querySelector('.boardrun p:not(.qwait)')") and
-           pg.evaluate(SAID, ".boardrun p") == "No one is on the board yet.", "its page says no one is on it yet")
-        ctx.close()
+        print("Signed in and not on the board, a quiz finished")
+        del asked[:]
+        take(pg, 32)
+        pg.wait_for_selector(".quizrun .qjoin button.solid")
+        ok(board_asks(asked)[:1] == ["GET /quiz/board/me"] and not [a for a in board_asks(asked) if a.startswith("POST")],
+           f"the board is asked whether the line is on it, and sent nothing: {board_asks(asked)}")
+        ok(pg.evaluate(KEPT)["sent"] == {} and lines() == [], "no answer has left the browser, and no one is on the board")
+        ok(pg.evaluate(SAID, ".quizrun .qjoin h2") == "Put your results on the board?", "and the offer is made there too")
+        until(pg, "!!document.querySelector('.qmine .qtable')")
+        seen = pg.evaluate(mine)
+        ok(board_asks(asked) == ["GET /quiz/board/me", "GET /quiz/board/key"], f"the line is counted by the board's key, nothing sent: {board_asks(asked)}")
 
-        print("a browser on the board the other site kept, come to this one")
-        # As ubsite.ddns.net's readers are who joined while ubsite.sigmaai.au
-        # kept the one board: a token this board has never had, and every first
-        # answer marked sent.
-        seed = ("if (!localStorage.getItem('ub_quiz')) localStorage.setItem('ub_quiz', JSON.stringify({v: 1, best: {},"
-                " first: {'366.1': 2, '367.1': 7, '368.1': 8}, sent: {'366.1': 1, '367.1': 1, '368.1': 1},"
-                " token: '%s', line: 1, name: 'Ganid'}));" % token)
-        ctx, asked = fresh(b, seed)
-        pg = ctx.new_page()
-        take(pg, B, 33)
-        ok(until(pg, "!!document.querySelector('.qjoinbox form.qjoin')"), "the board does not know it: offered again")
-        k = pg.evaluate(KEPT)
-        ok("token" not in k and "line" not in k and k["sent"] == {}, "its token forgotten, and nothing counted as sent")
-        ok([a.split("/quiz/board/")[1] for a in board_asks(asked)] == ["answers"] and
-           not (tmp / "b" / "quiz.db").exists(), "after one POST, which made nothing")
-        pg.fill("#qname", "Ganid")
-        pg.click(".qjoin button[type=submit]")
-        ok(until(pg, "!!document.querySelector('.qplace')") and
-           pg.evaluate(SAID, ".qplace") == "Ganid is on the board, in place 1 of 1. See the board",
-           "the same name is free here, and joins: 1 of 1")
-        got = lines(B)
-        ok(len(got) == 1 and got[0]["answered"] == 4 and got[0]["right"] == 4,
-           f"with every first answer the browser keeps, the three it had marked sent too ({got})")
-        ok(not [a for a in asked if not a.split(" ", 1)[1].startswith(B + "/")], "no page asked any site but its own")
-        ok(len(lines(A)) == 1 and lines(A)[0]["answered"] == 7, "and the first site's board is as it was")
-        ctx.close()
+        print("Taken: on the board")
+        del asked[:]
+        pg.click(".quizrun .qjoin button[type=submit]")
+        pg.wait_for_selector(".quizrun .qplace")
+        ok(pg.evaluate(SAID, ".qplace") == "Ada Reader is on the board, in place 1 of 1. See the board", "the place is said")
+        ok(board_asks(asked) == ["POST /quiz/board/join"], f"one request put it on: {board_asks(asked)}")
+        del asked[:]
+        board(pg)
+        until(pg, "!!document.querySelector('.qtable tr.you')")
+        rows = pg.evaluate(ROWS)
+        ok(len(rows) == 1 and rows[0]["n"] == 1 and rows[0]["name"] == "Ada Reader" and rows[0]["right"] == n32 - 1 and rows[0]["you"],
+           f"one line, the reader's, marked: {rows}")
+        ok(rows and rows[0]["pic"].startswith("/quiz/board/photo/"), f"its picture from the site's own copy, and loaded: {rows and rows[0]['pic']}")
+        ok(seen == [lines()[0][k] for k in ("right", "answered", "papers")], f"the line is as the offer showed it: {seen}")
+        ok([a for a in board_asks(asked) if a.startswith("POST")] == [], f"the board's page sends nothing more: {board_asks(asked)}")
+        kept = pg.evaluate(KEPT)
+        ok(len(kept["sent"]) == n32 and kept.get("on") and not any(k in kept for k in ("token", "line", "name", "pending")),
+           f"the browser notes what was sent, and under which putting on: {sorted(kept)}")
+        ok(pg.evaluate("() => [...document.querySelectorAll('.qfoot .qown button')].map(b => { const c = b.cloneNode(true); c.querySelectorAll('x-ru').forEach(x => x.remove()); return c.textContent.trim(); })") == ["Take me off the board", "Reset my results"],
+           "under the board, two buttons: to take the line off, and to start afresh")
+        ok(lines()[0]["answered"] == n32 and "id" not in lines()[0] and "email" not in json.dumps(lines()), "the lines name no account")
+        ok(not [a for a in asked if not a.split(" ", 1)[1].startswith((SITE, "data:"))], "and no page asked any other site")
+        pg.screenshot(path=str(SHOTS / "2-board.png"))
 
-        print("a browser that kept the old switch off")
-        ctx, asked = fresh(b, "localStorage.setItem('ub_settings', JSON.stringify({quizboard: false}));")
-        pg = ctx.new_page()
-        take(pg, A, 33)
-        ok(until(pg, "!!document.querySelector('.qjoinbox form.qjoin')") and pg.evaluate(SHOWN, ".qjoin"),
-           "is offered all the same")
-        ok(pg.evaluate("() => !('quizboard' in document.documentElement.dataset)"), "the key being no setting")
-        ok(pg.evaluate(SHOWN, ".qtoboard a"), "and has the link to the board")
-        ok(not board_asks(asked), "nothing sent for the offer left unanswered")
-        pg.fill("#qname", "ganid")
-        pg.click(".qjoin button[type=submit]")
-        ok(until(pg, "!!document.querySelector('.qjoin .qmsg').textContent") and
-           pg.evaluate(SAID, ".qjoin .qmsg") == "That name is taken: choose another.", "a name taken on this board is refused")
-        ctx.close()
+        print("A later quiz")
+        del asked[:]
+        take(pg, 32)
+        until(pg, "!!document.querySelector('.qplace')")
+        ok(pg.evaluate(SAID, ".qplace") == "Ada Reader is on the board, in place 1 of 1. See the board", "says the place, and offers nothing")
+        ok(board_asks(asked) == ["GET /quiz/board/me", "POST /quiz/board/answers"],
+           f"asked whether it is on, and then once, though there was nothing new: {board_asks(asked)}")
+        ok(lines()[0]["right"] == n32 - 1, "and retaking a quiz raises nothing")
+        del asked[:]
+        n1 = take(pg, 1)
+        until(pg, "!!document.querySelector('.qplace')")
+        ok(lines()[0]["right"] == n32 - 1 + n1 and lines()[0]["answered"] == n32 + n1, f"another paper's answers are added: {lines()[0]}")
 
-        print("a paper's questions in a new order each time")
-        ctx, asked = fresh(b, "localStorage.setItem('ub_settings', JSON.stringify({quiz: false}));")
-        pg = ctx.new_page()
-        first = take(pg, A, 1, wrong=3)
-        page = [q["id"] for q in pg.evaluate("() => JSON.parse(document.getElementById('ub-quiz').textContent).q")]
-        ok(sorted(first) == sorted(page) and len(first) == 29, "Paper 1's 29 questions, each asked once")
-        ok(first != page, "not in the page's order")
-        missed = pg.evaluate("() => [...document.querySelectorAll('.qmissed li span')].map(s => s.textContent)")
-        texts = pg.evaluate("""(ids) => { const qs = JSON.parse(document.getElementById('ub-quiz').textContent).q,
-          d = document.createElement('div');
-          return ids.map(i => { d.innerHTML = qs.find(q => q.id === i).q; return d.textContent; }); }""",
-                            [i for i in page if i in first[:3]])
-        ok(missed == texts, "the three missed, to read again in the page's order, not the order asked")
-        pg.click(".quizrun .qagain")
-        second = take(pg, A, 1, go=False)
-        ok(sorted(second) == sorted(page) and second != first, "Again: the same questions, in another order")
-        shuffled = [i for i in page if SEEN[i] != sorted(SEEN[i])]
-        ok(len(shuffled) >= 20, f"and their answers shuffled: {len(shuffled)} of 29 shown out of their written order")
-        ok(all(sorted(SEEN[i]) == list(range(len(SEEN[i]))) for i in page), "each answer shown once")
-        take(pg, A, 0)
-        qs0 = pg.evaluate("() => JSON.parse(document.getElementById('ub-quiz').textContent).q")
-        fixed = [q["id"] for q in qs0 if q.get("f")]
-        ok(fixed and all(SEEN[i] == list(range(len(SEEN[i]))) for i in fixed),
-           f"the Foreword's {len(fixed)} whose order means something (yes and no, rising numbers) as written")
-        pg.click(".quizrun .qagain")
-        q = qs0[pg.evaluate(NOW)]
-        first_shown = pg.evaluate("() => +document.querySelector('.quizrun .qopt').dataset.k")
-        pg.keyboard.press("1")
-        got = pg.evaluate("""() => { const b = document.querySelector('.quizrun .qopt');
-          return b.getAttribute('aria-pressed') === 'true' || b.classList.contains('ok') || b.classList.contains('bad'); }""")
-        ok(got, f"the key 1 chooses the first answer shown, its place as written {first_shown}")
-        ctx.close()
+        print("More first answers than go in one request")
+        pg.evaluate("""() => { const s = JSON.parse(localStorage.getItem('ub_quiz'));
+            for (let i = 1; i <= 450; i++) s.first['9' + String(i).padStart(4, '0') + '.1'] = 1;
+            localStorage.setItem('ub_quiz', JSON.stringify(s)); }""")
+        del asked[:]
+        board(pg)
+        until(pg, "Object.keys(JSON.parse(localStorage.getItem('ub_quiz')).sent).length >= 450")
+        posts = [a for a in board_asks(asked) if a.startswith("POST")]
+        ok(posts == ["POST /quiz/board/answers"] * 2, f"they go in two, from the board's page: {posts}")
+        ok(lines()[0]["answered"] == n32 + n1, "and what is no question of the quiz counts for nothing")
 
-        print("Quiz off")
-        ctx, asked = fresh(b, "localStorage.setItem('ub_settings', JSON.stringify({quiz: false}));")
-        pg = ctx.new_page()
-        take(pg, A, 33)
-        pg.wait_for_timeout(600)
-        ok(not pg.evaluate("() => !!document.querySelector('.qjoinbox')"), "a quiz asked for by its address ends with no offer")
-        ok(not pg.evaluate(SHOWN, ".qtoboard"), "no link to the board")
-        ok(not board_asks(asked), "and nothing asked of it")
-        ctx.close()
+        print("An answer the board will not take")
+        pg.evaluate("() => { const s = JSON.parse(localStorage.getItem('ub_quiz')); s.sent = {}; localStorage.setItem('ub_quiz', JSON.stringify(s)); }")
+        pg.route("**/quiz/board/answers", lambda r: r.fulfill(status=400, content_type="application/json", body='{"error": "answers"}'))
+        del asked[:]
+        board(pg)
+        pg.wait_for_timeout(1500)
+        tried = [a for a in board_asks(asked) if "answers" in a]
+        ok(len(tried) == 1 and len([a for a in board_asks(asked) if a.endswith("/lines")]) == 1,
+           f"is tried once to a page, and the board drawn all the same: {board_asks(asked)}")
+        ok(len(pg.evaluate(ROWS)) == 1 and pg.evaluate(SHOWN, ".qfoot .qown"), "with the reader's line and the way to take it off")
+        pg.unroute("**/quiz/board/answers")
+        pg.evaluate("""() => { const s = JSON.parse(localStorage.getItem('ub_quiz'));
+            for (const k of Object.keys(s.first)) if (k[0] === '9' && k.length === 7) delete s.first[k];
+            localStorage.setItem('ub_quiz', JSON.stringify(s)); }""")
+        board(pg)                                 # and what it has is sent again, now that it is taken
+        until(pg, "Object.keys(JSON.parse(localStorage.getItem('ub_quiz')).sent).length === %d" % (n32 + n1))
 
-        print("in Russian")
-        ctx, asked = fresh(b, "localStorage.setItem('ub_settings', JSON.stringify({lang: 'ru'}));")
-        pg = ctx.new_page()
-        pg.set_viewport_size({"width": 320, "height": 700})
-        take(pg, A, 33)
-        ok(until(pg, "!!document.querySelector('.qjoinbox form.qjoin')"), "the offer, on a phone of 320 px")
-        ok(pg.evaluate("() => [...document.querySelectorAll('.qjoin h2 x-ru')].some(x => x.getClientRects().length)"
-                       " && ![...document.querySelectorAll('.qjoin h2 x-en')].some(x => x.getClientRects().length)"),
-           "in Russian")
-        ok(pg.evaluate("() => document.documentElement.scrollWidth <= document.documentElement.clientWidth"),
-           "and no wider than the window")
-        ctx.close()
+        print("With Quiz off, a reader on the board")
+        pg.evaluate("() => localStorage.setItem('ub_settings', JSON.stringify({quiz: false}))")
+        board(pg)
+        ok(pg.evaluate(SHOWN, ".qfoot .qown") and pg.evaluate(ROWS)[0]["you"], "still has the way to take their line off")
+        pg.evaluate("() => localStorage.removeItem('ub_settings')")
+
+        print("Hidden from the host's command line")
+        user = q("SELECT id FROM user WHERE email = ?", E.ADA["email"])[0][0]
+        ok(f"{n32 + n1} answers  Ada Reader <{E.ADA['email']}>" in cli("list"), "the command line lists the line")
+        ok("done" in cli("hide", str(user)), "and hides it")
+        ok(until(pg, "fetch('/quiz/board/lines').then(r => r.json()).then(j => !j.lines.length)", 13000), "it is on no one's board")
+        board(pg)
+        ok(pg.evaluate(SAID, ".boardrun > p") == "No one is on the board yet." and pg.evaluate(SHOWN, ".qfoot .qown"),
+           "and its reader is not told: the way to take it off is still there")
+        take(pg, 32)
+        pg.wait_for_selector(".quizrun .qplace")
+        ok(pg.evaluate(SAID, ".qplace") == "Ada Reader is on the board. See the board", "after a quiz no place is said, and none that is another's")
+        cli("show", str(user))
+        until(pg, "fetch('/quiz/board/lines').then(r => r.json()).then(j => j.lines.length === 1)", 13000)
+
+        print("A second reader on the same browser")
+        sign_out(pg)
+        board(pg)
+        ok(pg.evaluate(ROWS)[0]["you"] is False and pg.evaluate(SHOWN, ".qfoot .qsign"), "signed out: no row marked, and the line to sign in")
+        E.Google.who = dict(BEN)
+        del asked[:]
+        sign_in(pg, new=True)
+        shown(pg, ".qfoot .qmine")
+        pg.wait_for_timeout(1500)                 # and whatever it loads again has been
+        shown(pg, ".qfoot .qmine")
+        ok(pg.evaluate(SAID, ".qfoot .qmine .qwho > span:last-child") == "Ben Reader", "the offer in their own name")
+        ok(pg.evaluate("() => (document.querySelector('.qfoot .qmine .qinit') || {}).textContent") == "B", "a letter where the account has no picture")
+        pg.click(".qfoot .qjoin button[type=submit]")
+        until(pg, "document.querySelectorAll('.boardrun > .qtable tbody tr').length === 2 && !!document.querySelector('.qtable tr.you')")
+        rows = pg.evaluate(ROWS)
+        ok([(r["name"], r["you"]) for r in rows] == [("Ada Reader", False), ("Ben Reader", True)], f"two lines, theirs the second, marked: {rows}")
+        ok(rows[1]["pic"] == "letter B" and rows[0]["pic"].startswith("/quiz/board/photo/"), "each with its picture or its letter")
+        ok(rows[1]["right"] == rows[0]["right"], "their line has every first answer this browser holds")
+        pg.screenshot(path=str(SHOTS / "3-two-lines.png"))
+
+        print("Taken off")
+        ben = q("SELECT id FROM user WHERE email = ?", BEN["email"])[0][0]
+        ok(q("SELECT COUNT(*) FROM answer WHERE user_id = ?", ben)[0][0] == n32 + n1, "the answers kept for the line, before")
+        del asked[:]
+        pg.click(".qfoot .qown button")           # Take me off the board, the first of the two
+        ok("deletes the answers kept for it" in (pg.evaluate(SAID, ".qfoot .qjoin") or ""), "asked once more, and told what it does")
+        ok(pg.evaluate("() => [...document.querySelectorAll('.qfoot .qjoin .qacts button')].map(b => { const c = b.cloneNode(true); c.querySelectorAll('x-ru').forEach(x => x.remove()); return c.textContent.trim(); })") == ["Take me off", "Keep me on"], "by two buttons")
+        pg.screenshot(path=str(SHOTS / "4-leaving.png"))
+        pg.click(".qfoot .qjoin button.solid")
+        until(pg, "document.querySelectorAll('.boardrun > .qtable tbody tr').length === 1 && !!document.querySelector('.qfoot .qjoin h2')")
+        ok([r["name"] for r in pg.evaluate(ROWS)] == ["Ada Reader"], "the line is gone from the board")
+        ok(q("SELECT COUNT(*) FROM answer WHERE user_id = ?", ben)[0][0] == 0 and q("SELECT since > 0, e < since FROM board WHERE user_id = ?", ben) == [(1, 1)],
+           "the answers kept for it deleted, and that it was taken off kept")
+        kept = pg.evaluate(KEPT)
+        ok(kept["sent"] == {} and "on" not in kept and len(kept["first"]) == n32 + n1, "the browser keeps its own record, and that nothing is sent")
+        ok(pg.evaluate(SAID, ".qfoot .qjoin h2") == "Put your results on the board?", "and the reader is offered again")
+        ok("POST /quiz/board/leave" in board_asks(asked), "by one request")
+
+        print("Reset my results, for a reader on the board")
+        pg.click(".qfoot .qjoin button[type=submit]")                   # put on again
+        until(pg, "document.querySelectorAll('.boardrun > .qtable tbody tr').length === 2")
+        del asked[:]
+        pg.click(".qfoot .qown button:nth-child(2)")
+        pg.wait_for_selector(".qfoot .qjoin button.solid")
+        said = pg.evaluate(SAID, ".qfoot .qjoin") or ""
+        ok("forgets every answer and score this browser keeps" in said and "taken off the board too" in said,
+           "asked once more, and told that the line goes with them")
+        pg.screenshot(path=str(SHOTS / "6-reset.png"))
+        pg.click(".qfoot .qjoin button.solid")
+        until(pg, "!localStorage.getItem('ub_quiz') && document.querySelectorAll('.boardrun > .qtable tbody tr').length === 1")
+        ok(pg.evaluate(KEPT) is None and not pg.evaluate(SHOWN, ".qfoot"), "the browser keeps nothing of the quiz, and nothing is offered")
+        ok([x["name"] for x in lines()] == ["Ada Reader"] and q("SELECT COUNT(*) FROM answer WHERE user_id = ?", ben)[0][0] == 0,
+           "the line is off the board, and the answers kept for it deleted")
+        ok("POST /quiz/board/leave" in board_asks(asked), "by the same request as taking it off")
+        pg.goto(SITE + "/quiz")
+        ok(not pg.evaluate("() => [...document.querySelectorAll('.qtoc i.done')].length"), "and no paper is marked as done on /quiz")
+
+        print("Reset my results, in the offer")
+        take(pg, 32)
+        pg.wait_for_selector(".quizrun .qjoin button[type=submit]")
+        ok(pg.evaluate("() => [...document.querySelectorAll('.quizrun .qjoin .qacts button')].map(b => { const c = b.cloneNode(true); c.querySelectorAll('x-ru').forEach(x => x.remove()); return c.textContent.trim(); })") == ["Put me on the board", "Reset my results"], "beside Put me on the board, after a quiz too")
+        del asked[:]
+        pg.click(".quizrun .qjoin .qacts button:nth-child(2)")
+        pg.wait_for_selector(".quizrun .qjoinbox .qjoin p")
+        ok("taken off the board" not in (pg.evaluate(SAID, ".quizrun .qjoinbox .qjoin") or "x taken off the board"),
+           "says nothing of a board they are not on")
+        pg.click(".quizrun .qjoinbox .qjoin button:not(.solid)")       # Keep them
+        pg.wait_for_selector(".quizrun .qjoin button[type=submit]")
+        ok(len(pg.evaluate(KEPT)["first"]) == n32, "kept, and the offer back, where the reader thinks better of it")
+        pg.click(".quizrun .qjoin .qacts button:nth-child(2)")
+        pg.wait_for_selector(".quizrun .qjoinbox .qjoin button.solid:only-of-type, .quizrun .qjoinbox .qjoin button.solid")
+        pg.click(".quizrun .qjoinbox .qjoin button.solid")
+        until(pg, "!localStorage.getItem('ub_quiz')")
+        ok(pg.evaluate(KEPT) is None and not pg.evaluate(SHOWN, ".quizrun .qjoinbox"), "forgotten, and the offer gone")
+        ok(not [a for a in board_asks(asked) if a.startswith("POST")], f"with nothing sent to the board: {board_asks(asked)}")
+
+        print("With Quiz off")
+        ctx2, pg2, asked2 = E.fresh(b, seed="localStorage.setItem('ub_settings', JSON.stringify({quiz: false}));")
+        take(pg2, 32)
+        ok(not pg2.evaluate(SHOWN, ".qjoinbox") and board_asks(asked2) == [], f"no offer, and nothing asked: {board_asks(asked2)}")
+        ok(not pg2.evaluate(SHOWN, ".qtoboard"), "and no link to the board")
+        ctx2.close()
+
+        print("A page from before the board was the accounts'")
+        st = pg.evaluate("""() => fetch('/quiz/board/join', {method: 'POST', credentials: 'omit',
+            headers: {'Content-Type': 'application/json'}, body: JSON.stringify({t: 'a'.repeat(32), n: 'Ganid', a: []})}).then(r => r.status)""")
+        ok(st == 401, f"a token and no cookie: {st}")
+
+        print("At a phone's width")
+        sign_out(pg)
+        ctx3, pg3, _ = E.fresh(b, width=390, height=800)
+        board(pg3)
+        fit = pg3.evaluate("""() => { const p = document.querySelector('.qpic').getBoundingClientRect(),
+            em = parseFloat(getComputedStyle(document.querySelector('.qtable td')).fontSize);
+            return {wide: document.documentElement.scrollWidth, win: innerWidth, pic: Math.round(p.width / em * 100) / 100, round: p.width === p.height}; }""")
+        ok(fit["wide"] <= fit["win"], f"the board fits its window: {fit}")
+        ok(1.5 <= fit["pic"] <= 1.7 and fit["round"], f"the picture sized from the page's text: {fit['pic']} em")
+        pg3.screenshot(path=str(SHOTS / "5-phone.png"))
+        ctx3.close()
+
+        ok(not E.errors, f"no script error on the way: {E.errors[:3]}")
+        ok(len(E.Google.photos) == 1 and "Mozilla" not in E.Google.photos[0],
+           f"the picture was asked of Google once, by the server and no page: {E.Google.photos}")
         b.close()
-    return 1 if fails else 0
-
-
-SERVE = """
-import pathlib, sys
-import uvicorn
-import ubsite.app as A
-A.OFFLINE = pathlib.Path(sys.argv[1])
-uvicorn.run(A.app, host="127.0.0.1", port=int(sys.argv[2]), log_level="warning")
-"""
-
-
-def main() -> int:
-    with tempfile.TemporaryDirectory() as d:
-        tmp = pathlib.Path(d)
-        servers = []
-        try:
-            for name, base in (("a", A), ("b", B)):
-                # Each site's board beside it, as var/state/quiz.db is on a host.
-                env = dict(os.environ, UB_VISITS="off", UB_MEANING="off", UB_BOARD_DB=str(tmp / name / "quiz.db"))
-                servers.append(subprocess.Popen(
-                    [str(ROOT / ".venv" / "bin" / "python"), "-c", SERVE, str(ROOT / "var" / "no-offline-copy"),
-                     base.rsplit(":", 1)[1]], cwd=ROOT, env=env))
-            for base in (A, B):
-                for _ in range(100):
-                    try:
-                        urllib.request.urlopen(base + "/healthz", timeout=1)
-                        break
-                    except OSError:
-                        time.sleep(0.2)
-            return run(tmp)
-        finally:
-            for s in servers:
-                s.terminate()
-                s.wait()
+    return 1 if E.fails else 0
 
 
 if __name__ == "__main__":
-    rc = main()
-    print("FAILED: " + "; ".join(fails) if fails else "all good")
+    rc = E.main(run)
+    print("FAILED: " + "; ".join(E.fails) if E.fails else "all good")
     sys.exit(rc)

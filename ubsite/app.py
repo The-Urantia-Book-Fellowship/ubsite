@@ -2359,13 +2359,17 @@ def quiz_page(request: Request):
 
 
 # ---- the quiz's board (ubsite/board.py) -----------------------------------------
-# Each site's own (Tigran, 2026-11-18): the page, filled by quiz.js from this
-# site's JSON, and the two POSTs, all asked by a page at its own origin.  No
-# other origin's page is answered: no Access-Control header is sent and no
-# OPTIONS answered, so a browser sends no JSON here from another site's page
-# and lets none read the lines.  Until that day the main site kept one board
-# for both, and answered the other's pages across origins.  Not for search
-# engines: the names are readers'.
+# One board at both of the site's addresses, a line the account's (Tigran,
+# 2026-12-02): the page, filled by quiz.js from this site's JSON; the lines and
+# their pictures, for anyone and with no cookie; and what a reader signed in
+# asks of their own line, by their session, as the routes under /account are
+# asked (further down: _acct_who, _acct_post).  Every address under
+# /quiz/board/ is the server's alone: the worker and the offline copy leave it
+# to the network (sw.js, offline-core.js) and the visit counter does not count
+# it (visits.py).  No other origin's page is answered: no Access-Control header
+# is sent and no OPTIONS answered.  Not for search engines: the names are
+# readers'.  Until that day a line was a browser's, by a token it sent, under
+# a name its reader typed, each site keeping its own board.
 
 @app.get("/quiz/board", response_class=HTMLResponse)
 def quiz_board_page(request: Request):
@@ -2375,48 +2379,112 @@ def quiz_board_page(request: Request):
 
 
 BOARD_HEAD = {"Cache-Control": "no-store", "X-Robots-Tag": "noindex"}
+RE_PIC = re.compile(r"[0-9a-f]{20}")
 
 
-def _board_json(request: Request, body: dict, status: int = 200) -> JSONResponse:
+def _board_json(body: dict, status: int = 200) -> JSONResponse:
     return JSONResponse(body, status_code=status, headers=BOARD_HEAD)
 
 
 @app.get("/quiz/board/lines")
 def quiz_board_lines(request: Request):
-    return _board_json(request, board.board().lines())
+    try:
+        return _board_json(board.board().lines())
+    except sqlite3.Error:                        # the accounts' file held by a writer for longer than this waits
+        return _board_json({"error": "server"}, 503)
 
 
-async def _board_post(request: Request, act) -> JSONResponse:
-    if int(request.headers.get("content-length") or 0) > board.MAX_BODY:
-        return _board_json(request, {"error": "too large"}, 413)
-    raw = await request.body()
-    if len(raw) > board.MAX_BODY:
-        return _board_json(request, {"error": "too large"}, 413)
+@app.get("/quiz/board/key")
+def quiz_board_key(request: Request):
+    """The right answers of every question the quiz asks, [[id, layout, the
+    right answers as bits, paper], ...]: what each quiz page already carries
+    for its own questions (queries.quiz), here for all of them and nothing
+    else, so that a browser can count its reader's own results as the board
+    would (quiz.js tally()) and show them before they are put on it, with no
+    answer sent anywhere to be counted.  It names no reader, and is the same
+    for everyone."""
+    rows = db().execute("SELECT id, v, mask, paper_n FROM quiz_question WHERE state <> 'drop' ORDER BY id").fetchall()
+    return _board_json({"q": [list(r) for r in rows]})
+
+
+@app.get("/quiz/board/photo/{key}")
+def quiz_board_photo(key: str):
+    """The picture of a line on the board, from the site's own copy of it
+    (account.py fetch_photo): no page loads one from Google.  Its address
+    changes when the picture does, so a browser keeps it for good; and it is
+    one of four kinds of picture and read as nothing else."""
     try:
-        got = json.loads(raw)
-    except (ValueError, RecursionError):        # [[[[… 16 KB deep: a 500 until 2026-11-09
-        got = None
-    if not isinstance(got, dict):
-        return _board_json(request, {"error": "json"}, 400)
-    # In a thread, as a plain route runs: the board's SQLite waits up to 5 s
-    # for its lock, and reads the whole board after, which on the event loop
-    # held every other page of this worker meanwhile.
+        got = board.board().photo(key) if RE_PIC.fullmatch(key) else None
+    except sqlite3.Error:
+        return Response(status_code=503, headers=BOARD_HEAD)
+    if got is None:
+        return Response(status_code=404, headers=BOARD_HEAD)
+    return Response(got[0], media_type=got[1], headers={
+        "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff",
+        "X-Robots-Tag": "noindex"})
+
+
+@app.get("/quiz/board/me")
+def quiz_board_me(request: Request):
+    """The reader's own line: whether it is on the board, and where.  Signed
+    out is said before anything else is done; then, on the host that asks the
+    site's other host, that one is asked first, so that a line put on at the
+    other address a moment ago is known here, and never waited for where a
+    turn of the exchange is already at work."""
+    conf = account.config()
     try:
-        return _board_json(request, await run_in_threadpool(act, got))
-    except ValueError:
-        return _board_json(request, {"error": "json"}, 400)
-    except board.Refused as e:
-        return _board_json(request, {"error": e.why}, e.status)
+        me = _acct_who(request, conf) if conf is not None else None
+    except sqlite3.Error:
+        return _board_json({"error": "server"}, 503)
+    if me is None:
+        return _board_json({"error": "signed out"}, 401)
+    if _peer_asks():
+        peer.turn(wait=0, timeout=3.0, fresh=3000)
+    try:
+        return _board_json(board.board().me(me["id"]))
+    except account.Refused as e:
+        return _board_json({"error": e.why}, e.status)
+    except sqlite3.Error:
+        return _board_json({"error": "server"}, 503)
+
+
+async def _board_post(request: Request, act) -> Response:
+    """What a reader signed in asks of their own line: JSON from this site's
+    own origin, by the session's cookie (_acct_post), and then told to the
+    site's other host.  A page from before 2026-12-02 sends a token and no
+    cookie, and is answered 401: it says the board could not be reached, until
+    its copy of the site is the new one."""
+    conf = account.config()
+    try:
+        if conf is None:
+            raise account.Refused(401, "signed out")
+        got = await _acct_post(request, conf, board.MAX_BODY)
+        me = await run_in_threadpool(_acct_who, request, conf)
+        if me is None:
+            raise account.Refused(401, "signed out")
+        # In a thread, as a plain route runs: SQLite waits up to 5 s for its
+        # lock, and the whole board is read after.
+        out = await run_in_threadpool(act, me["id"], got)
+    except account.Refused as e:
+        return _board_json({"error": e.why}, e.status)
+    except sqlite3.Error:
+        return _board_json({"error": "server"}, 503)
+    return _peer_after(_board_json(out))
 
 
 @app.post("/quiz/board/join")
 async def quiz_board_join(request: Request):
-    return await _board_post(request, lambda d: board.board().join(d.get("t"), d.get("n"), d.get("a", [])))
+    return await _board_post(request, lambda user, d: board.board().join(user, d.get("a", [])))
 
 
 @app.post("/quiz/board/answers")
 async def quiz_board_answers(request: Request):
-    return await _board_post(request, lambda d: board.board().add(d.get("t"), d.get("a", [])))
+    return await _board_post(request, lambda user, d: board.board().add(user, d.get("a", [])))
+
+
+@app.post("/quiz/board/leave")
+async def quiz_board_leave(request: Request):
+    return await _board_post(request, lambda user, d: board.board().leave(user))
 
 
 # ---- accounts (ubsite/account.py) ------------------------------------------------
@@ -2508,8 +2576,8 @@ def _acct_who(request: Request, conf: account.Config, renew: bool = False) -> di
 async def _acct_post(request: Request, conf: account.Config, most: int = ACCT_BODY) -> dict:
     """What a page of this site sent: JSON, from this site's own origin.  With
     the session's cookie SameSite Lax, which no other site's request carries,
-    that is the defence against a request forged from elsewhere; the board's
-    POSTs, which carry no cookie, ask for neither."""
+    that is the defence against a request forged from elsewhere.  The board's
+    POSTs are asked the same way (_board_post)."""
     if (request.headers.get("origin") != conf.origin
             or not request.headers.get("content-type", "").lower().startswith("application/json")):
         raise account.Refused(403, "origin")
@@ -2716,6 +2784,7 @@ async def account_delete(request: Request):
                                 got.get("email"))
     except account.Refused as e:
         return _acct_json({"error": e.why}, e.status)
+    board.changed(account.accounts())            # its line, if it had one, is off the board with it
     resp = _acct_json({"ok": True})
     _acct_in(resp, conf, None)
     return _peer_after(resp)

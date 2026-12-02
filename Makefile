@@ -201,8 +201,8 @@ accounts-prune:
 	@find var/accounts -name 'user-*.db*' -type f -mtime +28 -delete 2>/dev/null || true
 
 ## serve         run the reader at http://$(HOST):$(PORT), in the foreground
-# The quiz's board is this server's own (ubsite/board.py), in var/state/quiz.db, as
-# every site's is its own: nothing a test does reaches a live one.
+# The quiz's board is kept with this server's own accounts (ubsite/board.py,
+# var/state/user.db): nothing a test does reaches a live one.
 serve: stop accounts-prune
 	@$(PY) -m uvicorn ubsite.app:app \
 		--host $(HOST) --port $(PORT) --reload

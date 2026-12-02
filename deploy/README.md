@@ -28,7 +28,7 @@ Two users, then, with different work:
     python/                  uv's CPython, which the venv's python is a link to
     cache/                   uv's cache
     app/var/state/           ubsite:ubsite 0750   made once by root: all the service writes
-        visits.db  quiz.db  user.db  account.toml  stats.passwd  accounts/
+        visits.db  user.db  board.v  account.toml  stats.passwd  accounts/
 ```
 
 Under `/home` because that is the big disk on the machines made from Tigran's image, whose `/` is small (Tigran, 2026-11-29). `/home/ubsite` is root's, not the account's, so that the account cannot put another tree where its own code, and tigran's deploy commands, run from. uv's Python is in `srv/python` and not where uv keeps one by default, `~/.local/share/uv` in tigran's home, which `ubsite` cannot enter: the venv's interpreter is a link there.
@@ -235,7 +235,7 @@ Each host's record is its own, and each is worth keeping.
 
 `var/state/stats.passwd` is the scrypt hash of the `/stats` password, and is remade, not restored (`sudo -u ubsite .venv/bin/python -m ubsite.stats passwd`, from the tree). The DB-IP database in `var/geoip/` is shipped by `deploy.sh`.
 
-**`var/state/quiz.db`** is the quiz's board (`ubsite/board.py`), one on each host since 2026-11-18, each site's own (the VPS kept one for both sites before): the names readers chose and the first answers they gave, no IP address, no cookie. It is the one thing readers gave a site, and no build makes it again, so `deploy.sh` brings a copy of each host's here before every deploy to that host, made there by SQLite's own backup, to `var/board/quiz-<host>-<date>.db` (the copies named `quiz-<date>.db`, with no host, are the VPS's from before that day). A host where nobody has joined has no file, and none is brought. To restore one: stop the unit on its host, put the copy at `var/state/quiz.db` as `ubsite` (and remove any `quiz.db-wal` and `quiz.db-shm` beside it), start the unit. A host's copy is that host's board, and is never put on the other. `tests/test_board.py` restores a copy made the same way and reads the same board from it.
+**The quiz's board** (`ubsite/board.py`) is kept with the accounts since 2026-12-02, in `user.db`, a line an account's, and is in every copy of them, below. `var/state/quiz.db`, where each host kept a board of its own until then, is read by nothing; the copies of it that `deploy.sh` brought to `var/board/` here before each deploy are of that board, and are made no more. Removing the file from a host, and those copies, is Tigran's word.
 
 **`var/state/user.db`** is the accounts (`ubsite/account.py`), on a host that has them: who has signed in, by Google's id, with an address, a name and a picture, and what each keeps, their settings, place and bookmarks. No build makes it again, and its readers would miss it.
 
@@ -354,9 +354,9 @@ systemctl list-timers ubsite-peer.timer
 
 ## The quiz's board
 
-**Each site keeps its own** since 2026-11-18 (Tigran), in `var/state/quiz.db` on its host, made by the first name put on it: a page asks the site it is on, and nothing of the board on one site depends on reaching the other. From 2026-10-28 until then ubsite.sigmaai.au kept one board for both (`UB_BOARD`), and pi5's pages sent to it across origins. The unit is the same file on both hosts, and no environment variable names a board. Its only POSTs, `/quiz/board/join` and `/quiz/board/answers`, have nginx locations of their own, exact matches (trap 19), with a body of up to 16 KB and 10 a minute from one address; everything else keeps the 1 KB limit.
+**One board at both addresses**, a line the account's, since 2026-12-02 (Tigran; `DECISIONS.md`, The quiz): kept with the accounts in `var/state/user.db`, and passed between the two hosts with them, by the exchange above, whose version is 2 with it. It needs nothing installed: no unit, no secret and no nginx change of its own. The host at home tells the main site of a line put on or taken off there as the answer goes, and hears of one at the main site at its next asking, every five minutes or when a reader there looks at their own line. Until that day each site kept its own, in `var/state/quiz.db`, a line a browser's (from 2026-11-18; one on the main site for both before).
 
-**The nginx files changed with it on 2026-10-28**, and were installed on both hosts then; the change of 2026-11-18 is to a comment in each, the locations standing as they were, so nothing needs installing for it. To install one, as root, which is Tigran's to run (CLAUDE.md, Privilege):
+Its writes, `/quiz/board/join` and `/quiz/board/answers`, have nginx locations of their own, exact matches (trap 19), with a body of up to 16 KB and 10 a minute from one address, installed on both hosts since 2026-10-28; `/quiz/board/leave` and everything else keep the 1 KB limit. Should a host's file ever differ from the repository's, as root, which is Tigran's to run (CLAUDE.md, Privilege):
 
 ```
 # the VPS, from /home/ubsite/srv/app
@@ -367,16 +367,17 @@ install -m0644 -o root -g root deploy/ubsite.nginx /etc/nginx/sites-available/ub
 nginx -t && systemctl reload nginx
 ```
 
-Then, through nginx itself (trap 19), on each site: `curl -sI https://ubsite.sigmaai.au/quiz/board` is a 200, not a 301; `/quiz/board/lines` is that site's lines, `{"lines": []}` where nobody has joined; a POST to `/quiz/board/answers` with a token the board has never had is the app's 404, `{"error": "unknown"}`; a join of 2 KB with a name that is none is the app's 400 and not nginx's 413, which a POST of 40 KB is; and an `OPTIONS` to `/quiz/board/join` with the other site's `Origin` is a 405 with no `Access-Control-Allow-Origin`.
+Through nginx itself (trap 19), on each site: `curl -sI https://ubsite.sigmaai.au/quiz/board` is a 200, not a 301; `/quiz/board/lines` is the board, `{"lines": []}` where nobody is on it, the same at both addresses once the hosts have exchanged; `/quiz/board/me` with no cookie is a 401, `{"error": "signed out"}`, and so is a POST to `/quiz/board/join` with no cookie; one of 40 KB is nginx's 413; and an `OPTIONS` to `/quiz/board/join` with the other site's `Origin` is a 405 with no `Access-Control-Allow-Origin`.
 
-A name that should not be there is taken off on the host whose board it is on, its line kept and the name still taken:
+A line that should not be there is hidden on either host, and is then hidden at both addresses once they have exchanged; the line and its answers are kept, and its reader is not told. By the account's number on that host, which `list` gives, with the name and the address:
 
 ```
 cd /home/ubsite/srv/app
 sudo -u ubsite .venv/bin/python -m ubsite.board list
-sudo -u ubsite .venv/bin/python -m ubsite.board hide "NAME"       # and `show` to put it back
-sudo -u ubsite .venv/bin/python -m ubsite.board rename "OLD" "NEW"
+sudo -u ubsite .venv/bin/python -m ubsite.board hide ID       # and `show ID` to put it back
 ```
+
+The name and the picture are Google's, so there is nothing to rename: a reader changes them in their Google account, and the board has them from the next time they sign in.
 
 ---
 

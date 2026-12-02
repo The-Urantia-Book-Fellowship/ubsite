@@ -3,10 +3,12 @@
 Everything else under var/ is made by a build and shipped by a deploy, the
 database, the offline copy, the model, and the service only reads it.  What it
 writes is here and nowhere else: the visit counter's record (visits.py), the
-quiz's board (board.py), the accounts with their nightly copies and the host's
-own secrets for them (account.py), and the hash of the /stats password
-(stats.py).  So this directory is, exactly, what a host holds that no build can
-make again, and what is backed up.
+accounts with their nightly copies and the host's own secrets for them
+(account.py), the quiz's board, which is kept with the accounts since
+2026-12-02 (board.py; and board.v, an empty file whose time says when the
+board last changed), and the hash of the /stats password (stats.py).  So this
+directory is, exactly, what a host holds that no build can make again, and
+what is backed up.
 
 On a host the service runs as a user of its own, `ubsite`, which owns this
 directory and nothing else: the code and all that a deploy ships are the

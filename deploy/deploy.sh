@@ -578,23 +578,10 @@ for HOST in $HOSTS; do
     ready "$HOST"
 done
 
-# The quiz's board (ubsite/board.py), each site's own since 2026-11-18: the one
-# thing a site holds that readers gave it, and no build can make again.  Before
-# anything is shipped, a copy of each host's, made by SQLite's own backup on the
-# host (copy_made, above), is brought here to var/board/, named for the host
-# and dated; never shipped back.  None from a host where nobody has joined.
-# (The copies named quiz-<date>.db, without a host, are the VPS's, from when it
-# kept the one board for both sites.)
-for HOST in $HOSTS; do
-    if ssh "$HOST" "test -f $STATE/quiz.db"; then
-        when="$(date +%F-%H%M%S)"
-        mkdir -p "$HERE/var/board"
-        copy_made "$HOST" quiz
-        rsync -a "$HOST:$STATE/quiz-backup.db" "$HERE/var/board/quiz-$HOST-$when.db"
-        ssh "$HOST" "sudo -n -u $RUNAS rm -f $STATE/quiz-backup.db"
-        echo "==> $HOST's quiz board, backed up: var/board/quiz-$HOST-$when.db"
-    fi
-done
+# The quiz's board (ubsite/board.py) is kept with the accounts since 2026-12-02,
+# a line an account's, and is in the copy of them made below.  Until then each
+# host had a quiz.db of its own, a copy of which was brought to var/board/ here
+# before every deploy; the file is read by nothing now.
 
 # The accounts (ubsite/account.py), each host's own var/state/user.db: who has
 # signed in there, and what each keeps.  The host backs them up itself every

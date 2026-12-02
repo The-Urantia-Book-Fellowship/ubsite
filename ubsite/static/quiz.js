@@ -24,19 +24,42 @@
 // layout, `first` {"366.1": mask}, whatever quiz it came in; and the best score
 // at one sitting of each paper, `best`, which /quiz shows beside the paper.
 //
-// The board (ubsite/board.py; Tigran, 2026-10-28): after a quiz, an offer to
-// put a name on it, which a reader may leave unanswered: no switch in Settings
-// since 2026-11-18, when a browser that kept `quizboard` off began to read as
-// if it had no such key.  A reader who takes the offer gets a token made here,
-// which the board knows the line by, and the board is sent every first answer;
-// after each later quiz, those not yet sent (`sent`).  The board marks them
-// itself.  Nothing is sent before a reader asks.  The board is the site's own
-// since that day, asked at the page's origin, where one site kept it for both
-// before; so a browser on the board from the other site holds a token this
-// one does not know, and is offered again, its first answers going with the
-// name.  Offline, or with the browser wrongly saying so (trap 40), the send is
-// simply tried, and what is not sent waits for the next quiz.  /quiz/board
-// draws the board.
+// The board (ubsite/board.py): one at both of the site's addresses, a line the
+// account's, under the name and the picture Google gives it (Tigran,
+// 2026-12-02; a browser's until then, by a token made here, under a name its
+// reader typed).  After a quiz a reader signed in is offered to put their
+// results on it, which they may leave unanswered, and a reader signed out a
+// line that leads to signing in; on a host with no accounts, nothing.  A
+// reader who takes the offer has every first answer sent, in parts; after each
+// later quiz, those not yet sent (`sent`).  The board marks them itself.
+// Nothing is sent before a reader asks: after a quiz the board is asked only
+// whether this reader's line is on it, and the answers go once it is.
+//
+// `sent` is for one account and one putting on of its line: `on`, the
+// account's id and its host's database as the browser keeps them (ub_who) and
+// the putting on the server last answered with (`e`).  Where that is another,
+// a second reader on this browser or a line taken off and put on again from
+// another device, nothing has been sent, and every first answer goes again;
+// the browser compares at every contact, after each quiz, where it asks even
+// with nothing new, and on the board's page.  The first answers themselves
+// are the browser's, not the account's.  Offline, or with the browser wrongly
+// saying so (trap 40), the send is simply tried, and what is not sent waits
+// for the next quiz.  /quiz/board draws the board, each line with its picture
+// from this site's own copy of it, and under it what this reader may do: put
+// their results on it, or take them off again.
+//
+// A reader sees their own results before anyone else does (Tigran,
+// 2026-12-02: "to see them, to anticipate what I am about to put on the quiz
+// board"): the offer shows their whole line as it will stand, what this
+// browser keeps counted as the board counts.  Counted here, against the right
+// answers /quiz carries for every question and /quiz/board/key gives
+// elsewhere: no answer is sent to be counted.  And they can start afresh ("I
+// see no way to reset my quiz results completely"): Reset my results, a
+// button beside Put me on the board in the offer, and beside Take me off the
+// board under it for a reader who is on it (his design, the same day, in
+// place of a line on /quiz: "just add another blue button"), forgets all that
+// this browser keeps for the quiz, and for a reader on the board takes the
+// line off first, the answers kept for it deleted.
 (function () {
   'use strict';
   var main = document.querySelector('main.quiz');
@@ -54,6 +77,8 @@
       var s = JSON.parse(localStorage.getItem(KEY) || 'null');
       if (s && s.v === 1 && s.first && s.best) {
         if (!s.sent) s.sent = {};
+        // What the board before 2026-12-02 kept here: its line was this browser's.
+        delete s.token; delete s.line; delete s.name; delete s.pending;
         return s;
       }
     } catch (e) { /* storage blocked or cleared: the quiz still runs */ }
@@ -246,14 +271,25 @@
   // Offered after every quiz but with Quiz off, when a quiz is run only by a
   // reader who asked for its address, and the links to the board are hidden
   // too (ub.css .qboard).
+  var PART = 400;                    // first answers to a request: the whole quiz in a few, whatever it grows to
   function boardOn() {
     var g = window.ubSettings ? window.ubSettings.get() : {};
     return g.quiz !== false;
   }
-  function post(path, body) {
-    return fetch(path, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' },
-                                 body: JSON.stringify(body) })
-      .then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); });
+  function hasAccounts() { return document.documentElement.classList.contains('hasacct'); }
+  // Who is signed in, as the browser keeps it (base.html ubMe, ub_who): its
+  // id and its host's database, its name, its picture; null for no one, and
+  // on a host that has no accounts.
+  function who() {
+    var me = null;
+    try { if (hasAccounts()) me = JSON.parse(localStorage.getItem('ub_who') || 'null'); } catch (e) { /* as load() */ }
+    return me && typeof me === 'object' && typeof me.name === 'string' && me.name && me.id ? me : null;
+  }
+  // The board asked, as the reader signed in: with the session's cookie.
+  function site(path, body) {
+    var o = { credentials: 'same-origin', headers: {} };
+    if (body) { o.method = 'POST'; o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body); }
+    return fetch(path, o).then(function (r) { return r.json().then(function (j) { return { status: r.status, j: j }; }); });
   }
   // The first answers the board has not had: [id, v, mask] each.
   function unsent(s) {
@@ -262,55 +298,192 @@
       return [+iv[0], +iv[1], s.first[k]];
     });
   }
-  function sentAll(s, list) {
-    list.forEach(function (a) { s.sent[a[0] + '.' + a[1]] = 1; });
+  function tag(me, e) { return me.id + '/' + me.db + '/' + e; }
+  // Every first answer the board has not had, a part to a request: to `path`
+  // first, the putting on or the answers of a line that is on, and the rest as
+  // answers.  The last answer of the board's; one that is not a 200 ends it.
+  function give(me, path) {
+    var part = unsent(load()).slice(0, PART);
+    return site(path, { a: part }).then(function (r) {
+      if (r.status !== 200) return r;
+      var k = load(), t = tag(me, r.j.e);
+      if (k.on !== t) { k.on = t; k.sent = {}; }           // another account's, or a line put on again: nothing of it was sent
+      part.forEach(function (a) { k.sent[a[0] + '.' + a[1]] = 1; });
+      save(k);
+      return unsent(k).length ? give(me, '/quiz/board/answers') : r;
+    });
+  }
+  // A line's picture: this site's copy of it, by its key or, for the reader's
+  // own before it is on the board, as the browser keeps it; with none, the
+  // name's first letter, as the account's menu draws it (base.html ubMe).
+  function pic(src, name) {
+    var e;
+    if (src) {
+      e = el('img', 'qpic');
+      e.src = src;
+      e.alt = '';
+      e.width = e.height = 32;
+      e.loading = 'lazy';
+      e.decoding = 'async';
+    } else {
+      e = el('span', 'qpic qinit');
+      e.textContent = String.fromCodePoint(String(name).trim().codePointAt(0) || 63).toUpperCase();
+      e.setAttribute('aria-hidden', 'true');
+    }
+    return e;
+  }
+  function named(src, name) {
+    var w = el('span', 'qwho');
+    w.appendChild(pic(src, name));
+    w.appendChild(el('span', null, esc(name)));
+    return w;
+  }
+  // The board's table, of these lines: each {n, src, name, right, answered,
+  // papers, you}.  The offer shows one, the reader's own, with no place yet.
+  function table(lines) {
+    var wrap = el('div', 'qtable'), t = el('table');
+    t.innerHTML = '<thead><tr><th>#</th><th>' + T('Name') + '</th><th>' + T('Right the first time') +
+                  '</th><th class="nar">' + T('Answered') + '</th><th class="nar">' + T('Papers') + '</th></tr></thead>';
+    var tb = el('tbody');
+    lines.forEach(function (x) {
+      var tr = el('tr', x.you ? 'you' : null);
+      tr.appendChild(el('td', null, String(x.n)));
+      tr.appendChild(el('td')).appendChild(named(x.src, x.name));
+      tr.appendChild(el('td', null, String(x.right)));
+      tr.appendChild(el('td', 'nar', String(x.answered)));
+      tr.appendChild(el('td', 'nar', String(x.papers)));
+      tb.appendChild(tr);
+    });
+    t.appendChild(tb);
+    wrap.appendChild(t);
+    return wrap;
+  }
+  // The right answers of every question the quiz asks, [id, v, mask, paper]
+  // each: this page's own where it carries them all (/quiz), and the board's
+  // key elsewhere, which is the same and names no reader.
+  function keyOf() {
+    if (D && D.q && !('paper' in D)) return Promise.resolve(D.q.map(function (q) { return [q.id, q.v, q.m, q.p]; }));
+    return fetch('/quiz/board/key', { credentials: 'omit' }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    }).then(function (j) { return j.q; });
+  }
+  // What this browser keeps, counted as the board counts a line: the
+  // questions right the first time, those answered, and the papers whose
+  // every question was, each under the layout it has now.
+  function tally(key, s) {
+    var right = 0, answered = 0, all = {}, got = {};
+    key.forEach(function (q) {
+      all[q[3]] = (all[q[3]] || 0) + 1;
+      var a = s.first[q[0] + '.' + q[1]];
+      if (a === undefined) return;
+      answered++;
+      if (a === q[2]) right++;
+      got[q[3]] = (got[q[3]] || 0) + 1;
+    });
+    return { right: right, answered: answered,
+             papers: Object.keys(got).filter(function (p) { return got[p] === all[p]; }).length };
+  }
+  // Asked once more, in `box`: the words, a button that does it (`act`, which
+  // gives a promise) and one that does not (`back`).
+  function sure(box, words, label, keep, act, back) {
+    box.innerHTML = '';
+    var f = el('div', 'qjoin');
+    f.appendChild(el('p', null, words));
+    var row = el('p', 'qacts'), yes = el('button', 'pill solid', label), no = el('button', 'pill', keep);
+    yes.type = no.type = 'button';
+    row.appendChild(yes);
+    row.appendChild(no);
+    f.appendChild(row);
+    var msg = el('p', 'qmsg');
+    msg.setAttribute('aria-live', 'polite');
+    f.appendChild(msg);
+    box.appendChild(f);
+    no.addEventListener('click', back);
+    yes.addEventListener('click', function () {
+      yes.disabled = true;
+      act().catch(function () {
+        yes.disabled = false;
+        msg.innerHTML = T('The board could not be reached.');
+      });
+    });
+    yes.focus();
+  }
+  function button(words, act) {
+    var b = el('button', 'pill solid', words);
+    b.type = 'button';
+    b.addEventListener('click', act);
+    return b;
+  }
+  // The reader's line taken off the board, and with it the answers kept for it.
+  function offBoard() {
+    return site('/quiz/board/leave', {}).then(function (r) {
+      if (r.status !== 200 && r.status !== 404) throw new Error(r.status);
+      var k = load();
+      k.sent = {};
+      delete k.on;
+      save(k);
+    });
+  }
+  // Starting afresh: for a reader on the board the line off first, and only
+  // then, so that nothing is half done, all that this browser keeps for the quiz.
+  function reset(onBoard) {
+    return (onBoard ? offBoard() : Promise.resolve()).then(function () {
+      try { localStorage.removeItem(KEY); } catch (e) { /* as load() */ }
+    });
+  }
+  // Reset my results, asked once more in `box`; `then` once it is done,
+  // `back` if it is not to be.  Whether the reader's line is on the board is
+  // asked as the link is taken, and not before.
+  function resetting(box, then, back) {
+    var me = who();
+    (me ? site('/quiz/board/me').catch(function () { return null; }) : Promise.resolve(null)).then(function (r) {
+      var on = !!(r && r.status === 200 && r.j.on);
+      sure(box, T('quiz:reset') + (on ? ' ' + T('quiz:reset:board') : ''), T('Reset'), T('Keep them'),
+           function () { return reset(on).then(then); }, back);
+    });
   }
   function placed(box, j) {
     box.innerHTML = '';
-    box.appendChild(el('p', 'qplace', T('{name} is on the board, in place {p} of {n}.',
-                                         { name: j.name, p: j.place || j.of, n: j.of }) +
+    box.appendChild(el('p', 'qplace', (j.place ? T('{name} is on the board, in place {p} of {n}.',
+                                                    { name: j.name, p: j.place, n: j.of })
+                                                : T('{name} is on the board.', { name: j.name })) +
                                        ' <a href="/quiz/board">' + T('See the board') + '</a>'));
   }
   function unreached(box) {
     box.appendChild(el('p', 'qmsg', T('The board could not be reached. Your answers are kept, and go with the next quiz you finish.')));
   }
-  function toBoard() {
-    var s = load(), box = el('div', 'qjoinbox qboard');
-    run.appendChild(box);
-    if (s.token) {
-      var list = unsent(s);
-      post('/quiz/board/answers', { t: s.token, a: list }).then(function (r) {
-        if (r.status === 404) {          // the board has no such line: offered again
-          var k = load();
-          delete k.token; delete k.line; k.sent = {};
-          save(k);
-          box.remove();
-          toBoard();
-          return;
-        }
-        if (r.status !== 200) throw new Error(r.status);
-        var k2 = load();
-        sentAll(k2, list);
-        save(k2);
-        placed(box, r.j);
-      }).catch(function () { unreached(box); });
-      return;
-    }
+  // A reader signed out: where signing in leads to the board, and its offer.
+  function signIn(box) {
+    box.innerHTML = '';
+    box.appendChild(el('p', 'qsign', '<a href="/account/login?next=%2Fquiz%2Fboard">' +
+                                     T('Sign in to put your results on the quiz board.') + '</a>'));
+  }
+  // The offer: what the board will show, the reader's own line as it will
+  // stand, and two buttons, Put me on the board and Reset my results.  `then`
+  // is told the board's answer once they are on; `gone` is for a reset.
+  function offer(box, me, then, gone) {
+    box.innerHTML = '';
     var f = el('form', 'qjoin');
-    f.appendChild(el('h2', null, T('Put your name on the board?')));
+    f.appendChild(el('h2', null, T('Put your results on the board?')));
     f.appendChild(el('p', null, T('quiz:offer')));
-    var row = el('p', 'namerow'), lab = el('label', 'qnamelab', T('Your name on the board'));
-    lab.htmlFor = 'qname';
-    var inp = el('input');
-    inp.id = 'qname';
-    inp.maxLength = 32;
-    inp.autocomplete = 'nickname';
-    inp.required = true;
-    var add = el('button', 'pill solid', T('Add my name'));
+    var photo = typeof me.photo === 'string' && /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(me.photo);
+    var mine = f.appendChild(el('div', 'qmine'));
+    mine.appendChild(named(photo ? me.photo : '', me.name));
+    // The whole line, counted here from what this browser keeps; with the key
+    // not to be had, the name and the picture alone.
+    keyOf().then(function (key) {
+      var n = tally(key, load());
+      mine.innerHTML = '';
+      mine.appendChild(table([{ n: '', src: photo ? me.photo : '', name: me.name, right: n.right, answered: n.answered,
+                                papers: n.papers, you: true }]));
+    }).catch(function () { /* as it stands */ });
+    var row = el('p', 'qacts'), add = el('button', 'pill solid', T('Put me on the board'));
     add.type = 'submit';
-    row.appendChild(lab);
-    row.appendChild(inp);
     row.appendChild(add);
+    row.appendChild(button(T('Reset my results'), function () {
+      resetting(box, gone, function () { offer(box, me, then, gone); });
+    }));
     f.appendChild(row);
     f.appendChild(el('p', 'qsmall', T('quiz:kept')));
     var msg = el('p', 'qmsg');
@@ -319,63 +492,94 @@
     box.appendChild(f);
     f.addEventListener('submit', function (ev) {
       ev.preventDefault();
-      var k = load(), token = k.pending || hex16();
-      k.pending = token;             // the same token if the first try fails
-      save(k);
-      var list = unsent({ first: k.first, sent: {} });
       add.disabled = true;
       msg.innerHTML = '';
-      post('/quiz/board/join', { t: token, n: inp.value, a: list }).then(function (r) {
-        add.disabled = false;
-        if (r.status === 409) { msg.innerHTML = T('That name is taken: choose another.'); return; }
-        if (r.status === 400 && r.j.error === 'name') {
-          msg.innerHTML = T('A name is letters and digits, with spaces, full stops, hyphens or apostrophes between them, 32 at most.');
-          return;
-        }
+      give(me, '/quiz/board/join').then(function (r) {
         if (r.status !== 200) throw new Error(r.status);
-        var k2 = load();
-        k2.token = token;
-        k2.line = r.j.line;
-        k2.name = r.j.name;
-        delete k2.pending;
-        k2.sent = {};
-        sentAll(k2, list);
-        save(k2);
-        placed(box, r.j);
+        then(r.j);
       }).catch(function () { add.disabled = false; msg.innerHTML = ''; unreached(msg); });
     });
   }
-  function hex16() {
-    var b = new Uint8Array(16);
-    crypto.getRandomValues(b);
-    return Array.prototype.map.call(b, function (x) { return (x + 256).toString(16).slice(1); }).join('');
-  }
-  // /quiz/board: this site's board, this browser's line marked.
-  function drawBoard() {
-    var box = main.querySelector('.boardrun'), me = load().line;
-    fetch('/quiz/board/lines', { credentials: 'omit' }).then(function (r) {
-      if (!r.ok) throw new Error(r.status);
-      return r.json();
-    }).then(function (j) {
-      box.innerHTML = '';
-      if (!j.lines.length) { box.appendChild(el('p', null, T('No one is on the board yet.'))); return; }
-      var wrap = el('div', 'qtable'), t = el('table');
-      t.innerHTML = '<thead><tr><th>#</th><th>' + T('Name') + '</th><th>' + T('Right the first time') +
-                    '</th><th class="nar">' + T('Answered') + '</th><th class="nar">' + T('Papers') + '</th></tr></thead>';
-      var tb = el('tbody');
-      j.lines.forEach(function (x, i) {
-        var tr = el('tr', x.id === me ? 'you' : null);
-        tr.innerHTML = '<td>' + (i + 1) + '</td><td>' + esc(x.name) + '</td><td>' + x.right + '</td><td class="nar">' +
-                       x.answered + '</td><td class="nar">' + x.papers + '</td>';
-        tb.appendChild(tr);
+  function toBoard() {
+    if (!hasAccounts()) return;
+    var box = el('div', 'qjoinbox qboard'), me = who();
+    run.appendChild(box);
+    if (!me) { signIn(box); return; }
+    // Whether the line is on the board, and nothing else, is asked first: no
+    // answer leaves the browser for a reader who has not put them there.
+    site('/quiz/board/me').then(function (r) {
+      if (r.status === 401) { signIn(box); return null; }          // the session has ended, whatever the browser kept
+      if (r.status !== 200) throw new Error(r.status);
+      var on = function (j) { placed(box, j); }, gone = function () { box.remove(); };
+      if (!r.j.on) { offer(box, me, on, gone); return null; }
+      return give(me, '/quiz/board/answers').then(function (g) {
+        if (g.status === 404) offer(box, me, on, gone);                                // taken off a moment ago, elsewhere
+        else if (g.status !== 200) throw new Error(g.status);
+        else placed(box, g.j);
       });
-      t.appendChild(tb);
-      wrap.appendChild(t);
-      box.appendChild(wrap);
+    }).catch(function () { unreached(box); });
+  }
+  // /quiz/board: the board, the reader's own line marked, and under it what
+  // this reader may do.
+  var caughtUp = false;              // the board's page has sent what this browser had, once
+  function drawBoard() {
+    var box = main.querySelector('.boardrun'), me = who();
+    // The reader's own line first: asked for it, the host asks the site's
+    // other host what is new (app.py quiz_board_me), and the lines asked for
+    // after it have that in them.
+    (me ? site('/quiz/board/me').catch(function () { return null; }) : Promise.resolve(null)).then(function (own) {
+      return fetch('/quiz/board/lines', { credentials: 'omit' }).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      }).then(function (j) { return [j, own]; });
+    }).then(function (got) {
+      var j = got[0], mine = got[1] && got[1].status === 200 ? got[1].j : null,
+          out = got[1] && got[1].status === 401, k = load();
+      if (mine && mine.on && !caughtUp && (k.on !== tag(me, mine.e) || unsent(k).length)) {
+        // Put on from another device, or again since this browser last sent:
+        // what it has is sent, once to a page, and the board drawn with it
+        // if it went.  Never again and again: an answer the board will not
+        // take, or a store that cannot be written, would have no end.
+        caughtUp = true;
+        give(me, '/quiz/board/answers').then(function (r) {
+          if (r.status === 200) drawBoard(); else show(j, mine, out);
+        }, function () { show(j, mine, out); });
+        return;
+      }
+      show(j, mine, out);
     }).catch(function () {
       box.innerHTML = '';
       box.appendChild(el('p', 'qmsg', T('The board could not be reached.')));
     });
+    function show(j, mine, out) {
+      box.innerHTML = '';
+      if (!j.lines.length) box.appendChild(el('p', null, T('No one is on the board yet.')));
+      else box.appendChild(table(j.lines.map(function (x, i) {
+        return { n: i + 1, src: /^[0-9a-f]{20}$/.test(x.pic) ? '/quiz/board/photo/' + x.pic : '', name: x.name,
+                 right: x.right, answered: x.answered, papers: x.papers,
+                 you: !!(mine && mine.on && mine.key === x.key) };                 // by its key, never its place
+      })));
+      if (!hasAccounts()) return;
+      // A reader on the board can take their line off whatever Settings'
+      // Quiz says; the offers are made only with it on.
+      var foot = el('div', 'qjoinbox qfoot'), has = boardOn() && Object.keys(load().first).length > 0;
+      if (mine && mine.on) own(foot);
+      else if (mine && has) offer(foot, me, drawBoard, drawBoard);
+      else if ((!me || out) && has) signIn(foot);
+      else return;
+      box.appendChild(foot);
+    }
+    // A reader on the board: Take me off the board, or Reset my results,
+    // each asked once more before it is done.
+    function own(foot) {
+      foot.innerHTML = '';
+      var p = el('p', 'qacts qown'), back = function () { own(foot); };
+      p.appendChild(button(T('Take me off the board'), function () {
+        sure(foot, T('quiz:leave'), T('Take me off'), T('Keep me on'), function () { return offBoard().then(drawBoard); }, back);
+      }));
+      p.appendChild(button(T('Reset my results'), function () { resetting(foot, drawBoard, back); }));
+      foot.appendChild(p);
+    }
   }
 
   // ---- ten at random, and each paper's best (/quiz) -------------------------------

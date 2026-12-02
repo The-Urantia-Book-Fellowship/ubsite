@@ -112,7 +112,7 @@ UB_DB = ROOT / "var" / "ub.db"   # the book: a bookmark is a paragraph of it
 
 # The terms a reader agrees to as an account is made, by the day they last
 # changed: terms.html's, which tests/test_account.py holds this to.
-TERMS = "2026-11-18"
+TERMS = "2026-12-02"
 
 STATE_S = 600                    # from /account/login to Google and back
 PENDING_S = 600                  # from Google's answer to the reader's tick
@@ -163,6 +163,7 @@ CREATE TABLE IF NOT EXISTS user (
   w INTEGER,                         -- ms: the stamp of the address, name and picture as written (peer.py); NULL, never stamped
   g INTEGER,                         -- NULL: the other host is to be told of this row; its number in what this host tells; 0, it came from there
   link INTEGER NOT NULL DEFAULT 0,   -- 1 once the other host has this account too
+  late TEXT,                         -- the latest making among the accounts of this reader that have met in this one (peer.py); NULL, none met
   UNIQUE (provider, subject)
 );
 CREATE TABLE IF NOT EXISTS session (
@@ -205,6 +206,31 @@ CREATE TABLE IF NOT EXISTS gone (
   till INTEGER,                      -- ms: kept until then; NULL, until the other host has it, and for as long again after
   g INTEGER                          -- as user.g
 );
+-- A reader's line on the quiz's board (board.py), the account's own and so the
+-- same at both addresses (peer.py).  Three things in a row: when the line was
+-- last taken off, `since`; its putting on, `e` and `at`; and whether it was
+-- hidden by hand.  It is on the board where e = since.
+CREATE TABLE IF NOT EXISTS board (
+  user_id INTEGER PRIMARY KEY REFERENCES user(id),
+  since INTEGER NOT NULL DEFAULT 0,  -- ms: when the line was last taken off; 0, never
+  e INTEGER,                         -- the `since` it was put on under; NULL, never put on
+  at INTEGER,                        -- ms: when it was put on
+  hid INTEGER NOT NULL DEFAULT 0,    -- hidden from the host's command line
+  hid_w INTEGER NOT NULL DEFAULT 0,  -- ms: that choice's stamp
+  g INTEGER                          -- as user.g
+);
+-- The first answer the account gave a question, under a layout of its
+-- answers, since the line was last put on: of two, on two hosts, the earlier.
+CREATE TABLE IF NOT EXISTS answer (
+  user_id INTEGER NOT NULL REFERENCES user(id),
+  question INTEGER NOT NULL,         -- quiz_question.id, for ever
+  v INTEGER NOT NULL,                -- the layout of its answers it was given under
+  e INTEGER NOT NULL,                -- the line's `since` it was given under: one given before the line was taken off is gone
+  mask INTEGER NOT NULL,             -- the answers chosen, bit n for answer n
+  at INTEGER NOT NULL,               -- ms: when a server first had it
+  g INTEGER,                         -- as user.g
+  PRIMARY KEY (user_id, question, v)
+) WITHOUT ROWID;
 -- What some accounts may use and others not: given by address from the host's
 -- command line, and bound to the account itself the first time that address
 -- signs in, so that it follows the account and not an address that changes hands.
@@ -551,12 +577,12 @@ class Accounts:
                                  ("pending", "picture", "TEXT NOT NULL DEFAULT ''"),
                                  ("user", "n", "INTEGER NOT NULL DEFAULT 0"),
                                  ("user", "w", "INTEGER"), ("user", "g", "INTEGER"),
-                                 ("user", "link", "INTEGER NOT NULL DEFAULT 0"),
+                                 ("user", "link", "INTEGER NOT NULL DEFAULT 0"), ("user", "late", "TEXT"),
                                  ("item", "w", "INTEGER"), ("item", "g", "INTEGER")):
             if col not in {r[1] for r in con.execute(f"PRAGMA table_info({table})")}:
                 con.execute(f"ALTER TABLE {table} ADD COLUMN {col} {kind}")
         # After the columns: a file made before them has none to index until now.
-        for table in ("user", "item", "gone"):
+        for table in ("user", "item", "gone", "board", "answer"):
             con.execute(f"CREATE INDEX IF NOT EXISTS {table}_g ON {table}(g)")
         con.execute("INSERT OR IGNORE INTO meta VALUES ('id', ?)", (secrets.token_hex(8),))
         return con
@@ -610,7 +636,8 @@ class Accounts:
                 # had now, the one kept before stays.
                 new = (email, name) + (tuple(photo) if photo else (row[3], row[4]))
                 con.execute("UPDATE user SET seen = ? WHERE id = ?", (now(), row[0]))
-                if new != tuple(row[1:5]):
+                moved = new != tuple(row[1:5])
+                if moved:
                     # Changed, and so the other host's to hear of (peer.py):
                     # not at every sign-in, which would send the picture each time.
                     con.execute("UPDATE user SET email = ?, name = ?, photo = ?, photo_type = ?, w = ?, g = NULL"
@@ -618,6 +645,7 @@ class Accounts:
                 token = self._session(con, row[0], email)
                 kind = "in"
             else:
+                moved = False
                 token = secrets.token_urlsafe(32)
                 con.execute("INSERT INTO pending (token, subject, email, name, expires, picture) VALUES (?,?,?,?,?,?)",
                             (digest(token), sub, email, name, int(time.time()) + PENDING_S, picture))
@@ -625,6 +653,13 @@ class Accounts:
             con.execute("COMMIT")
         finally:
             con.close()
+        if moved:
+            # A name or a picture the quiz's board may be showing: every
+            # worker reads the board again (board.py changed(), whose file this is).
+            try:
+                self.path.with_name("board.v").touch()
+            except OSError:
+                pass
         return kind, token, local(nxt)
 
     def _known(self, sub: str) -> bool:
@@ -768,13 +803,17 @@ class Accounts:
         host's database, made while it still had the account, can live.  The
         later of two deletions of one reader's accounts stands.  And a deletion is never dated before the account
         it deletes was made, whatever two hosts' clocks say: it deletes, on
-        the other host, what was made no later than it."""
-        row = con.execute("SELECT provider, subject, made FROM user WHERE id = ?", (user_id,)).fetchone()
+        the other host, what was made no later than it.  Nor before the
+        making of any account of this reader's that has met in this one
+        (`late`): the other host may still hold that one as it was made,
+        under its own, later, time, and would keep it, and tell of it again."""
+        row = con.execute("SELECT provider, subject, made, late FROM user WHERE id = ?", (user_id,)).fetchone()
         if row is None:
             return
-        for table, col in (("session", "user_id"), ("allow", "user_id"), ("item", "user_id"), ("user", "id")):
+        for table, col in (("session", "user_id"), ("allow", "user_id"), ("item", "user_id"), ("answer", "user_id"),
+                           ("board", "user_id"), ("user", "id")):
             con.execute(f"DELETE FROM {table} WHERE {col} = ?", (user_id,))
-        dig, at = fingerprint(row[0], row[1]), max(at, ms_of(row[2]))
+        dig, at = fingerprint(row[0], row[1]), max(at, ms_of(row[2]), ms_of(row[3]) if row[3] else 0)
         was = con.execute("SELECT at FROM gone WHERE dig = ?", (dig,)).fetchone()
         if was is None or was[0] < at:
             con.execute("INSERT OR REPLACE INTO gone (dig, at, till, g) VALUES (?,?,?,?)",

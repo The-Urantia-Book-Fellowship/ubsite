@@ -242,7 +242,9 @@ def run(tmp: pathlib.Path) -> int:
         pg.click(".acct-make")
         pg.wait_for_url(SITE + "/101:4")
         ok(True, "ticked, the account is made and the reader is back at the page being read")
-        ok(users(db) == [(ADA["email"], ADA["name"], "2026-11-18")], "the account, with the terms agreed to: " + repr(users(db)))
+        # The day the terms last changed (account.TERMS, which tests/test_account.py holds to terms.html's).
+        terms = (ROOT / "ubsite" / "account.py").read_text(encoding="utf-8").split('TERMS = "', 1)[1].split('"', 1)[0]
+        ok(users(db) == [(ADA["email"], ADA["name"], terms)], "the account, with the terms agreed to: " + repr(users(db)))
         who = pg.evaluate(WHO)
         ok(bool(who) and who.get("name") == "Ada Reader" and who.get("email") == ADA["email"] and who.get("features") == [],
            "the browser keeps who is signed in")

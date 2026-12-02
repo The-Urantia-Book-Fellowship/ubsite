@@ -22,7 +22,7 @@ from ubsite import app as site, l10n  # noqa: E402
 
 PAGES = {"/privacy": ("Privacy", "privacy:lead"), "/terms": ("Terms of use", "terms:lead")}
 # When each last changed, as its lead says it: moved with the page's words.
-CHANGED = {"privacy:lead": "2026-12-02", "terms:lead": "2026-11-18"}
+CHANGED = {"privacy:lead": "2026-12-02", "terms:lead": "2026-12-02"}
 
 
 class Words(unittest.TestCase):
@@ -56,6 +56,39 @@ class Words(unittest.TestCase):
         for k in ("privacy:account:1", "privacy:browser"):
             self.assertTrue(str(l10n.tr(k)["ru"]).strip())
 
+    def test_privacy_says_what_the_quizs_board_shows_and_keeps(self):
+        """A line is an account's, under the name and picture Google gives
+        it (ubsite/board.py; Tigran, 2026-12-02).  Held to the code: the board
+        is kept with the accounts and passed between the hosts with them
+        (peer.TABLES), an account deleted takes its line (account.remove_in),
+        a line taken off has its answers deleted (board.leave), and nothing
+        of the quiz follows an account but by the board (account.KINDS)."""
+        import inspect
+        from ubsite import account, board, peer
+        said, browser, two, three, terms = (str(l10n.tr(k)["en"]) for k in (
+            "privacy:board", "privacy:browser", "privacy:account:2", "privacy:account:3", "terms:board"))
+        self.assertIn("for readers who are signed in, and only if you ask", said)
+        self.assertIn("shows everyone the name and picture of your Google account", said)
+        self.assertIn("passed between the site’s two servers as the account is", said)
+        self.assertTrue({"board", "answer"} <= set(peer.TABLES))
+        self.assertIn("your line goes and those answers are deleted", said)
+        self.assertIn('"DELETE FROM answer WHERE user_id = ?"', inspect.getsource(board.Board.leave))
+        self.assertIn("that the line was taken off, and when, stays with the account", said)
+        self.assertIn("Deleting your account deletes them too", said)
+        gone = inspect.getsource(account.Accounts.remove_in)
+        self.assertIn('("answer", "user_id")', gone)
+        self.assertIn('("board", "user_id")', gone)
+        self.assertIn(f"up to {account.KEEP_DAYS + 1} days more", said)
+        self.assertIn("Your answers in the quiz stay in the browser unless you put your results on the quiz’s board", browser)
+        self.assertEqual(account.KINDS, ("set", "place", "mark"))
+        self.assertIn("to everyone beside your results if you put them on the quiz’s board: no page of the site loads it from Google", two)
+        self.assertIn("only your name and picture are shown to others, on the quiz’s board, and only if you put your results there", three)
+        self.assertIn("shows the name and picture of your Google account, and is seen by everyone", terms)
+        self.assertIn("may be hidden", terms)
+        for k in ("privacy:board", "privacy:browser", "privacy:account:2", "privacy:account:3", "terms:board", "quiz:offer",
+                  "quiz:kept", "quiz:leave", "quiz:board"):
+            self.assertTrue(str(l10n.tr(k)["ru"]).strip(), k)
+
     def test_privacy_says_what_the_two_servers_pass_to_each_other_and_how_an_account_is_deleted(self):
         """One account at both addresses (ubsite/peer.py; Tigran, 2026-12-01).
         Held to the code: how often the two exchange is the asking host's
@@ -65,7 +98,8 @@ class Words(unittest.TestCase):
         who, first, last = (l10n.tr(k, mail="contact@example.com") for k in ("privacy:who", "privacy:account:1", "privacy:account:5"))
         timer = (ROOT / "deploy" / "ubsite-peer.timer").read_text(encoding="utf-8")
         self.assertIn("OnCalendar=*:02/5\n", timer)
-        self.assertIn("with one exception: the accounts of readers who sign in, which the two servers pass to each other", str(who["en"]))
+        self.assertIn("with one exception: the accounts of readers who sign in, and with them the quiz’s board, "
+                      "which the two servers pass to each other", str(who["en"]))
         self.assertIn("An account is the same at both addresses: the two servers pass it to each other, with what it keeps, "
                       "over an encrypted connection, at least every five minutes", str(first["en"]))
         self.assertIn("не реже чем каждые пять минут", str(first["ru"]))
