@@ -3281,23 +3281,16 @@ main.prose.charts { max-width: 92ch; }
    translations fold under it; then the study notes and the King James
    Version, lists as the ordinary search has them (.hits), shown and hidden by
    the same switches (.ix, .bystudy, .bybible).  The page is as wide as a
-   reading path's, the text's measure and the margin; what is not the text
-   keeps to the measure.  What stands around the text is sized in em, of the
+   reading path's, the text's measure and the margin; what is not a passage
+   stands in the text's track, as wide as the passages' text.  What stands around the text is sized in em, of the
    text, which grows with the window (Tigran, 2026-11-22).  Every class begins
    with mn (CLAUDE.md trap 58). */
 main.prose.meaning { max-width: calc(var(--measure) + 2rem + 26ch + 2.4rem); padding: 2rem 1.2rem 0; }
-.meaning > :is(h1, .mnlead, .mnform, .mntry, .mnsay, noscript) { max-width: var(--measure); }
-.mnform { display: flex; align-items: stretch; gap: .6em; margin: 1.3em 0 .7em; }
-.mnq { flex: 1 1 0; width: 0; min-width: 0; font: inherit; font-size: 1em; line-height: 1.3; color: var(--text);
-       padding: calc(.5em + var(--lift)) 1em calc(.5em - var(--lift)); background: var(--field);
-       border: 1px solid var(--field-edge); border-radius: 999px; -webkit-appearance: none; appearance: none; }
-.mnq::placeholder { color: var(--faint); opacity: 1; }
-.mnq:hover { border-color: var(--link); }
-.mnq:focus { background: var(--paper); border-color: var(--link); outline: 0;
-             box-shadow: 0 0 0 3px color-mix(in oklch, var(--link) 22%, transparent); }
-.mnq::-webkit-search-cancel-button { -webkit-appearance: none; }
-.mngo { flex: none; font-size: 1em; padding-top: 0; padding-bottom: 0; }
-.mngo > span { position: relative; top: var(--lift); }
+.meaning > noscript { max-width: var(--measure); }
+/* The page's title, for a screen reader alone: the page has no title or box
+   of its own to see, the header's box being the one it asks in (Tigran,
+   2026-12-02, GitHub issue 2: "that enormous title"). */
+.mnh1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .mntry { margin: 1.1em 0 0; font-size: .92em; }
 .mntry p { margin: 0 0 .25em; color: var(--faint); }
 .mntry ul { list-style: none; margin: 0; padding: 0; }
@@ -3305,8 +3298,11 @@ main.prose.meaning { max-width: calc(var(--measure) + 2rem + 26ch + 2.4rem); pad
 /* Once a question is asked, what the page is and its examples make way for the answer. */
 .meaning.mnasked :is(.mnlead, .mntry) { display: none; }
 .mnsay { margin: 1.4em 0 0; }
-.mnout { margin-top: 1.2em; }
 .mnout > .mnanswer > section { margin: 1.8em 0 0; }
+/* The answer's first list stands where the lead stood, at the page's top:
+   nothing of the page is shown above it, the title being gone (2026-12-02). */
+.mnout > .mnanswer > section:first-child,
+:root[data-index="off"] .mnout > .mnanswer > .mnix + section { margin-top: 0; }
 .mnout h2 { margin: 0 0 .5em; }
 .mnout h2 span { color: var(--faint); font-size: .9rem; }
 /* The index's entries one to a line, as every list of results is (Tigran,
@@ -3330,14 +3326,19 @@ main.prose.meaning { max-width: calc(var(--measure) + 2rem + 26ch + 2.4rem); pad
    with the index folded (Tigran, 2026-11-24, of the Bible's list, which kept
    the measure at Full, half his screen, while the passages took the page). */
 .mngrid > .hits { grid-column: 1; min-width: 0; margin: 0; }
+/* And so are what the page is, its examples and what it says, before an
+   answer (Tigran, 2026-12-02: the lead "does not honour the Settings =>
+   Reading => Full value").  In a grid no margin collapses with the next, and
+   the lead is no longer the page's own child, which .prose > .lead sizes at
+   the text's: so it is sized here, and the examples' margin alone stands
+   between the two, as it did. */
+.mngrid > :is(.mnlead, .mntry, .mnsay) { grid-column: 1; min-width: 0; }
+.mngrid > .mnlead { font-size: 1em; margin: 0; }
 :root[data-width="full"] .mnh { max-width: none; }
 /* On the ordinary search's results, the way to the other search (search.html). */
 .results .bymeaning { margin: .1rem 0 0; font-size: .95rem; }
 @media (max-width: 40rem) {
   main.prose.meaning { padding: 1.4rem 1.2rem 0; }
-  .mnform { gap: .4em; }
-  .mnq { padding-left: .8em; padding-right: .8em; }
-  .mngo { padding-left: .9em; padding-right: .9em; }
 }
 
 /* ---- unit conversions (/units; units.html, units.js) ----------------------

@@ -7,11 +7,15 @@ Not a gate: it needs Chrome, and the model (var/embed/bge-m3/, var/embed.db).
 It runs the app itself on 127.0.0.1:8144, with the model, the visit counter
 off and no offline copy to offer.
 
-  a question: an example tapped is asked, its words in the box and in the
-  address after the #; the answer has the index's entries, passages set as
-  the text is, and the King James Version's list; what the page is and its
-  examples make way; typed and entered, asked again by the button, and the
-  one before come back to by Back;
+  the page: no title to see and no box of its own (GitHub issue 2), the
+  header's box ticked By meaning there whatever the device keeps, and taking
+  the keys on a desk;
+
+  a question: an example tapped is asked, its words in the header's box and
+  in the address after the #; the answer has the index's entries, passages
+  set as the text is, and the King James Version's list; what the page is and
+  its examples make way; typed and entered, the same words entered again
+  asked again, and the one before come back to by Back;
 
   no question in any address asked of the server, only in a POST's body;
 
@@ -33,14 +37,17 @@ off and no offline copy to offer.
 
   the lists: each heading says how many it holds; the index's entries one to
   a line; with Width at Full the lists as wide as the passages, with Measured
-  the measure;
+  the measure; and before a question, what the page is and its examples as
+  wide as the passages' text will be, at Full too (Tigran, 2026-12-02);
 
   the ways in: the header's tick, By meaning, at 320, 390, 836 and 1280 px,
   in both languages, at the four Interface text sizes: inside the box, under
   the pointer, the header no wider than the window (traps 65, 68); ticked,
   Enter asks the box's words by meaning, on any page and on the page itself,
   the tick kept from page to page and the box's placeholder saying which
-  search it is; not ticked, Enter is the ordinary search; the home page's
+  search it is; not ticked, Enter is the ordinary search; on Search by
+  meaning's page ticked with nothing kept, and off again on the next page;
+  unticked there by hand, Enter there is the ordinary search; the home page's
   tile; the line on the ordinary search's results.
 """
 
@@ -67,6 +74,8 @@ SEEN = "try { localStorage.setItem('ub_tour', 'seen'); localStorage.setItem('ub_
 Q1 = "Why does God allow suffering?"
 Q2 = "How do prayer and worship differ?"
 QRU = "Чем молитва отличается от поклонения?"
+# The header's box, the one Search by meaning asks in (base.html .find).
+HBOX = '.find input[name="q"]'
 
 
 def ok(cond, what):
@@ -95,8 +104,27 @@ def answered(pg, timeout=20000):
     pg.wait_for_timeout(250)
 
 
+# The measure, as a block in the page sets it: a probe of that width, at the
+# page's own font size, as the text's grid has it (CLAUDE.md trap 60).
+MEASURE = """() => { const m = document.querySelector('main.meaning'), d = document.createElement('div');
+    d.style.width = 'var(--measure)'; m.appendChild(d); const w = Math.round(d.getBoundingClientRect().width); d.remove(); return w; }"""
+
+
+def lead_then_q1(pg) -> dict:
+    """The page with nothing asked: how wide what it is and its examples
+    stand; then Q1 asked on it, by the address."""
+    pg.goto(BASE + "/meaning")
+    pg.wait_for_function("() => window.ubMeaning")
+    pg.wait_for_timeout(150)
+    w = pg.evaluate("""() => { const w = s => Math.round(document.querySelector(s).getBoundingClientRect().width);
+        return {lead: w('.mnlead'), tries: w('.mntry')}; }""")
+    pg.evaluate("(q) => { location.hash = '#q=' + encodeURIComponent(q); }", Q1)
+    answered(pg)
+    return w
+
+
 STATE = """() => ({
-  box: document.querySelector('.mnq').value,
+  box: document.querySelector('.find input[name="q"]').value,
   hash: decodeURIComponent(location.hash),
   entries: document.querySelectorAll('.mnix .mnentries a').length,
   passages: document.querySelectorAll('.mnp').length,
@@ -124,7 +152,18 @@ def run() -> int:
         s = pg.evaluate(STATE)
         ok(s["lead"] and s["tries"] and not s["passages"] and not s["say"],
            "the page opens with what it is and its examples, and nothing asked")
-        ok(pg.evaluate("() => document.activeElement === document.querySelector('.mnq')"), "the box has the keys on a desk")
+        page = pg.evaluate("""() => { const h = document.querySelector('main.meaning h1').getBoundingClientRect();
+            return {inputs: document.querySelectorAll('main.meaning input, main.meaning form, main.meaning button').length,
+                    h1: [Math.round(h.width), Math.round(h.height)],
+                    tick: document.querySelector('.find .bym input').checked,
+                    kept: localStorage.getItem('ub_bym'),
+                    holder: document.querySelector('.find input[name="q"]').getAttribute('placeholder'),
+                    keys: document.activeElement === document.querySelector('.find input[name="q"]')}; }""")
+        ok(page["inputs"] == 0 and page["h1"][0] <= 1 and page["h1"][1] <= 1,
+           f"no box, button or title to see on the page itself ({page['inputs']} controls, the title {page['h1']})")
+        ok(page["tick"] and page["kept"] is None and "question" in page["holder"],
+           "with nothing kept the header's box is ticked By meaning here, and says it takes a question")
+        ok(page["keys"], "the header's box has the keys on a desk")
         ok(pg.locator("a.mnex").count() == 6, "six examples")
         pg.locator("a.mnex").nth(1).click()
         answered(pg)
@@ -149,16 +188,16 @@ def run() -> int:
         ok(pg.evaluate("() => !!document.querySelector('.mnlist p.t .jesus, .mnlist p.t .num')"),
            "a passage is set as the text is: its reference, the red letter")
         first1 = s["first"]
-        pg.locator(".mnq").fill(Q2)
+        pg.locator(HBOX).fill(Q2)
         pg.keyboard.press("Enter")
         pg.wait_for_function("(q) => decodeURIComponent(location.hash) === '#q=' + q", arg=Q2)
         pg.wait_for_function("(f) => { const p = document.querySelector('.mnlist p.t[id]'); return p && p.id !== f; }", arg=first1)
         s2 = pg.evaluate(STATE)
         ok(s2["box"] == Q2 and s2["first"] != first1, f"typed and entered: another answer ({s2['first']})")
         n = len([a for a in pg.asked if a[0] == "POST"])
-        pg.locator(".mngo").click()
+        pg.locator(HBOX).press("Enter")
         pg.wait_for_timeout(600)
-        ok(len([a for a in pg.asked if a[0] == "POST"]) == n + 1, "the button asks the same question again")
+        ok(len([a for a in pg.asked if a[0] == "POST"]) == n + 1, "the same words entered again are asked again")
         pg.go_back()
         pg.wait_for_function("(f) => { const p = document.querySelector('.mnlist p.t[id]'); return p && p.id === f; }", arg=first1)
         ok(pg.evaluate(STATE)["box"] == Q1, "Back: the question before, asked again, in the box")
@@ -235,34 +274,35 @@ def run() -> int:
         for width, want in (("full", "the whole page"), ("measure", "the measure")):
             for mw in (1280, 1920):
                 ctx, pg = fresh(b, mw, 900, settings={"width": width})
-                pg.goto(at(Q1))
-                answered(pg)
+                lead = lead_then_q1(pg)
                 o = pg.evaluate("""() => { const w = s => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().width) : 0; };
                     return {main: w('main.meaning') - 2 * parseFloat(getComputedStyle(document.querySelector('main.meaning')).paddingLeft),
                             grid: w('.mnp .grid'), text: w('.mnp p.t'), kjv: w('.mnbible .hits'), ix: w('.mnentries'),
-                            measure: Math.round(document.querySelector('.mnform').getBoundingClientRect().width),
                             wide: document.documentElement.scrollWidth - document.documentElement.clientWidth}; }""")
+                o["measure"] = pg.evaluate(MEASURE)
                 same = abs(o["kjv"] - o["text"]) <= 2 and abs(o["ix"] - o["text"]) <= 2 and o["wide"] <= 0
                 if width == "full":
                     ok(same and o["kjv"] > o["measure"] + 50, f"Width Full, {mw} px: the lists as wide as the passages' text, past the measure ({o})")
                 else:
                     ok(same and abs(o["kjv"] - o["measure"]) <= 2, f"Width Measured, {mw} px: the lists at {want}, as the text is ({o})")
+                ok(abs(lead["lead"] - o["text"]) <= 2 and abs(lead["tries"] - o["text"]) <= 2,
+                   f"and before a question what the page is and its examples as wide as the passages' text ({lead}, the text {o['text']})")
                 ctx.close()
         ctx, pg = fresh(b, 1920, 900, settings={"width": "full", "margin": "off"})
-        pg.goto(at(Q1))
-        answered(pg)
+        lead = lead_then_q1(pg)
         o = pg.evaluate("""() => { const w = s => Math.round(document.querySelector(s).getBoundingClientRect().width);
             return {main: Math.round(w('main.meaning') - 2 * parseFloat(getComputedStyle(document.querySelector('main.meaning')).paddingLeft)),
                     text: w('.mnp p.t'), kjv: w('.mnbible .hits'), ix: w('.mnentries')}; }""")
-        ok(abs(o["kjv"] - o["text"]) <= 2 and abs(o["ix"] - o["text"]) <= 2 and abs(o["text"] - o["main"]) <= 2,
-           f"Width Full with the index folded: the passages and the lists the whole page ({o})")
+        ok(abs(o["kjv"] - o["text"]) <= 2 and abs(o["ix"] - o["text"]) <= 2 and abs(o["text"] - o["main"]) <= 2
+           and abs(lead["lead"] - o["main"]) <= 2,
+           f"Width Full with the index folded: the passages, the lists, and before a question what the page is, the whole page ({o}, {lead})")
         ctx.close()
         ctx, pg = fresh(b, 390, 844, settings={"width": "full"})
-        pg.goto(at(Q1))
-        answered(pg)
+        lead = lead_then_q1(pg)
         o = pg.evaluate("""() => { const w = s => Math.round(document.querySelector(s).getBoundingClientRect().width);
             return {text: w('.mnp p.t'), kjv: w('.mnbible .hits'), ix: w('.mnentries'), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth}; }""")
-        ok(abs(o["kjv"] - o["text"]) <= 2 and abs(o["ix"] - o["text"]) <= 2 and o["wide"] <= 0, f"and on a phone ({o})")
+        ok(abs(o["kjv"] - o["text"]) <= 2 and abs(o["ix"] - o["text"]) <= 2 and abs(lead["lead"] - o["text"]) <= 2 and o["wide"] <= 0,
+           f"and on a phone ({o}, {lead})")
         ctx.close()
 
         print("the switches")
@@ -292,13 +332,15 @@ def run() -> int:
         pg.goto(BASE + "/meaning")
         pg.wait_for_function("() => window.ubMeaning")
         ctx.set_offline(True)
-        pg.locator(".mnq").fill(Q1)
+        pg.locator(HBOX).fill(Q1)
         pg.keyboard.press("Enter")
         pg.wait_for_function("() => !document.querySelector('.mnsay').hidden && !/Looking/.test(document.querySelector('.mnsay').textContent)")
         s = pg.evaluate(STATE)
         ok("needs the network" in s["say"] and not s["passages"], "offline the page says Search by meaning needs the network")
+        say = pg.evaluate("() => Math.round(document.querySelector('.mnsay').getBoundingClientRect().width)")
+        ok(abs(say - pg.evaluate(MEASURE)) <= 2, f"in the text's track, Measured the measure ({say} px)")
         ctx.set_offline(False)
-        pg.locator(".mngo").click()
+        pg.locator(HBOX).press("Enter")
         answered(pg)
         ok(pg.evaluate(STATE)["passages"] >= 10, "and answers when the network is back")
         pg.goto(at("x" * 301))
@@ -385,13 +427,32 @@ def run() -> int:
         ok(tile.count() == 1 and tile.locator("svg").count() == 1, "the home page has its tile, with its drawing")
         tile.click()
         pg.wait_for_url(BASE + "/meaning")
+        pg.wait_for_function("() => window.ubMeaning")
+        box, tick = pg.locator(HBOX), pg.locator(".find .bym input")
+        ok(tick.is_checked() and pg.evaluate("() => localStorage.getItem('ub_bym')") is None,
+           "come by the tile with nothing kept, the header's box is ticked By meaning on the page")
+        box.fill("prayer")
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("() => decodeURIComponent(location.hash) === '#q=prayer'")
+        answered(pg)
+        ok(pg.evaluate(STATE)["box"] == "prayer", "and a question typed in it and entered is asked by meaning")
+        pg.goto(BASE + "/1:0")
+        pg.wait_for_selector(".find .bym:not([hidden])")
+        ok(not tick.is_checked() and "citation" in box.get_attribute("placeholder"),
+           "on a page of the text the tick is what the device keeps, off")
         pg.goto(BASE + "/search?q=life%20after%20death")
         ok(pg.locator(".results .bymeaning a").get_attribute("href") == "/meaning#q=life%20after%20death",
            "the ordinary search's results have the line, with the same words")
         pg.locator(".results .bymeaning a").click()
         pg.wait_for_url(lambda u: "/meaning#q=" in u)
         answered(pg)
-        ok(pg.evaluate(STATE)["box"] == "life after death", "which asks them")
+        ok(pg.evaluate(STATE)["box"] == "life after death" and tick.is_checked(), "which asks them, the box ticked and holding them")
+        pg.locator(".find .bym").click()
+        ok(not tick.is_checked() and "citation" in box.get_attribute("placeholder"), "unticked by hand on the page")
+        box.fill("prayer")
+        pg.keyboard.press("Enter")
+        pg.wait_for_url(lambda u: "/search?q=prayer" in u)
+        ok(True, "Enter there is the ordinary search")
         ok(not pg.errors, "no error in the page" + (f": {pg.errors[:2]}" if pg.errors else ""))
         ctx.close()
         b.close()

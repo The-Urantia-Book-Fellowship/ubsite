@@ -5,6 +5,13 @@
     and under it the passages of the book that answer it (ubsite/meaning.py;
     ARCHITECTURE.md, Search by meaning).
 
+    The page has no box of its own (Tigran, 2026-12-02, GitHub issue 2: "I
+    don't see why we need that enormous title "Search by meaning" and
+    additional search box. What's wrong with using just the one in the page
+    header"): a question is put in the header's box, whose By meaning is
+    ticked on this page whatever the device keeps (ub.js bymSync), and the
+    title is there for a screen reader alone (.mnh1).
+
     The page is the same for every reader and every question, and is in the
     offline copy.  The question is in the address, after the #, as a
     conversion is in /units' (#jday=3): a browser does not send that part, so
@@ -13,18 +20,20 @@
     count.  Typed, linked or come back to, it is asked one way.  What comes
     back is templates/_meaning.html, set in .mnout.
 
-    The examples are questions to tap, each in the interface's language; the
-    script takes the one that is shown.  Without scripts the page says what it
-    is and that it needs them, and the box, which has no name, sends nothing:
-    a question never goes to the server in an address, where a log would keep it.  Every class begins with mn (CLAUDE.md trap 58). -#}
+    What the page is, its examples and what it says stand in the text's own
+    grid, in the text's track, as the answer's lists do (_meaning.html), so
+    that they are as wide as the passages' text whatever Width is (Tigran,
+    2026-12-02: the lead "does not honour the Settings => Reading => Full
+    value").  The examples are questions to tap, each in the interface's
+    language; the script takes the one that is shown.  Without scripts the
+    page says what it is and that it needs them; the header's box is then the
+    ordinary search alone, its tick hidden, and a question never goes to the
+    server in an address, where a log would keep it.  Every class begins with
+    mn (CLAUDE.md trap 58). -#}
 {% block body %}<main class="prose meaning" data-src="{{ asset('meaning.js') }}" data-most="{{ most }}">
-<h1>{{ t('Search by meaning') }}</h1>
+<h1 class="mnh1">{{ t('Search by meaning') }}</h1>
+<div class="grid mngrid">
 <p class="lead mnlead">{{ t('meaning:lead') }}</p>
-<form class="mnform" role="search" action="/meaning">
-  <input class="mnq" type="search" maxlength="{{ most }}" autocomplete="off" autocapitalize="sentences" enterkeyhint="search"
-         {{ ta('aria-label', 'Your question') }} {{ ta('placeholder', 'meaning:placeholder') }}>
-  <button class="pill solid mngo" type="submit"><span>{{ t('Search|meaning') }}</span></button>
-</form>
 <div class="mntry">
   <p>{{ t('For example:') }}</p>
   <ul>
@@ -37,6 +46,7 @@
   </ul>
 </div>
 <p class="mnsay" role="status" aria-live="polite" hidden></p>
+</div>
 <div class="mnout" hidden></div>
 <noscript><p class="mnsay">{{ t('meaning:noscript') }}</p></noscript>
 </main>{% endblock %}

@@ -910,10 +910,8 @@
 # --- Search by meaning (meaning.html, _meaning.html, static/meaning.js; ubsite/meaning.py).  The questions
 # among the examples are drafts, for Tigran's review; the book's own terms in Russian are the Foundation's.
 "Search by meaning" = "Поиск по смыслу"
-"meaning:lead" = { en = 'Put a question in your own words, in English or Russian. What comes back is passages of the book, the likeliest first: found by what they mean, by their words and through the index. Nothing here is written by a machine: every word of an answer is the book’s own.', ru = 'Задайте вопрос своими словами, по-русски или по-английски. В ответ вы получите отрывки книги, начиная с самых подходящих: найденные по смыслу, по словам и через указатель. Здесь ничего не пишет машина: каждое слово ответа принадлежит самой книге.' }
-"Your question" = "Ваш вопрос"
+"meaning:lead" = { en = 'Put a question in your own words, in English or Russian, in the search box above, and press Enter. What comes back is passages of the book, the likeliest first: found by what they mean, by their words and through the index. Nothing here is written by a machine: every word of an answer is the book’s own.', ru = 'Задайте вопрос своими словами, по-русски или по-английски, в поле поиска вверху и нажмите «Ввод». В ответ вы получите отрывки книги, начиная с самых подходящих: найденные по смыслу, по словам и через указатель. Здесь ничего не пишет машина: каждое слово ответа принадлежит самой книге.' }
 "meaning:placeholder" = { en = 'a question, in your own words', ru = 'вопрос своими словами' }
-"Search|meaning" = { en = 'Search', ru = 'Искать' }
 "For example:" = "Например:"
 "meaning:ex:1" = { en = 'What happens to a person right after death?', ru = 'Что происходит с человеком сразу после смерти?' }
 "meaning:ex:2" = { en = 'Why does God allow suffering?', ru = 'Почему Бог допускает страдания?' }
@@ -932,7 +930,7 @@
 "by words" = "по словам"
 "through the index" = "через указатель"
 "meaning:asking" = { en = 'Looking…', ru = 'Ищу…' }
-"meaning:offline" = { en = 'Search by meaning needs the network: a question is worked out on the site’s server, which could not be reached. The search box above works offline.', ru = 'Поиску по смыслу нужна сеть: вопрос обрабатывается на сервере сайта, с которым не удалось связаться. Поле поиска вверху работает и без сети.' }
+"meaning:offline" = { en = 'Search by meaning needs the network: a question is worked out on the site’s server, which could not be reached. The ordinary search works offline: untick By meaning in the search box above.', ru = 'Поиску по смыслу нужна сеть: вопрос обрабатывается на сервере сайта, с которым не удалось связаться. Обычный поиск работает и без сети: снимите отметку «По смыслу» в поле поиска вверху.' }
 "meaning:none" = { en = 'Search by meaning is not available on this site.', ru = 'На этом сайте поиска по смыслу нет.' }
 "meaning:busy" = { en = 'Many questions are being asked just now. Try again in a moment.', ru = 'Сейчас задаётся много вопросов. Попробуйте ещё раз чуть позже.' }
 "meaning:limit" = { en = 'That was many questions in a short time. Wait a minute, and ask again.', ru = 'Слишком много вопросов за короткое время. Подождите минуту и спросите снова.' }

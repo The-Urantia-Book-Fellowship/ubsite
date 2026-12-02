@@ -1,12 +1,16 @@
 // Search by meaning's page (templates/meaning.html): a question put to the
-// server, and its answer set under the box (ubsite/meaning.py; app.py
+// server, and its answer set on the page (ubsite/meaning.py; app.py
 // meaning_find; ARCHITECTURE.md, Search by meaning).
+//
+// The page has no box of its own (Tigran, 2026-12-02, GitHub issue 2): a
+// question is typed in the header's, which is ticked By meaning here (ub.js
+// bymSync), and entered there it is handed to put() below (ub.js bymGo).
 //
 // The question is in the address, after the #: /meaning#q=…  A browser does
 // not send that part, so the page asks by a POST, whose body no log keeps.
-// Typed in the box, tapped among the examples, linked from elsewhere or come
-// back to, a question is asked one way: the address is set, and what the
-// address says is asked.  Nothing is kept in the browser but that address.
+// Typed in the header's box, tapped among the examples, linked from elsewhere
+// or come back to, a question is asked one way: the address is set, and what
+// the address says is asked.  Nothing is kept in the browser but that address.
 //
 // It is the one search of the site that the offline copy cannot answer: the
 // model that turns a question into a vector runs on the server.  The page is
@@ -20,9 +24,11 @@
     var main = document.querySelector('main.meaning');
     if (!main || main.dataset.mn) return;
     main.dataset.mn = '1';
-    var form = main.querySelector('.mnform'), box = main.querySelector('.mnq'),
-        say = main.querySelector('.mnsay'), out = main.querySelector('.mnout'),
+    var say = main.querySelector('.mnsay'), out = main.querySelector('.mnout'),
         most = +main.dataset.most || 300, asked = null, turn = 0;
+
+    // The header's box (base.html .find), where the question is typed.
+    function hbox() { return document.querySelector('.find input[name="q"]'); }
 
     // The question the address names; none for an address that names none,
     // or names it wrongly.
@@ -31,7 +37,7 @@
       try { return m ? decodeURIComponent(m[1].replace(/\+/g, ' ')).replace(/\s+/g, ' ').trim() : ''; }
       catch (e) { return ''; }
     }
-    // What the page says under the box: words made by T(), each key written
+    // What the page says, before the answer: words made by T(), each key written
     // out as a literal where it is used, which is how the words a script
     // needs are found (ubsite/l10n.py script_keys).
     function tell(words) {
@@ -60,12 +66,10 @@
       try { history.replaceState(Object.assign({}, history.state, { mnY: Math.round(scrollY) }), ''); } catch (e) {}
     }
     function ask() {
-      var q = named(), n = ++turn, top = document.querySelector('.find input[name="q"]'),
-          tick = document.querySelector('.find .bym input');
-      box.value = q;
-      // The header's box too, where its tick is on and so it is this search's
-      // (ub.js bymGo): the question there to be changed and entered again.
-      if (q && top && tick && tick.checked) top.value = q;
+      var q = named(), n = ++turn, box = hbox();
+      // The question in the header's box, to be changed and entered again;
+      // none where the address names none (Back to the page's own address).
+      if (box) box.value = q;
       main.classList.toggle('mnasked', !!q);
       if (!q) { asked = null; clear(); tell(null); return; }
       if (q === asked) return;
@@ -103,11 +107,6 @@
       if (!q) return;
       if (location.hash === h) { asked = null; ask(); } else location.hash = h;
     }
-    form.addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      box.blur();
-      put(box.value.replace(/\s+/g, ' ').trim());
-    });
     // The header's box, ticked By meaning, entered on this page (ub.js bymGo).
     init.put = put;
     // An example: the one of the interface's language, which is the one shown.
@@ -124,7 +123,8 @@
     window.addEventListener('pagehide', keep);
     document.addEventListener('visibilitychange', function () { if (document.hidden) keep(); });
     ask();
-    if (!named() && !('ontouchstart' in window)) box.focus({ preventScroll: true });
+    // On a desk the header's box takes the keys, where nothing is asked yet.
+    if (!named() && !('ontouchstart' in window) && hbox()) hbox().focus({ preventScroll: true });
   }
 
   // listen.js brings a page in while a recording plays: ub.js starts it then.

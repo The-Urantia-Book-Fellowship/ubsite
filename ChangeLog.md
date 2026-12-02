@@ -100,6 +100,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Changed
 
+- Search by meaning's page no longer has a title and a search box of its own: put your question in the search box at the top of the page, which is ticked By meaning there whatever you chose elsewhere.
 - The quiz board is one board at both of the site's addresses, and for readers who are signed in: it shows the name and picture of your Google account beside your results, the same on every device. Before you put them there you see your line as it will stand, and can reset your results instead, to start the quiz afresh; under the board you can take yourself off it again. No name is typed any more, and a line on the old board is not carried over.
 - Privacy says what becomes of a question put to Search by meaning: it goes to this site's own server and nowhere else, and is neither counted, logged nor kept.
 - The paragraph a link takes you to lets go of its tint after five seconds, where it held it for seven.
@@ -221,6 +222,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Fixed
 
+- On Search by meaning's page, what the page is and its examples now follow Width in Settings, as wide as the passages of an answer, where at Full they kept a narrower column.
 - With Listening controls turned off in Settings, the play button of USGNY's recording stayed in the fold under each paragraph, and through it the player and every other voice; it is gone with the rest now.
 - On the chart of the personalities, on a desktop, the menus at the corner of the page now work in full: Русский in the list of languages, What's new? and About under the ?, and the account's menu took no click there.
 - Thirty slips in the quiz are mended: misspellings such as Mezozoic, worls and the Boom of Psalms, the dates offered for Jesus' birth written as the book writes them, and ~135 million as about 135 million; and Paper 137's question on the wedding at Cana is asked once, not twice.

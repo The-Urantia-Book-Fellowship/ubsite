@@ -5031,7 +5031,21 @@
   // it is.  Before listen.js's own hold on the form, which a submit already
   // answered leaves alone; the link clicked is listen.js's to take while a
   // recording plays, as any link is.
+  //
+  // On Search by meaning's own page the tick is ticked, whatever the device
+  // keeps, the page having no box of its own since 2026-12-02 (Tigran, GitHub
+  // issue 2, and of three ways for the tick there, "Ticked there only"): a
+  // reader come by the home page's tile or the ordinary search's line asks
+  // there by meaning.  A tick or an untick by hand is kept, there too.
   var bymTick = document.querySelector('.find .bym input');
+  function bymKept() {
+    try { return localStorage.getItem('ub_bym') === '1'; } catch (e) { return false; }
+  }
+  // listen.js keeps the header as it brings a page in: so again at 'ub:swap'.
+  function bymSync() {
+    bymTick.checked = location.pathname === '/meaning' || bymKept();
+    bymShow();
+  }
   function bymShow() {
     var box = bymTick.form.querySelector('input[name="q"]');
     if (bymTick.checked) T.attr(box, 'placeholder', 'meaning:placeholder');
@@ -5048,9 +5062,8 @@
     a.remove();
   }
   if (bymTick) {
-    try { bymTick.checked = localStorage.getItem('ub_bym') === '1'; } catch (e) {}
     bymTick.closest('.bym').hidden = false;
-    bymShow();
+    bymSync();
     bymTick.addEventListener('change', function () {
       try {
         if (bymTick.checked) localStorage.setItem('ub_bym', '1'); else localStorage.removeItem('ub_bym');
@@ -5068,6 +5081,7 @@
   // And Search by meaning (meaning.html, static/meaning.js).
   document.addEventListener('ub:swap', function () {
     var page = document.querySelector('main.meaning'), js;
+    if (bymTick) bymSync();
     if (!page) return;
     if (window.ubMeaning) return window.ubMeaning();
     js = document.createElement('script');
