@@ -5,7 +5,7 @@ network off, learn of a newer copy and take it, with the site's newer worker,
 the page reloading itself after, survive an update that fails, say offline
 while the site is gone though the browser is online, and online while the
 browser says offline with the site there, keep it up to date by itself,
-without a word, What's new? in the ?'s menu listing what the update brought;
+without a word, What's new? at Settings' foot listing what the update brought;
 and a first visit in a browser of its own, which goes on with a download that
 was cut short, and reads from the copy first (2026-11-10).
 
@@ -1355,20 +1355,21 @@ def run(copy: pathlib.Path, log: pathlib.Path, srv: Server) -> int:
         ok(pg.evaluate("window.ubStay") == 1 and pg.is_hidden("#offnews") and not pg.locator("dialog[open]").count()
            and copy_state(pg)["have"] == "kept",
            "without a word: no What's new opens by itself, and the page is not reloaded (Tigran, 2026-11-10)")
-        # What's new? is in the ?'s menu, and lists what the update brought:
-        # this build's change, and the one that stopped's.
-        pg.click(".top .help > summary")
-        pg.click(".top .helpitems a.whatsnew")
+        # What's new? is at Settings' foot (in the ?'s menu at the header's
+        # corner until 2026-12-03), and lists what the update brought: this
+        # build's change, and the one that stopped's.
+        pg.click(".top .gear")
+        pg.click("dialog.settings .helpline a.whatsnew")
         pg.wait_for_function("document.querySelector('#offnews .days li')", timeout=10000)
         said = pg.inner_text("#offnews")
         print("  " + " | ".join(said.split("\n")))
         ok("New since December" in said and f"number {change.n}" in said and f"number {change.n - 1}" in said
            and pg.locator("#offnews li").count() == 2,
-           "What's new?, in the ?'s menu, lists what changed since the copy kept before")
+           "What's new?, at Settings' foot, lists what changed since the copy kept before")
         n = asked_for(log, "/offline/manifest.json")
         pg.click("#offnews .x")
-        pg.click(".top .help > summary")
-        pg.click(".top .helpitems a.whatsnew")
+        pg.click(".top .gear")
+        pg.click("dialog.settings .helpline a.whatsnew")
         pg.wait_for_function("document.querySelector('#offnews .days li')", timeout=10000)
         ok(asked_for(log, "/offline/manifest.json") == n, "from the copy's own list, the server not asked")
         pg.click("#offnews .x")
@@ -1668,8 +1669,8 @@ def run(copy: pathlib.Path, log: pathlib.Path, srv: Server) -> int:
         ok(pg.evaluate("[...document.querySelectorAll('.offtrs input')].every(i => !i.checked && !i.disabled)"),
            "no translation came with it: each is offered, for the reader to choose")
         pg.keyboard.press("Escape")
-        pg.click(".top .help > summary")
-        pg.click(".top .helpitems a.whatsnew")
+        pg.click(".top .gear")
+        pg.click("dialog.settings .helpline a.whatsnew")
         pg.wait_for_function("document.querySelector('#offnews .days li')", timeout=10000)
         said = en(pg, "#offnews .since")
         days = pg.locator("#offnews h3").count()

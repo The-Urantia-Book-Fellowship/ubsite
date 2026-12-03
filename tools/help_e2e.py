@@ -99,6 +99,12 @@ def run() -> int:
         pg.goto(BASE + "/")
         card(pg)
         ok(title(pg) == "Welcome", "the welcome")
+        # Help is at Settings' foot since 2026-12-03, so the welcome names the
+        # gear, drawn as the header draws it (the ? until then).
+        ok(pg.evaluate("""() => { const q = document.querySelector('.tour-card .qi svg'), g = document.querySelector('.top .gear svg');
+            return !!q && !!g && q.innerHTML === g.innerHTML; }""")
+           and "at the foot of Settings" in pg.evaluate(EN, pg.query_selector(".tour-card")),
+           "which says where the tour is taken again: Help, at the foot of Settings, with the gear's drawing")
         ok(pg.evaluate(EN, pg.query_selector(".tour-card .go")).strip() == "Open the book", "offers to open the book")
         ok(seen(pg) is None, "not yet seen")
         pg.evaluate("document.querySelector('.tour-card .go').click()")
@@ -109,7 +115,7 @@ def run() -> int:
         # No cloud since 2026-11-17: the gear's step says what it said.
         ok("cloud" not in steps and "gear" in steps and "listen" in steps and "notes" in steps,
            f"the gear, the ▶ and a note among them, and no cloud: {steps}")
-        ok(steps[-1] == "help", "and ends at the ?")
+        ok(steps[-1] == "help", "and ends at Help's step")
         ok(step(pg) is None and not pg.query_selector(".tour-card"), "Done ends it and lets the step go")
         pg.reload()
         pg.wait_for_timeout(1200)
@@ -179,37 +185,42 @@ def run() -> int:
         ok(pg.query_selector(".tour-card .prev") is not None, "with Back alive")
         pg.goto(BASE + "/101:4")
         pg.wait_for_timeout(300)
-        # The ? is a menu (2026-11-10): Help, What's new?, About.  With the tour
-        # put away, which would come back over this page and shield the header.
+        # Help, What's new? and About are Settings' last line (2026-12-03,
+        # GitHub issue 8; the ?'s menu at the header's corner from 2026-11-10
+        # until then).  With the tour put away, which would come back over
+        # this page and shield the header.
         pg.evaluate("sessionStorage.removeItem('ub_tour'); localStorage.setItem('ub_tour', 'seen')")
         pg.reload()
         pg.wait_for_timeout(300)
-        pg.click(".top .help > summary")
-        items = pg.evaluate("[...document.querySelectorAll('.top .helpitems a')].map(a => a.querySelector('x-en').textContent)")
-        ok(pg.is_visible(".top .helpitems") and items == ["Help", "What’s new?", "About"], f"the ? opens a menu ({items})")
-        pg.keyboard.press("Escape")
-        ok(pg.is_hidden(".top .helpitems"), "which Escape shuts")
-        pg.click(".top .help > summary")
-        pg.click("main")
-        ok(pg.is_hidden(".top .helpitems"), "and so does a tap elsewhere")
-        pg.click(".top .help > summary")
-        pg.click(".top .helpitems a.about")
+        SET = "document.querySelector('dialog.settings').open"
+        ok(pg.evaluate("!document.querySelector('.top .help') && !document.querySelector('.helpitems') && !document.querySelector('.top a[href=\"/help\"]')"),
+           "no ? in the header")
+        pg.click(".top .gear")
+        pg.wait_for_selector("dialog.settings[open]", timeout=3000)
+        items = pg.evaluate("[...document.querySelectorAll('dialog.settings .helpline a')].map(a => a.querySelector('x-en').textContent)")
+        ok(pg.is_visible("dialog.settings .helpline") and items == ["Help", "What’s new?", "About"], f"Settings' last line ({items})")
+        ok(pg.evaluate("""() => { const d = document.querySelector('dialog.settings'), l = d.querySelector('.helpline').getBoundingClientRect(),
+            k = d.querySelector('.kept').getBoundingClientRect(), r = d.getBoundingClientRect();
+            return l.top >= k.bottom - 1 && l.bottom <= r.bottom && l.left >= r.left && l.right <= r.right; }"""),
+           "under the line that says where the settings are kept, and inside the dialog")
+        pg.click("dialog.settings .helpline a.about")
         pg.wait_for_selector("#about", state="visible", timeout=3000)
         said = pg.evaluate("(d => { const c = d.cloneNode(true); c.querySelectorAll('x-ru').forEach(x => x.remove()); return c.textContent; })(document.getElementById('about'))")
         repo = pg.get_attribute("#about .repo a", "href")
-        ok(pg.is_hidden(".top .helpitems") and "read together with its index" in said
+        ok(not pg.evaluate(SET) and "read together with its index" in said
            and repo == "https://github.com/The-Urantia-Book-Fellowship/ubsite"
            and pg.inner_text("#about .repo a") == "github.com/The-Urantia-Book-Fellowship/ubsite",
-           f"About opens a small window: what the site is, and where its source is kept ({repo})")
+           f"About opens a small window, Settings shut: what the site is, and where its source is kept ({repo})")
         pg.click("#about .x")
-        ok(pg.is_hidden("#about") and pg.url == BASE + "/101:4", "its × closes it, the page where it was")
-        pg.click(".top .help > summary")
-        pg.click(".top .helpitems a.whatsnew")
+        ok(pg.is_hidden("#about") and not pg.evaluate(SET) and pg.url == BASE + "/101:4", "its × closes it, the page where it was")
+        pg.click(".top .gear")
+        pg.click("dialog.settings .helpline a.whatsnew")
         pg.wait_for_selector("#offnews", state="visible", timeout=8000)
-        ok(pg.url == BASE + "/101:4", "What's new? opens its window over the page (this server has no copy to list from)")
+        ok(pg.url == BASE + "/101:4" and not pg.evaluate(SET),
+           "What's new? opens its window over the page, Settings shut (this server has no copy to list from)")
         pg.keyboard.press("Escape")
-        pg.click(".top .help > summary")
-        pg.click('.top .helpitems a[href="/help"]')     # by the link, as a reader comes: the referrer is the page
+        pg.click(".top .gear")
+        pg.click('dialog.settings .helpline a[href="/help"]')     # by the link, as a reader comes: the referrer is the page
         pg.wait_for_url(BASE + "/help", timeout=5000)
         pg.wait_for_timeout(300)
         pg.evaluate("document.querySelector('.tourstart').click()")
@@ -233,6 +244,16 @@ def run() -> int:
         pg.keyboard.press("Escape")
         pg.wait_for_timeout(300)
         ok(not pg.evaluate("document.querySelector('dialog.settings').open") and step(pg) == "gear", "Settings closes, the tour stays")
+        # The last step lit the ? until it left the header (2026-12-03); it
+        # lights the gear again, and says where Help is.
+        pg.evaluate("ubTour.start('help')")
+        card(pg)
+        lit = pg.evaluate("""() => { const r = document.querySelector('.tour-ring').getBoundingClientRect();
+            const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return !!el && !!el.closest('.top .gear'); }""")
+        ok(step(pg) == "help" and lit and "at the foot of Settings" in pg.evaluate(EN, pg.query_selector(".tour-card"))
+           and pg.evaluate(EN, pg.query_selector(".tour-card .go")).strip() == "Done",
+           "the last step lights the gear again, says Help is at the foot of Settings, and ends with Done")
         pg.evaluate("ubTour.start('notes')")
         card(pg)
         mark = pg.query_selector("main a.fn")
@@ -301,12 +322,39 @@ def run() -> int:
                f"{path} has the footer, its licence and its disclaimer")
             ok(pg.locator('footer a[href="/privacy"]').is_visible() and pg.locator('footer a[href="/terms"]').is_visible(),
                f"{path}'s footer links Privacy and Terms")
+            ok(pg.locator('footer a[href="/help"]').is_visible(), f"{path}'s footer links Help, which the header no longer does")
         for path in ("/1:1", "/1", "/read", "/index", "/i/god", "/appendix/B", "/lists", "/quiz", "/changelog", "/cosmology"):
             pg.goto(BASE + path)
             f = pg.evaluate(foot)
             ok(f[0] == 2 and f[1] == 0 and f[2] <= 40 and f[3] == "0px" and pg.inner_text("footer").strip() == "",
                f"{path} carries it and shows none of it, a little room at its foot ({f[2]} px, the bar's room apart)")
         ctx.close()
+
+        print("Settings' last line on a phone")
+        # One row inside the dialog at every size, in both languages, as the
+        # tabs are (CLAUDE.md trap 65): at 320 px the three in Russian wanted
+        # 239 px of the dialog's 226 at the menu's letter, so the letter and
+        # the gap are set from the dialog's width where they must be.
+        for w in (320, 390):
+            for lang in ("en", "ru"):
+                for size in ("100", "112.5", "125"):
+                    c = b.new_context(has_touch=True, is_mobile=True, viewport={"width": w, "height": 740})
+                    c.add_init_script("try { localStorage.setItem('ub_tour', 'seen'); localStorage.setItem('ub_settings', '%s'); }"
+                                      " catch (e) {}" % ('{"lang":"%s","uisize":"%s"}' % (lang, size)))
+                    q = c.new_page()
+                    q.on("pageerror", lambda e: errors.append(str(e)))
+                    q.goto(BASE + "/1:1")
+                    q.wait_for_timeout(300)
+                    q.click(".top .gear")
+                    q.wait_for_timeout(250)
+                    f = q.evaluate("""() => { const d = document.querySelector('dialog.settings'), l = d.querySelector('.helpline'), r = d.getBoundingClientRect(),
+                        as = [...l.querySelectorAll('a')].filter(a => a.getClientRects().length).map(a => a.getBoundingClientRect()), t = d.querySelector('.tabs');
+                        return {n: as.length, rows: new Set(as.map(x => Math.round(x.top))).size, tall: Math.round(Math.min(...as.map(x => x.height))),
+                                inside: as.every(x => x.left >= r.left && x.right <= r.right) && l.getBoundingClientRect().bottom <= r.bottom + 1 && r.bottom <= innerHeight,
+                                tabs: t.scrollWidth <= t.clientWidth}; }""")
+                    ok(f["n"] == 3 and f["rows"] == 1 and f["inside"] and f["tabs"] and f["tall"] >= 27,
+                       f"{w} px, {lang}, {size}%: Help, What's new? and About on one row inside the dialog, each {f['tall']} px tall ({f})")
+                    c.close()
 
         ok(not errors, f"no script errors: {errors[:3]}")
         b.close()

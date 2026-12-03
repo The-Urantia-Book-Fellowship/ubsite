@@ -1187,14 +1187,17 @@ class Words(unittest.TestCase):
         self.assertNotIn(" name=", acct)
 
     def test_the_menu_at_the_corner_is_every_page_s_and_hidden(self):
-        """A <details>, as the ?'s menu is, after it: hidden in the page as
-        stored, which is the page of a host with no accounts and of a reader
-        with scripts off; the head script shows it where the host has
-        accounts, with whoever is signed in, from the browser's own note."""
+        """A <details>, as the list of languages is, after it, the corner (after
+        the ? until that left the header, 2026-12-03, GitHub issue 8): hidden
+        in the page as stored, which is the page of a host with no accounts
+        and of a reader with scripts off; the head script shows it where the
+        host has accounts, with whoever is signed in, from the browser's own
+        note."""
         base = (ROOT / "ubsite" / "templates" / "base.html").read_text(encoding="utf-8")
         header = base[base.index('<header class="top">'):base.index("</header>")]
-        self.assertLess(header.index('<details class="help"'),
+        self.assertLess(header.index('<details class="langmenu"'),
                         header.index("""<details class="acctmenu" data-src="{{ asset('account.js') }}" hidden>"""))
+        self.assertNotIn('class="help"', header)
         self.assertIn("{{ chrome.person_svg() }}", header)
         head = base[:base.index("</head>")]
         self.assertIn("window.ubMe = function () {", head)

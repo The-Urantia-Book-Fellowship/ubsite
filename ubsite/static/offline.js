@@ -38,8 +38,9 @@
 // page the reader has open, never in the background.  Without a word, and
 // with no reload: the next page opened is the new one (Tigran, 2026-11-10;
 // until then What's new opened at its end, and the page reloaded once it was
-// closed).  What's new is the reader's to open, from the ? at the header's
-// corner (ub.js, 'ub:news'), and lists what the last update brought.  Update
+// closed).  What's new is the reader's to open, from Settings' foot (ub.js,
+// 'ub:news'; the ? at the header's corner until 2026-12-03), and lists what
+// the last update brought.  Update
 // now stands where the copy will not update itself: the reader having turned
 // that off, the browser saving data, or the same update having stopped within
 // the hour.
@@ -400,7 +401,7 @@
 
   // What's new: what changed on the site, by day, newest first, from the
   // `news` a manifest carries (offline/news.py).  Opened by the reader, from
-  // the ? at the header's corner (ub.js, 'ub:news') or beside Update now,
+  // Settings' foot (ub.js, 'ub:news'; the ? until 2026-12-03) or beside Update now,
   // never by itself (Tigran, 2026-11-10; from 2026-10-25 until then it opened
   // at the end of an update made by itself, and closing it reloaded the
   // page).  Which list, and since when:
@@ -961,6 +962,6 @@
     if (!document.hidden && kept) ask('check', { force: !online() }).then(heard);
   });
   window.addEventListener('offline', function () { if (last) show(last); fresh(); });
-  // What's new, asked for from the ? before this had loaded (ub.js).
+  // What's new, asked for from Settings' foot before this had loaded (ub.js).
   if (window.ubNewsDue) { window.ubNewsDue = false; openNews(); }
 })();

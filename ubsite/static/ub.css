@@ -332,14 +332,13 @@ a:hover { text-decoration-thickness: 2px; }
 @media (hover: hover) {
   .top .langitems button:hover { background: color-mix(in oklch, var(--faint) 15%, transparent); }
 }
-/* Help (base.html, templates/help.html; Tigran, 2026-11-06): a question mark
-   in a ring, drawn as the gear is, after the language, the corner but for
-   the account's menu (2026-11-18).  A menu since 2026-11-10, a <details> that opens with
-   JavaScript off too: under the mark, its right edge on the mark's, Help,
-   What's new? and About, each a link (a link to /help alone until then). */
-/* A reader's account, at the corner, after the ? (Tigran, 2026-11-18;
-   base.html ubMe, ub.js): a menu, as the ?'s is.  Its mark a head and
-   shoulders in a ring, drawn in the ?'s lines; signed in, the account's
+/* No ? at the corner since 2026-12-03 (Tigran, GitHub issue 8): Help, What's
+   new? and About, its menu from 2026-11-10, are a line at Settings' foot
+   (dialog.settings .helpline, below). */
+/* A reader's account, at the corner (Tigran, 2026-11-18; base.html ubMe,
+   ub.js): a menu, a <details>, under its mark, its right edge on the
+   mark's.  Its mark a head and
+   shoulders in a ring, drawn in the gear's lines; signed in, the account's
    picture, round, or the first letter of its name on the links' blue where
    it has none (data-who: photo, letter).  Hidden where the host has no
    accounts, by the attribute. */
@@ -361,78 +360,72 @@ a:hover { text-decoration-thickness: 2px; }
   width: min(19rem, calc(100vw - 1.2rem)); padding: .5rem .95rem .6rem; background: var(--paper);
   border: 1px solid var(--rule); border-radius: 6px; box-shadow: 0 8px 28px rgb(0 0 0 / .22);
   color: var(--ink); font-size: .95rem; line-height: 1.35; text-align: left; }
-.top .help { position: relative; align-self: center; }
-.top .help > summary { display: block; list-style: none; color: var(--faint); line-height: 0; cursor: pointer; }
-.top .help > summary::-webkit-details-marker { display: none; }
-.top .help > summary svg { width: 1.15rem; height: 1.15rem; display: block; overflow: visible; }
-.top .help > summary :is(path, circle) { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
-.top .help > summary .dot { fill: currentColor; stroke: none; }
-.top .help > summary:hover, .top .help[open] > summary { color: var(--ink); }
-.top .helpitems { position: absolute; z-index: 20; top: calc(100% + .5rem); right: -.35rem; display: grid;
-  min-width: 9rem; padding: .3rem 0; background: var(--paper); border: 1px solid var(--rule); border-radius: 6px;
-  box-shadow: 0 8px 28px rgb(0 0 0 / .22); }
-.top .helpitems a { padding: .34rem .95rem; color: var(--ink); font-size: .95rem; line-height: 1.3;
-  text-decoration: none; white-space: nowrap; }
-.top .helpitems a:focus-visible { outline: 2px solid var(--link); outline-offset: -2px; }
-@media (hover: hover) {
-  .top .helpitems a:hover { background: color-mix(in oklch, var(--faint) 15%, transparent); }
-}
 /* About (ub.js): What's new's dialog, narrower, with the site's words and the
    address of its source. */
 .offnews.about { width: min(26rem, calc(100vw - 2rem)); }
 .offnews.about p { margin: .5rem 0 0; }
 .offnews.about .repo a { overflow-wrap: anywhere; }
 /* On a phone the header is two lines: the name with the controls at its
-   end, the gear, the half-disc, full screen, the language, the ? and the
-   account, closer together, and the search box on a line of its own, since
-   its placeholder wants nearly the whole width (316px in Russian).  Each
-   control only where it fits beside the name (ub.js ctlFit): where the
-   controls would go to a line of their own, the line is first drawn closer
-   (.tight, below), then the account's mark is left out (.noacct), then the
-   language (.nolang), the half-disc (.notheme) and last full screen
-   (.nofull), Settings doing what each does, so that no header of two lines
-   becomes one of three; where the gear and the ? alone do not fit beside
-   the name, the controls go all together to the line under it, everything
-   with them, the ? and the account at its end.  Measured on 2026-11-21,
-   with the list of languages for the two flags (Tigran, to make room for
-   full screen), on a host with no accounts: the language fits from 354px at
-   Standard in English (332 in Russian), 398 at Larger (374) and 442 at
-   Largest (416), where the flags fitted, as it happens, from 354 (334), 398
-   (374) and 442 (416); the half-disc from 324 (302), 364 (340) and 404 (378); full screen
-   at Standard down to 300 and less, from 338 at Larger (314) and 374 at
-   Largest (348); and the controls take a line of their own under 312px at
-   Larger in English and 346 at Largest, 320 at Largest in Russian.  The flags came to a phone where they fitted on 2026-11-17
-   (Tigran), the half-disc on 2026-11-18; from 2026-11-10 until 2026-11-17
-   no flags were drawn here, the name and the controls, the cloud among
-   them, having wanted 458px of the 324 a 360px phone has; until 2026-11-10
-   the header was three lines, with a nav of Contents, Index and the theme's
-   shortcut. */
+   end, the gear, the half-disc, full screen, the language and the account,
+   closer together, and the search box on a line of its own, since its
+   placeholder wants nearly the whole width (316px in Russian).  Each control
+   only where it fits beside the name (ub.js ctlFit): where the controls
+   would go to a line of their own, the line is first drawn closer (.tight,
+   below), then the half-disc is left out (.notheme), then the language
+   (.nolang) and last full screen (.nofull), Settings doing what the first
+   two do, so that no header of two lines becomes one of three; where the
+   gear and the account's mark alone do not fit beside the name, the
+   controls go all together to the line under it, everything with them.
+
+   The account's mark is never left out (Tigran, 2026-12-03, GitHub issue 8:
+   "surely it should be visible at all sizes").  From 2026-11-18 it was the
+   first to go, before the language, the half-disc and full screen in that
+   order, and with the ? beside it the six wanted 380px at Standard in
+   English, 426 at Larger and 474 at Largest: on his phone, 412px wide, the
+   mark was gone at Larger, and on a 360px phone at every size.  The ? left
+   the header the same day ("The first one to go should always be Help. In
+   fact, I doubt that it deserves any space on that panel at all"), which
+   gave back about 26px, one control's room, and is a line at Settings' foot
+   (dialog.settings .helpline).
+
+   Measured on 2026-12-03, signed in, the account's picture at the corner
+   (two pixels less signed out, the sign being narrower), in English and, in
+   brackets, in Russian, at Standard, Larger and Largest: all five fit from
+   356px (334), 400 (376) and 444 (418); without the half-disc from 332
+   (312), 374 (350) and 414 (388); without the language too from 302 (under
+   280), 340 (316) and 376 (350); and the gear and the mark alone, under
+   which the controls take a line of their own, down to 280 and less at
+   Standard, from 314 (290) at Larger and 348 (322) at Largest, where the
+   gear and the ? alone took one under 312 and 346 until that day.  On a host
+   with no accounts, four controls: 330 (308), 370 (348) and 412 (386); 306
+   (286), 344 (322) and 382 (356); under 280, 310 (286) and 344 (318); and a
+   line of their own under 284 at Larger in English and 316 at Largest, 290
+   at Largest in Russian.
+
+   The flags came to a phone where they fitted on 2026-11-17 (Tigran), the
+   half-disc on 2026-11-18, the list of languages for the two flags and full
+   screen on 2026-11-21; from 2026-11-10 until 2026-11-17 no flags were drawn
+   here, the name and the controls, the cloud among them, having wanted 458px
+   of the 324 a 360px phone has; until 2026-11-10 the header was three lines,
+   with a nav of Contents, Index and the theme's shortcut. */
 @media (max-width: 40rem) {
   .top, .top .ctl { column-gap: .6rem; }
   .top.nolang .langmenu, .top.notheme .theme, .top.nofull .fscreen { display: none; }
-  /* And the account's menu at the corner (2026-11-18), the first to give
-     way, the language never to it (Tigran, of the flags: "so that the flags
-     are always there, in all combinations"); Settings' foot says who is
-     signed in, and leads to the account. */
-  .top.noacct .acctmenu { display: none; }
   .top .ctl { order: 1; }
   .top .find { order: 2; flex-basis: 100%; }
 }
 /* The same line drawn closer (.tight), where its controls would otherwise
-   go under the name, so that the account's mark costs neither the language
-   nor itself (Tigran, 2026-11-18, of a 390px window in English, signed out,
-   where the mark had given way: "please fix it, so that the flags are always
-   there, in all combinations").  The gaps between the controls and before
-   them 5.6px for 9.6, the mark of the site a little smaller and nearer its
-   name, the closed list's flag 11px tall for 13 with its chevron nearer and
-   smaller, the account's picture 20px for 24; the name itself as it was.
-   ub.js draws it closer only where it must, before anything is left out, so
-   the line is the roomy one wherever that fits, and nothing comes back at a
-   narrower width that was gone at a wider.  With it everything stands on
-   one line from 378px in English and 356 in Russian at Standard, signed out,
-   and a pixel or two more signed in (the letter or the picture is wider than
-   the sign): 390, as Tigran's window was, holds them all either way.  With
-   the flags and no full screen the same was 380 and 360. */
+   go under the name (Tigran, 2026-11-18, of a 390px window in English,
+   signed out, where the account's mark had given way to the flags: "please
+   fix it, so that the flags are always there, in all combinations").  The
+   gaps between the controls and before them 5.6px for 9.6, the mark of the
+   site a little smaller and nearer its name, the closed list's flag 11px
+   tall for 13 with its chevron nearer and smaller, the account's picture
+   20px for 24; the name itself as it was.  ub.js draws it closer only where
+   it must, before anything is left out, so the line is the roomy one
+   wherever that fits (from 390px in English and 370 in Russian at Standard,
+   signed in), and nothing comes back at a narrower width that was gone at a
+   wider. */
 @media (max-width: 40rem) {
   .top.tight, .top.tight .ctl { column-gap: .35rem; }
   .top.tight .brand { gap: .32em; }
@@ -1986,10 +1979,10 @@ main { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .tour-card .x:hover { background: color-mix(in oklch, var(--faint) 15%, transparent); color: var(--ink); }
 .tour-card .mark { display: block; width: 2.4rem; height: 2.4rem; margin: 0 0 .5rem; }
 .tour-card .tip { font-size: .85em; color: var(--faint); margin: .4rem 0 0; }
-/* The ? named in the welcome, drawn as the header draws it; and the keys. */
+/* The gear named in the welcome, drawn as the header draws it (the ? until
+   2026-12-03); and the keys. */
 .tour-card .qi svg { width: .95em; height: .95em; vertical-align: -.12em; }
-.tour-card .qi :is(path, circle) { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; }
-.tour-card .qi .dot { fill: currentColor; stroke: none; }
+.tour-card .qi :is(path, circle) { fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .tour-card kbd { font: .85em/1 var(--sans); color: var(--ink); border: 1px solid var(--rule); border-bottom-width: 2px;
   border-radius: 4px; padding: .1em .4em; background: var(--paper); white-space: nowrap; }
 .player { position: fixed; z-index: 10; left: 50%; transform: translateX(-50%);
@@ -2175,6 +2168,18 @@ dialog.settings .kept:not([data-acct="out"]) .kept-out, dialog.settings .kept:no
 dialog.settings .kept[data-acct="in"] .kept-only { display: none; }
 dialog.settings .kept a { color: var(--link); }
 dialog.settings .kept .acctname { font-weight: normal; color: var(--ink); }
+/* And the dialog's last line: Help, What's new? and About (base.html
+   p.helpline; Tigran, 2026-12-03, GitHub issue 8), the ?'s menu at the
+   header's corner until then, each a link, in a row, with a finger's room
+   about each.  Under the line above with no rule between: both are the
+   dialog's foot.  One row on any phone, as the tabs are: at 320px the three
+   in Russian, with the menu's letter and a gap of 1.5rem, wanted 239px of
+   the dialog's 226, more at the larger sizes, so the letter and the gap are
+   set from the dialog's width where they must be (cqi). */
+dialog.settings .kept:has(+ .helpline) { padding-bottom: .15rem; }
+dialog.settings .helpline { flex: none; display: flex; flex-wrap: wrap; gap: 0 1.5rem; gap: 0 min(1.5rem, 6cqi);
+  margin: 0; padding: 0 0 .55rem; font-size: .95rem; font-size: min(.95rem, 5.2cqi); line-height: 1.3; }
+dialog.settings .helpline a { padding: .34rem 0; color: var(--link); white-space: nowrap; }
 /* What a page says of an account, where the host has accounts (the head
    script's hasacct, from settings.py ACCOUNT_HOSTS), and what it says where
    it has none: the pages are one for every host.  Help uses both. */

@@ -761,8 +761,8 @@ T.env.globals["bilingual"] = lambda: l10n.BILINGUAL
 # mark and the home page's logo are the same on both.
 SITES = {"ubsite.ddns.net": "-burgundy", "ubsite.sigmaai.au": ""}
 T.env.globals["sites"] = SITES
-# Where the site's source is kept, which About names (base.html, the ? at the
-# header's corner; ub.js draws the window).
+# Where the site's source is kept, which About names (base.html, Settings' last
+# line; ub.js draws the window).
 REPO = "https://github.com/The-Urantia-Book-Fellowship/ubsite"
 T.env.globals["repo"] = REPO
 # Whom a reader writes to about what the site keeps and about its terms

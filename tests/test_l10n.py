@@ -255,8 +255,9 @@ class Pages(unittest.TestCase):
             body = get("/101:4", raw=True)[2]
         ctl = body[body.index('<div class="ctl">'):body.index("</header>")]
         order = [ctl.index(x) for x in ('class="gear"', 'class="theme"', 'class="fscreen"',
-                                        'class="langmenu"', 'class="help"', 'class="acctmenu"')]
+                                        'class="langmenu"', 'class="acctmenu"')]
         self.assertEqual(order, sorted(order))
+        self.assertNotIn('class="help"', ctl)
         self.assertIn('<button class="fscreen" type="button" aria-pressed="false" aria-label="Full screen"', ctl)
         self.assertIn('data-ru-aria-label="Во весь экран"', ctl)
         js = (ROOT / "ubsite" / "static" / "ub.js").read_text(encoding="utf-8")
@@ -265,20 +266,22 @@ class Pages(unittest.TestCase):
     def test_the_controls_on_a_phone_where_they_fit(self):
         # Beside the name where they fit (tools/runhead_e2e.py and
         # account_e2e.py measure it in Chrome): the line first drawn closer
-        # (.tight), then the account's mark left out (.noacct, 2026-11-18),
-        # never the language to it ("so that the flags are always there, in
-        # all combinations", Tigran), then the language (.nolang; the flags,
-        # .noflags, from 2026-11-17), the half-disc (.notheme, 2026-11-18) and
-        # last full screen (.nofull, 2026-11-21).  All out and the controls
-        # still under the name, all stand on that line, with room.
+        # (.tight), then the half-disc left out (.notheme), the language
+        # (.nolang) and last full screen (.nofull, 2026-11-21).  Never the
+        # account's mark (Tigran, 2026-12-03, GitHub issue 8: "surely it
+        # should be visible at all sizes"), which was the first to go from
+        # 2026-11-18 (.noacct), before the language, the half-disc and full
+        # screen in that order.  All out and the controls still under the
+        # name, all stand on that line, with room.
         css = (ROOT / "ubsite" / "static" / "ub.css").read_text(encoding="utf-8")
         phone = css[css.index("@media (max-width: 40rem) {\n  .top, .top .ctl"):]
         phone = phone[:phone.index("}\n}") + 3]
         self.assertIn(".top.nolang .langmenu, .top.notheme .theme, .top.nofull .fscreen { display: none; }", phone)
-        self.assertIn(".top.noacct .acctmenu { display: none; }", phone)
+        self.assertNotIn("noacct", css)
         self.assertNotIn(".top .langmenu { display: none; }", css)
         js = (ROOT / "ubsite" / "static" / "ub.js").read_text(encoding="utf-8")
-        self.assertIn("CTL_OUT = ['noacct', 'nolang', 'notheme', 'nofull'];", js)
+        self.assertIn("CTL_OUT = ['notheme', 'nolang', 'nofull'];", js)
+        self.assertNotIn("noacct", js)
         fit = js[js.index("var ctlFit = function () {"):js.index("ctlFit();")]
         order = [fit.index(x) for x in ("ctlTop.classList.add('tight');", "ctlTop.classList.add(CTL_OUT[i]);",
                                         "if (below()) DOMTokenList.prototype.remove.apply(ctlTop.classList, all);")]

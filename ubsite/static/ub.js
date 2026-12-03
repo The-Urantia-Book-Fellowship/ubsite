@@ -3115,31 +3115,35 @@
   // On a phone (ub.css, under 40rem) the controls stand beside the name
   // where they fit: where they would take the controls to a line of their
   // own, the line is first drawn closer (.tight), and then one thing after
-  // another is left out, Settings doing what each does: the account's mark
-  // (.noacct; 2026-11-18), the language (.nolang; the flags from 2026-11-17
-  // until the list, 2026-11-21, and on no phone from 2026-11-10 until
-  // then), the half-disc of light or dark (.notheme; back on 2026-11-18, and
-  // not to make a header of two lines one of three), and last full screen
-  // (.nofull; 2026-11-21, "especially useful on the phone").  Where the gear
-  // and the ? alone do not fit beside the name, the controls have a line of
-  // their own, and everything stands on it.  Asked again as the window, the
-  // language, a size or the typeface changes, as full screen comes or goes,
-  // and as each face comes in: the Cyrillic one is fetched only when a page
-  // turned into Russian first asks for it, and the line measured in the face
-  // standing in for it, wider, had left the language out at 430 px at
-  // Largest, where it fits (found 2026-11-21).  Measured with nothing
-  // painted between, so nothing is seen to move.
+  // another is left out, Settings doing what each does: the half-disc of
+  // light or dark (.notheme), the language (.nolang) and last full screen
+  // (.nofull; 2026-11-21, "especially useful on the phone").  The account's
+  // mark is never left out (Tigran, 2026-12-03, GitHub issue 8: "surely it
+  // should be visible at all sizes"): it was the first to go from 2026-11-18,
+  // before the language, the half-disc and full screen in that order, and so
+  // was gone under 380 px at Standard in English, 426 at Larger and 474 at
+  // Largest, on his phone, 412 px wide, at Larger.  The ? stood here until
+  // the same day, and is a line at Settings' foot now (below, helpLink):
+  // "The first one to go should always be Help".  Where the gear and the
+  // account's mark alone do not fit beside the name (the gear alone, on a
+  // host with no accounts), the controls have a line of their own, and
+  // everything stands on it.  Asked again as the window, the language, a
+  // size or the typeface changes, as full screen comes or goes, as who is
+  // signed in changes, and as each face comes in: the Cyrillic one is fetched
+  // only when a page turned into Russian first asks for it, and the line
+  // measured in the face standing in for it, wider, had left the language
+  // out at 430 px at Largest, where it fitted (found 2026-11-21).  Measured
+  // with nothing painted between, so nothing is seen to move.
   var ctlTop = document.querySelector('.top'), ctlName = ctlTop && ctlTop.querySelector('.brand'),
       ctlBox = ctlTop && ctlTop.querySelector('.ctl'), ctlPhone = matchMedia('(max-width: 40rem)'),
-      CTL_OUT = ['noacct', 'nolang', 'notheme', 'nofull'];
+      CTL_OUT = ['notheme', 'nolang', 'nofull'];
   var ctlFit = function () {
     if (!ctlName || !ctlBox) return;
     var below = function () { return ctlBox.getBoundingClientRect().top >= ctlName.getBoundingClientRect().bottom - 1; },
         all = ['tight'].concat(CTL_OUT), i;
-    // The account's mark gives way first, the language never to it (Tigran,
-    // 2026-11-18, of the flags: "so that the flags are always there, in all
-    // combinations"); Settings' foot says who is signed in, and leads to the
-    // account.  On a line of their own the controls have room again.
+    // The half-disc gives way first, then the language, then full screen
+    // (Tigran, 2026-12-03); never the account's mark.  On a line of their
+    // own the controls have room again.
     DOMTokenList.prototype.remove.apply(ctlTop.classList, all);
     if (!ctlPhone.matches || !below()) return;
     ctlTop.classList.add('tight');
@@ -4586,7 +4590,7 @@
   // A reader's account (ubsite/account.py; Tigran, 2026-11-18), on a host
   // that has accounts (settings.py ACCOUNT_HOSTS, which base.html hands the
   // page, a stored page being the same on every host).  At the header's
-  // corner a menu, as the ?'s is: with no one signed in, why one would and
+  // corner a menu, as the ?'s was: with no one signed in, why one would and
   // the button that goes to Google; signed in, the account's picture, and in
   // the menu who, with Sign out and Delete my account.  And at Settings'
   // foot, where the dialog says where the settings are kept, the same said
@@ -4675,8 +4679,9 @@
       if (!t) return;
       if (t.matches('a.acctlink')) {
         // Settings' foot.  Signed out, straight to Google and back here;
-        // signed in, to the menu at the corner, or, where a narrow phone
-        // has left the menu out, to the account's page.
+        // signed in, to the menu at the corner, which no phone leaves out
+        // since 2026-12-03; were it ever without a box, to the account's
+        // page.
         if (ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.button) return;
         ev.preventDefault();
         if (!me) return acctGo(null);
@@ -4791,7 +4796,7 @@
     else window.addEventListener('load', atRest);
     // And by Settings' Offline tab, whose words are its to say.
     document.addEventListener('ub:offtab', script);
-    // And by What's new?, in the ?'s menu (below): offline.js's dialog, opened
+    // And by What's new?, at Settings' foot (below): offline.js's dialog, opened
     // at once where the script is in, and as it ends where it is not yet.
     document.addEventListener('ub:news', function () {
       if (window.ubOfflineUI && window.ubOfflineUI.news) return window.ubOfflineUI.news();
@@ -4804,8 +4809,9 @@
     navigator.serviceWorker.addEventListener('controllerchange', function () { shownTo(load()); });
   }
 
-  // Help, and the tour (static/help.js; Tigran, 2026-11-06).  The ? at the
-  // corner is a menu (below; a link to /help until 2026-11-10); its data-src
+  // Help, and the tour (static/help.js; Tigran, 2026-11-06).  Help, What's
+  // new? and About are a line at Settings' foot (base.html p.helpline, below;
+  // the ?'s menu at the header's corner until 2026-12-03); its data-src
   // is the tour's script, loaded here when the tour is due: never seen in this browser (localStorage
   // ub_tour), or a step kept for this tab (sessionStorage).  Not on /help,
   // which loads it itself, nor on the quiz's pages, whose keys 1-9 and Enter
@@ -4813,7 +4819,7 @@
   // chart of the personalities, which a reader sent there came to see, nor where
   // #listen starts the player as the page loads.  The script waits for
   // Settings or What's new to close, and for the page to be visible.
-  var helpLink = document.querySelector('.top .help'), tourDue = false;
+  var helpLink = document.querySelector('dialog.settings .helpline'), tourDue = false;
   try { tourDue = !!sessionStorage.getItem('ub_tour') || localStorage.getItem('ub_tour') !== 'seen'; } catch (e) {}
   if (helpLink && helpLink.dataset.src && tourDue && !/^\/(help$|quiz|api$|stats$|cosmology$)/.test(location.pathname) &&
       location.hash !== '#listen') {
@@ -4822,17 +4828,10 @@
     document.head.appendChild(hs);
   }
 
-  // The ?'s menu (base.html; Tigran, 2026-11-10): a <details>, which the
-  // browser opens and shuts at its mark; shut here by Escape, by a tap
-  // anywhere else, and by one of its items.  Help is a link.  What's new? is
-  // offline.js's dialog, what the last update brought, where Work offline can
-  // run (its tab shown), asked for by 'ub:news', which Work offline's block
-  // above hears; elsewhere the link goes on to the changelog.  About is a
-  // small window drawn here, as What's new's is drawn: what the site is, and
-  // where its source is kept.
-  // A menu at the header's corner, a <details> (the ?'s, the list of
-  // languages): shut by a tap anywhere else, and by Escape, which gives its
-  // mark the focus back.  The account's menu has its own, doing more.
+  // A menu at the header's corner, a <details> (the list of languages; the
+  // ?'s too until 2026-12-03): shut by a tap anywhere else, and by Escape,
+  // which gives its mark the focus back.  The account's menu has its own,
+  // doing more.
   function menuShuts(d) {
     document.addEventListener('click', function (ev) {
       if (d.open && !d.contains(ev.target)) d.open = false;
@@ -4843,9 +4842,16 @@
       d.querySelector('summary').focus();
     });
   }
-  if (helpLink && helpLink.tagName === 'DETAILS') {
-    var shutHelp = function () { helpLink.open = false; };
-    menuShuts(helpLink);
+  // Settings' last line (base.html p.helpline; Tigran, 2026-12-03, GitHub
+  // issue 8: the ?'s menu at the header's corner from 2026-11-10 until then,
+  // which cost the header's line on a phone one control's room).  Help is a
+  // link.  What's new? is offline.js's dialog, what the last update brought,
+  // where Work offline can run (its tab shown), asked for by 'ub:news', which
+  // Work offline's block above hears; elsewhere the link goes on to the
+  // changelog.  About is a small window drawn here, as What's new's is drawn:
+  // what the site is, and where its source is kept.  Settings is shut first,
+  // each being a dialog of its own.
+  if (helpLink) {
     var aboutDlg = null;
     var openAbout = function () {
       if (!aboutDlg) {
@@ -4871,15 +4877,15 @@
       }
       if (!aboutDlg.open) aboutDlg.showModal();
     };
-    helpLink.querySelector('.helpitems').addEventListener('click', function (ev) {
-      var a = ev.target.closest && ev.target.closest('a');
+    helpLink.addEventListener('click', function (ev) {
+      var a = ev.target.closest && ev.target.closest('a'), setDlg = helpLink.closest('dialog'),
+          shutSet = function () { ev.preventDefault(); if (setDlg && setDlg.open) setDlg.close(); };
       if (!a || ev.ctrlKey || ev.metaKey || ev.shiftKey || ev.altKey) return;
-      shutHelp();
       if (a.classList.contains('about') && window.HTMLDialogElement) {
-        ev.preventDefault();
+        shutSet();
         openAbout();
       } else if (a.classList.contains('whatsnew') && offpanel && !offpanel.hidden) {
-        ev.preventDefault();
+        shutSet();
         document.dispatchEvent(new Event('ub:news'));
       }
     });

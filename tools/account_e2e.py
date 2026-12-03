@@ -186,10 +186,10 @@ def run(tmp: pathlib.Path) -> int:
     db = tmp / "user.db"
     corner = """() => { const m = document.querySelector('.top .acctmenu'), s = m.querySelector('summary'),
         sign = s.querySelector('.acctsign'), img = s.querySelector('.acctphoto'), ini = s.querySelector('.acctinit'),
-        r = s.getBoundingClientRect(), h = document.querySelector('.top .help').getBoundingClientRect(),
-        shown = (e) => e.getClientRects().length > 0;
+        r = s.getBoundingClientRect(), shown = (e) => e.getClientRects().length > 0,
+        drawn = [...m.parentElement.children].filter(shown);
       return {there: shown(s), who: m.dataset.who || '', sign: shown(sign), photo: shown(img), letter: shown(ini) ? ini.textContent : '',
-              src: (img.getAttribute('src') || '').slice(0, 22), width: Math.round(r.width), afterHelp: r.left >= h.right,
+              src: (img.getAttribute('src') || '').slice(0, 22), width: Math.round(r.width), last: drawn[drawn.length - 1] === m && !document.querySelector('.top .help'),
               inWindow: r.right <= innerWidth, open: m.open, no: [...document.querySelector('.top').classList].filter(c => c.startsWith('no')).join(' ')}; }"""
     tall = "() => Math.round(document.querySelector('.top').getBoundingClientRect().height)"
     box = "() => document.querySelector('.top .acctmenu .acct').dataset.state"
@@ -203,7 +203,7 @@ def run(tmp: pathlib.Path) -> int:
         c = pg.evaluate(corner)
         ok(c["there"] and c["sign"] and not c["photo"] and not c["letter"] and c["who"] == "",
            "the header's corner has the account's sign, with no one's picture")
-        ok(c["afterHelp"] and c["inWindow"], "after the ?: the corner")
+        ok(c["last"] and c["inWindow"], "the last of the header's controls, with no ? beside it: the corner")
         high = pg.evaluate(tall)
         ok(not [a for a in asked if "/account" in a], "nothing was asked of the server about an account")
         ok(not db.exists(), "and the site has made no database of accounts")
@@ -261,7 +261,7 @@ def run(tmp: pathlib.Path) -> int:
         c = pg.evaluate(corner)
         ok(c["who"] == "photo" and c["photo"] and not c["sign"] and c["src"] == "data:image/png;base64,",
            "her picture is at the header's corner, from what the browser keeps")
-        ok(c["width"] == 24 and c["afterHelp"], "24 px, after the ?")
+        ok(c["width"] == 24 and c["last"], "24 px, at the corner")
         ok(abs(pg.evaluate(tall) - high) <= 1, "and the header is as tall as it was")
         before = len(asked)
         pg.click(".top .acctmenu > summary")
@@ -337,11 +337,12 @@ def run(tmp: pathlib.Path) -> int:
         ok(ADA["email"].encode() not in blob and b"Ada Reader" not in blob and PNG[16:] not in blob, "its bytes too, the picture's among them")
         ctx.close()
 
-        print("A phone: everything on the name's line, the language always")
-        # The list of languages and full screen, beside the half-disc, since
-        # 2026-11-21, where two flags stood: everything from 378px in English
-        # and 356 in Russian at Standard, signed out (from 380 and 360 with
-        # the flags); signed in, the letter or the picture 1.6px wider.
+        print("A phone: everything on the name's line")
+        # The gear, the half-disc, full screen, the language and the account's
+        # mark, the ? no longer among them (2026-12-03): everything from 354px
+        # in English and 332 in Russian at Standard, signed out; signed in,
+        # the letter or the picture 1.6px wider, from 356 and 334.  With the ?
+        # it was 378 and 356.
         flags = "() => ['.top .langmenu', '.top .fscreen', '.top .theme'].filter(s => document.querySelector(s).getClientRects().length > 0).length"
         for lang in ("en", "ru"):
             for width in (412, 390):
@@ -350,7 +351,7 @@ def run(tmp: pathlib.Path) -> int:
                 pg.wait_for_load_state("networkidle")
                 c, before = pg.evaluate(corner), pg.evaluate(tall)
                 ok(c["there"] and c["sign"] and c["inWindow"] and c["no"] == "" and pg.evaluate(flags) == 3,
-                   f"{width} px, {lang}, no one signed in: the gear, the half-disc, full screen, the language, the ? and the account's sign ({c['no'] or 'nothing left out'})")
+                   f"{width} px, {lang}, no one signed in: the gear, the half-disc, full screen, the language and the account's sign ({c['no'] or 'nothing left out'})")
                 Google.who = {"sub": "222", "email": "bob@example.org", "name": "bob the reader"}
                 pg.click(".top .acctmenu > summary")
                 pg.click(".top .acctmenu .acct-go")
@@ -372,15 +373,20 @@ def run(tmp: pathlib.Path) -> int:
                 ok(fit and until(pg, "document.querySelector('.top .acctmenu .acct').dataset.state === 'in'"), f"{width} px, {lang}: the menu is within the window")
                 ctx.close()
 
-        print("The narrowest phone: the account's sign gives way, and then the language")
+        print("The narrowest phone: the account's sign stays, and the half-disc and the language give way")
+        # The mark never gives way (Tigran, 2026-12-03, GitHub issue 8: "surely
+        # it should be visible at all sizes"); from 2026-11-18 until then it
+        # was the first to go, and at 320 px Settings' foot was the only way
+        # to an account.
         ctx, pg, asked = fresh(b, "", 320, 700)
         pg.goto(SITE + "/101:4")
         pg.wait_for_load_state("networkidle")
         c, before = pg.evaluate(corner), pg.evaluate(tall)
-        ok(not c["there"] and c["no"].startswith("noacct"), f"320 px, no one signed in: the sign is left out first ({c['no']})")
+        ok(c["there"] and c["sign"] and c["last"] and c["inWindow"] and c["no"] == "notheme nolang",
+           f"320 px, no one signed in: the sign is there, the half-disc and the language left out ({c['no']})")
         Google.who = {"sub": "222", "email": "bob@example.org", "name": "bob the reader"}
         settings(pg)
-        pg.click("dialog.settings .kept a.acctlink:visible")                  # Settings' foot is the way in here
+        pg.click("dialog.settings .kept a.acctlink:visible")                  # Settings' foot is a way in too
         pg.wait_for_url(lambda u: "/account/welcome" in u or u == SITE + "/101:4")
         if "/account/welcome" in pg.url:
             pg.check(".acct-agree")
@@ -389,14 +395,95 @@ def run(tmp: pathlib.Path) -> int:
         pg.wait_for_load_state("networkidle")
         Google.who = dict(ADA)
         c = pg.evaluate(corner)
-        ok(not c["there"] and pg.evaluate(tall) <= before + 1, f"320 px, signed in: too narrow for the menu, and the header as it was ({c['no']})")
+        ok(c["there"] and c["letter"] == "B" and c["inWindow"] and c["no"] == "notheme nolang" and pg.evaluate(tall) <= before + 1,
+           f"320 px, signed in: the first letter of his name at the corner, and the header as it was ({c['no']})")
         settings(pg)
         ok(pg.evaluate(FOOT) == "Kept in this browser and with your account, bob the reader. Account", "Settings' foot says who is signed in")
         pg.click("dialog.settings .kept a.acctlink:visible")
+        ok(until(pg, "document.querySelector('.top .acctmenu').open && !document.querySelector('dialog.settings').open"),
+           "and its link opens the menu at the corner, Settings shut")
+        fit = pg.evaluate("() => { const r = document.querySelector('.top .acctitems').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth; }")
+        ok(fit and until(pg, "document.querySelector('.top .acctmenu .acct').dataset.state === 'in'")
+           and pg.evaluate(SAID, ".top .acctmenu .acct-bye") == "Sign out", "which is within the window, and has Sign out")
+        # The link's guard, which no phone reaches any more: were the menu
+        # ever without a box, it leads to the account's page.
+        pg.keyboard.press("Escape")
+        pg.evaluate("document.querySelector('.top .acctmenu').style.display = 'none'")
+        settings(pg)
+        pg.click("dialog.settings .kept a.acctlink:visible")
         pg.wait_for_url(SITE + "/account?next=%2F101%3A4")
-        ok(until(pg, "document.querySelector('main .acct').dataset.state === 'in'"), "and leads to the account's page")
-        ok(pg.evaluate(SAID, "main .acct-bye") == "Sign out", "which has Sign out")
+        ok(until(pg, "document.querySelector('main .acct').dataset.state === 'in'") and pg.evaluate(SAID, "main .acct-bye") == "Sign out",
+           "with the menu taken away, the link leads to the account's page, which has Sign out")
         ctx.close()
+
+        print("The account's mark at every size")
+        # Interface text size is the device's own, a browser's for each
+        # address, and the mark was held at Standard alone: at Larger it was
+        # gone from a 412 px phone, and at Standard from a 360 px one (GitHub
+        # issue 8; CLAUDE.md trap 68, every size).  What the header leaves
+        # out at each width, signed out and in, measured on 2026-12-03: `own`,
+        # the controls on a line of their own with everything on it.  Signed
+        # in by the browser's own note, with the server kept from the pages,
+        # which would say no one is.
+        LEFT = """() => { const t = document.querySelector('.top'), n = t.querySelector('.brand').getBoundingClientRect(),
+            c = t.querySelector('.ctl').getBoundingClientRect(), shown = (q) => t.querySelector(q).getClientRects().length > 0;
+          const line = c.top < n.bottom - 1, no = ['notheme', 'nolang', 'nofull'].filter(k => t.classList.contains(k)).join(' ');
+          const gone = [['.theme', 'notheme'], ['.langmenu', 'nolang'], ['.fscreen', 'nofull']].filter(x => !shown(x[0])).map(x => x[1]).join(' ');
+          const m = t.querySelector('.acctmenu > summary').getBoundingClientRect();
+          return {what: line ? no : 'own', agree: gone === no, gear: shown('.gear'), acct: shown('.acctmenu') && m.width > 0 && m.right <= innerWidth && m.left >= 0,
+                  wide: document.documentElement.scrollWidth > document.documentElement.clientWidth}; }"""
+        TABLE = (
+            ("en", "100", 320, "notheme nolang", "notheme nolang"), ("en", "100", 350, "notheme", "notheme"), ("en", "100", 360, "", ""),
+            ("en", "100", 390, "", ""), ("en", "100", 412, "", ""),
+            ("en", "112.5", 320, "notheme nolang nofull", "notheme nolang nofull"), ("en", "112.5", 350, "notheme nolang", "notheme nolang"),
+            ("en", "112.5", 360, "notheme nolang", "notheme nolang"), ("en", "112.5", 390, "notheme", "notheme"), ("en", "112.5", 412, "", ""),
+            ("en", "125", 320, "own", "own"), ("en", "125", 350, "notheme nolang nofull", "notheme nolang nofull"),
+            ("en", "125", 360, "notheme nolang nofull", "notheme nolang nofull"), ("en", "125", 390, "notheme nolang", "notheme nolang"),
+            ("en", "125", 412, "notheme", "notheme nolang"),
+            ("ru", "100", 320, "notheme", "notheme"), ("ru", "100", 350, "", ""), ("ru", "100", 360, "", ""), ("ru", "100", 390, "", ""),
+            ("ru", "100", 412, "", ""),
+            ("ru", "112.5", 320, "notheme nolang", "notheme nolang"), ("ru", "112.5", 350, "notheme", "notheme"),
+            ("ru", "112.5", 360, "notheme", "notheme"), ("ru", "112.5", 390, "", ""), ("ru", "112.5", 412, "", ""),
+            ("ru", "125", 320, "notheme nolang nofull", "own"), ("ru", "125", 350, "notheme nolang", "notheme nolang"),
+            ("ru", "125", 360, "notheme nolang", "notheme nolang"), ("ru", "125", 390, "notheme", "notheme"), ("ru", "125", 412, "notheme", "notheme"))
+        NAMES = {"notheme": "the half-disc", "nolang": "the language", "nofull": "full screen"}
+        NOTE = json.dumps({"name": "bob the reader", "email": "bob@example.org"})
+        for who in ("out", "in"):
+            ctx = b.new_context(has_touch=True, is_mobile=True, viewport={"width": 480, "height": 700}, service_workers="block")
+            ctx.route("**/account/**", lambda r: r.abort())
+            ctx.add_init_script("try { localStorage.setItem('ub_tour', 'seen'); localStorage.setItem('ub_install', 'no'); %s } catch (e) {}"
+                                % ("localStorage.setItem('ub_who', %s);" % json.dumps(NOTE) if who == "in" else ""))
+            pg = ctx.new_page()
+            pg.on("pageerror", lambda e: errors.append(str(e)))
+            pg.goto(SITE + "/101:4")
+            pg.wait_for_load_state("networkidle")
+            was = None
+            for lang, size, width, out, signed in TABLE:
+                if (lang, size) != was:
+                    was = (lang, size)
+                    pg.evaluate("([l, z]) => { ubSettings.set('lang', l); ubSettings.set('uisize', z); }", [lang, size])
+                    pg.wait_for_timeout(500)
+                    pg.evaluate("document.fonts.ready")
+                pg.set_viewport_size({"width": width, "height": 700})
+                pg.wait_for_timeout(120)
+                f, want = pg.evaluate(LEFT), (out if who == "out" else signed)
+                ok(f["acct"] and f["gear"] and f["agree"] and not f["wide"] and f["what"] == want,
+                   f"{width} px, {lang}, {size}%, signed {who}: the account's mark is there, "
+                   + ("the controls on a line of their own, everything on it" if f["what"] == "own" else
+                      "nothing left out" if not f["what"] else "left out: " + ", ".join(NAMES.get(k, k) for k in f["what"].split()))
+                   + ("" if f["what"] == want else f" (expected {want or 'nothing'}: {f})"))
+            # And at every width between, at the size it was lost at: never gone.
+            pg.evaluate("ubSettings.set('lang', 'en'); ubSettings.set('uisize', '112.5')")
+            pg.wait_for_timeout(500)
+            gone = []
+            for width in range(480, 278, -6):
+                pg.set_viewport_size({"width": width, "height": 700})
+                pg.wait_for_timeout(60)
+                f = pg.evaluate(LEFT)
+                if not (f["acct"] and f["gear"] and f["agree"]) or f["wide"]:
+                    gone.append(width)
+            ok(not gone, f"signed {who}, at Larger in English: the mark is there at every width from 480 px down to 282 ({gone or 'none missing'})")
+            ctx.close()
 
         print("Cancelled at Google")
         had = users(db)

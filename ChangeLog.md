@@ -100,6 +100,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Changed
 
+- Help, What's new? and About have moved from the ? at the header's corner to the foot of Settings, under the gear, and Help is also linked from the foot of the home page. On a phone the header has a control fewer to fit beside the name.
 - In an answer of Search by meaning every result now begins with a link that looks like one, blue and underlined, as in the ordinary search: an index entry is underlined, and a passage begins with its reference, such as 112:3.7, which goes to its place in the book.
 - Index and appendices in search results, in Settings under Show, is now a switch of its own: with Index and appendices off a search still lists the headwords and index entries it finds, until this switch is turned off too. Until now the first switch hid them and greyed the second.
 - The magnifying glass at the left of the search box now searches when you click or tap it, as Enter does, by meaning when By meaning is ticked; with nothing in the box it does nothing.
@@ -225,6 +226,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Fixed
 
+- On a phone the account's mark at the header's corner is no longer left out where the controls do not fit beside the name: it stays at every Interface text size, and the half-disc of light or dark, the language and full screen give way instead, in that order. At Larger it had been missing from a phone 412 px wide, and at Standard from one 360 px wide.
 - In an answer of Search by meaning the line that opens a paragraph's translations, and on a phone its index entries, no longer stands too close under the last paragraph of a passage: it is as far below the text there as under any other paragraph.
 - Search by meaning now leaves the index's entries out of an answer when Index and appendices in search results is off in Settings.
 - On Search by meaning's page, what the page is and its examples now follow Width in Settings, as wide as the passages of an answer, where at Full they kept a narrower column.

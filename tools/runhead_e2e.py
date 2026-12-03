@@ -764,41 +764,40 @@ def run() -> int:
         # Beside the name where the controls then stay on its line (Tigran,
         # 2026-11-17, of the flags; never on a phone from 2026-11-10): where
         # they would not, the line is first drawn closer (.tight), then the
-        # account's mark is left out (tools/account_e2e.py; none here), then
-        # the language (.nolang), the half-disc (.notheme) and last full
-        # screen (.nofull); where the gear and the ? alone do not fit, the
-        # controls have a line of their own and everything is on it.
-        # Measured on 2026-11-21, with the list of languages for the flags
-        # and full screen beside the half-disc (two pixels at a time): the
-        # language fits from 354px at Standard in English, 398 at Larger and
-        # 442 at Largest, in Russian 332, 374 and 416, both flags 3:2 and one
-        # width (the Union Jack 2:1 at first, 360, 404 and 448 in English);
-        # the half-disc from 324,
-        # 364 and 404, in Russian 302, 340 and 378; full screen at Standard
-        # down to 300 and less, from 338 at Larger and 374 at Largest, in
-        # Russian 314 and 348; and the controls go to a line of their own
-        # under 312px at Larger in English and 346 at Largest, 320 at Largest
-        # in Russian.  With the flags and
-        # no full screen, until that day, the flags fitted from 354, 398 and
-        # 442, in Russian 334, 374 and 416.
+        # half-disc is left out (.notheme), then the language (.nolang) and
+        # last full screen (.nofull); where the gear alone does not fit (with
+        # the account's mark, on a host that has accounts: none here,
+        # tools/account_e2e.py), the controls have a line of their own and
+        # everything is on it.  The order since 2026-12-03 (Tigran, GitHub
+        # issue 8), when the ? left the header for Settings' foot: until then
+        # the language went before the half-disc, and with the ? beside them
+        # it fitted from 354px at Standard in English, 398 at Larger and 442
+        # at Largest.
+        # Measured on 2026-12-03, on this host with no accounts, four
+        # controls, two pixels at a time: everything fits from 330px at
+        # Standard in English, 370 at Larger and 412 at Largest, in Russian
+        # 308, 348 and 386; without the half-disc from 306, 344 and 382, in
+        # Russian 286, 322 and 356; without the language too down to 280 and
+        # less at Standard, from 310 at Larger and 344 at Largest, in Russian
+        # 286 and 318; and the controls go to a line of their own under
+        # 284px at Larger in English and 316 at Largest, 290 at Largest in
+        # Russian.
         for lang, size, w, want, half, full in (
-                ("en", "100", 400, True, True, True), ("en", "100", 372, True, True, True),
-                ("en", "100", 360, True, True, True),
-                ("en", "100", 350, False, True, True), ("en", "100", 330, False, True, True),
-                ("en", "100", 316, False, False, True),
-                ("en", "112.5", 420, True, True, True), ("en", "112.5", 392, False, True, True),
-                ("en", "112.5", 356, False, False, True), ("en", "112.5", 330, False, False, False),
-                ("en", "112.5", 304, True, True, True),
-                ("en", "125", 470, True, True, True), ("en", "125", 430, False, True, True),
-                ("en", "125", 390, False, False, True), ("en", "125", 360, False, False, False),
-                ("en", "125", 330, True, True, True),
-                ("ru", "100", 350, True, True, True), ("ru", "100", 320, False, True, True),
-                ("ru", "100", 300, False, False, True),
-                ("ru", "112.5", 392, True, True, True), ("ru", "112.5", 360, False, True, True),
-                ("ru", "112.5", 330, False, False, True), ("ru", "112.5", 306, False, False, False),
-                ("ru", "125", 440, True, True, True), ("ru", "125", 400, False, True, True),
-                ("ru", "125", 364, False, False, True), ("ru", "125", 336, False, False, False),
-                ("ru", "125", 312, True, True, True)):
+                ("en", "100", 400, True, True, True), ("en", "100", 340, True, True, True),
+                ("en", "100", 318, True, False, True), ("en", "100", 296, False, False, True),
+                ("en", "112.5", 420, True, True, True), ("en", "112.5", 380, True, True, True),
+                ("en", "112.5", 356, True, False, True), ("en", "112.5", 326, False, False, True),
+                ("en", "112.5", 296, False, False, False),
+                ("en", "125", 470, True, True, True), ("en", "125", 430, True, True, True),
+                ("en", "125", 396, True, False, True), ("en", "125", 362, False, False, True),
+                ("en", "125", 330, False, False, False), ("en", "125", 304, True, True, True),
+                ("ru", "100", 350, True, True, True), ("ru", "100", 320, True, True, True),
+                ("ru", "100", 296, True, False, True),
+                ("ru", "112.5", 392, True, True, True), ("ru", "112.5", 360, True, True, True),
+                ("ru", "112.5", 334, True, False, True), ("ru", "112.5", 304, False, False, True),
+                ("ru", "125", 440, True, True, True), ("ru", "125", 400, True, True, True),
+                ("ru", "125", 370, True, False, True), ("ru", "125", 336, False, False, True),
+                ("ru", "125", 304, False, False, False), ("ru", "125", 284, True, True, True)):
             c = b.new_context(has_touch=True, is_mobile=True, viewport={"width": w, "height": 700})
             c.add_init_script("try { localStorage.setItem('ub_tour', 'seen'); localStorage.setItem('ub_settings', '%s'); }"
                               " catch (e) {}" % ('{"lang":"%s","uisize":"%s"}' % (lang, size)))
@@ -822,22 +821,23 @@ def run() -> int:
         q.goto(BASE + "/1:1")
         q.wait_for_timeout(300)
         seen = []
-        for w in (600, 430, 600):
+        for w in (600, 370, 600):
             q.set_viewport_size({"width": w, "height": 700})
             q.wait_for_timeout(150)
             seen.append(q.evaluate(FLAGS)["lang"])
         ok(seen == [True, False, True], f"a resize leaves the language out and brings it back ({seen})")
-        # At 430px and Largest the language fits from 442px in English and
-        # from 416 in Russian.
-        q.set_viewport_size({"width": 430, "height": 700})
+        # At 370px and Largest the language fits from 382px in English and
+        # from 356 in Russian, the half-disc from 412 and 386.
+        q.set_viewport_size({"width": 370, "height": 700})
         q.wait_for_timeout(150)
-        en430 = q.evaluate(FLAGS)
+        en370 = q.evaluate(FLAGS)
         q.evaluate("ubSettings.set('lang', 'ru')")
         q.wait_for_timeout(200)
-        ok(en430 == {"lang": False, "line": True, "theme": True, "full": True}
-           and q.evaluate(FLAGS) == {"lang": True, "line": True, "theme": True, "full": True},
-           f"and a shorter name in Russian brings it back, the half-disc and full screen there in both ({en430}, {q.evaluate(FLAGS)})")
+        ok(en370 == {"lang": False, "line": True, "theme": False, "full": True}
+           and q.evaluate(FLAGS) == {"lang": True, "line": True, "theme": False, "full": True},
+           f"and a shorter name in Russian brings it back, the half-disc out and full screen there in both ({en370}, {q.evaluate(FLAGS)})")
         q.evaluate("ubSettings.set('lang', 'en')")
+        q.set_viewport_size({"width": 430, "height": 700})
         q.wait_for_timeout(200)
         # The half-disc flips the theme in effect, and the choice is kept.
         was = q.evaluate("document.documentElement.dataset.theme || ''")

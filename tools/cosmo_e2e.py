@@ -715,8 +715,8 @@ LANG = "document.documentElement.dataset.lang || 'en'"
 
 
 def menus(b) -> None:
-    """The header's menus on the chart: the language's, the ?'s and the
-    account's.  The header is sticky here, a layer of its own, and what of an
+    """The header's menus on the chart: the language's and the account's (and
+    the ?'s, until it left the header on 2026-12-03).  The header is sticky here, a layer of its own, and what of an
     open menu hung below its foot lay under the chart's name, which showed it
     whole and took its clicks, and under the line, which cut it off: on a
     desktop Русский could not be chosen, nor What's new? and About (GitHub
@@ -733,7 +733,9 @@ def menus(b) -> None:
         if "#" in path:
             ok(chosen(pg, "michael"), say + "the entry is open, under the line's end")
         rest(pg)
-        for menu, items, least in (("langmenu", ".langitems button", 2), ("help", ".helpitems a", 3),
+        # The header's menus: the language's and the account's (the ?'s too
+        # until it left the header for Settings' foot, 2026-12-03).
+        for menu, items, least in (("langmenu", ".langitems button", 2),
                                    ("acctmenu", ".acctitems :is(a, button)", 1)):
             if menu == "acctmenu":
                 pg.evaluate("document.querySelector('.top .acctmenu').hidden = false")

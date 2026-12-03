@@ -35,8 +35,8 @@ window.ubOwn = {{ settings_device|tojson }};
 // Settings' foot offers to sign in, by ub.js.
 window.ubAcct = {{ account_hosts|tojson }};
 // A reader's account, at the header's corner (Tigran, 2026-11-18: "in the
-// usual place -- in the top-right corner", and a menu as the ?'s is, not a
-// page): on a host that has accounts, a sign that opens it, which is the
+// usual place -- in the top-right corner", and a menu as the ?'s then was,
+// not a page): on a host that has accounts, a sign that opens it, which is the
 // account's picture where someone is signed in, or the first letter of their
 // name where the account has none; and in the menu, who, or the way to sign
 // in.  All from what the browser keeps of who is signed in (localStorage
@@ -355,7 +355,8 @@ window.ubUnit = function (where) {
   {#- The controls, in one box so that on a phone they wrap as one: at the
       end of the name's line where they fit, else together on the line under
       it (ub.css .top .ctl): the gear, the half-disc, full screen, the
-      language, the ? and the account.  Since 2026-11-10 (Tigran) no Contents
+      language and the account; the ? stood among them until 2026-12-03
+      (below).  Since 2026-11-10 (Tigran) no Contents
       or Index among them, which stood in a nav before the rest: on a page of
       the book the rail is the contents and the margin the index, each with
       its own button, and elsewhere the home page names both, under Other ways
@@ -392,7 +393,7 @@ window.ubUnit = function (where) {
       the flag of the language in effect with a chevron, open each language,
       its flag and its name in its own language, the one chosen ticked; until
       then the two flags side by side, the one chosen full and the other
-      faded (2026-10-25).  A <details>, as the ?'s menu is.  The closed flag
+      faded (2026-10-25).  A <details>, as the account's menu is.  The closed flag
       is the stylesheet's, by data-lang, which the head script sets before
       first paint; ub.js says which item is pressed, since the offline copy
       holds one shell for every reader.  Hidden until ub.js runs, and while
@@ -404,28 +405,17 @@ window.ubUnit = function (where) {
       <button type="button" data-to="ru" lang="ru" aria-pressed="false">{{ chrome.flag_svg('ru') }}<span>Русский</span>{{ chrome.lcheck_svg() }}</button>
     </div>
   </details>
-  {#- Help, and the tour (Tigran, 2026-11-06), the last thing in the header:
-      the corner on a wide screen and on a phone alike (ub.css .top .help).  A
-      menu since 2026-11-10 (Tigran; a link to /help until then): Help, the
-      page; What's new?, what the site's last update brought, which opened by
-      itself after one until then (static/offline.js); and About, a small
-      window saying what the site is and where its source is kept (ub.js,
-      which draws it: the shell holds one dialog, Settings', by which
-      offline/pages.py cuts it).  A <details>, and every item a link, so that
-      it opens and each goes somewhere with JavaScript off and offline: the
-      changelog, and Help's own About.  Its data-src is the tour's script,
-      which ub.js loads when the tour is due: on a first visit, or a step kept
-      for the tab (static/help.js). #}
-  <details class="help" data-src="{{ asset('help.js') }}" data-repo="{{ repo }}">
-    <summary {{ ta('aria-label', 'Help') }} {{ ta('title', 'Help, What’s new, About') }}>{{ chrome.help_svg() }}</summary>
-    <div class="helpitems">
-      <a href="/help">{{ t('Help') }}</a>
-      <a class="whatsnew" href="/changelog">{{ t('What’s new?') }}</a>
-      <a class="about" href="/help#about">{{ t('About') }}</a>
-    </div>
-  </details>
-  {#- A reader's account, where a reader looks for it: the corner, after the ?
-      (Tigran, 2026-11-18).  A menu, as the ?'s is, a <details>: its mark a
+  {#- No ? here since 2026-12-03 (Tigran, GitHub issue 8, of the header's
+      line on a phone, where the account's mark had given way: "The first one
+      to go should always be Help. In fact, I doubt that it deserves any space
+      on that panel at all, maybe we should put it elsewhere"): from
+      2026-11-06 the last thing in the header, a link to /help and from
+      2026-11-10 a menu of Help, What's new? and About.  The three are a line
+      at the foot of Settings now (below, p.helpline), which carries what the
+      ? carried, and Help is in the footer. #}
+  {#- A reader's account, where a reader looks for it: the corner (Tigran,
+      2026-11-18; after the ? until 2026-12-03).  A menu, a <details>, as the
+      list of languages is: its mark a
       head and shoulders, or, signed in, the account's picture; in it, the way
       to sign in with Google, or who is signed in, with Sign out and Delete my
       account (_account.html).  Not a page: "we can just show them in a small
@@ -434,9 +424,11 @@ window.ubUnit = function (where) {
       is the page as stored: the head script's ubMe() shows it, as it is for
       this reader, called here so that the header is painted with it; ub.js
       does what its buttons ask.  On a phone it is one more thing beside the
-      name (ub.js ctlFit), and the first to give way where they do not all
-      fit, the language never to it; Settings' foot is then the way to sign
-      in, and says who is signed in.  data-src is the
+      name (ub.js ctlFit), and it never gives way (Tigran, 2026-12-03, GitHub
+      issue 8: "surely it should be visible at all sizes"; the first to give
+      way from 2026-11-18 until then, which left it out on his phone at
+      Interface text size Larger): the half-disc, the language and full
+      screen do, in that order.  data-src is the
       script of what follows the account (static/account.js), which ub.js
       runs only for a reader signed in. #}
   <details class="acctmenu" data-src="{{ asset('account.js') }}" hidden>
@@ -731,6 +723,19 @@ window.ubUnit = function (where) {
         with it where the reader is, to come back to. #}
     <p class="kept"><span class="kept-only">{{ t('Kept in this browser only.') }}</span>
       <span class="kept-out">{{ t('kept:out') }}</span><span class="kept-in">{{ t('kept:in') }}</span></p>
+    {#- Help, and the tour (Tigran, 2026-11-06), What's new? and About: the
+        dialog's last line since 2026-12-03 (Tigran, GitHub issue 8), the ?'s
+        menu at the header's corner until then.  Help is the page; What's
+        new?, what the site's last update brought (static/offline.js), and
+        About, a small window saying what the site is and where its source is
+        kept, are drawn by ub.js, which shuts Settings first.  Every item a
+        link, so each goes somewhere where a script does not take it: the
+        changelog, and Help's own About.  data-src is the tour's script, which
+        ub.js loads when the tour is due: on a first visit, or a step kept for
+        the tab (static/help.js); data-repo, the address About gives. #}
+    <p class="helpline" data-src="{{ asset('help.js') }}" data-repo="{{ repo }}"><a href="/help">{{ t('Help') }}</a>
+      <a class="whatsnew" href="/changelog">{{ t('What’s new?') }}</a>
+      <a class="about" href="/help#about">{{ t('About') }}</a></p>
   </form>
 </dialog>
 {% block body %}{% endblock %}
@@ -747,6 +752,9 @@ window.ubUnit = function (where) {
   {#- The licence's link stands once, outside both languages' words. #}
   <p>{{ t('footer:licence') }}
      <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" rel="license">CC&nbsp;BY-NC-SA&nbsp;4.0</a>{{ t('footer:public') }}
+     {#- Help, here since the ? left the header (2026-12-03): with scripts
+         off there is no gear, and so no Settings to find it in. #}
+     <a href="/help">{{ t('Help') }}</a>.
      <a href="/changelog">{{ t('Changelog') }}</a>.
      {#- What the site keeps about a reader, and its terms (privacy.html,
          terms.html; 2026-11-18). #}

@@ -20,7 +20,8 @@
 // opens in the top layer and the player above the shields.  → and Enter go
 // on, ← back, Escape ends it; in a field the keys are the field's.
 //
-// Loaded on demand by ub.js from the ?'s data-src when the tour is due, and
+// Loaded on demand by ub.js when the tour is due, from the data-src of
+// Settings' last line (base.html p.helpline; the ?'s until 2026-12-03), and
 // by /help itself.  Every word is in both languages (ru.toml, tour:*).
 (function () {
   'use strict';
@@ -57,7 +58,10 @@
     { k: 'listen', ch: 'listening', title: 'tour:listen:title', text: 'tour:listen', at: 'main p.t[id] .playp' },
     { k: 'notes', ch: 'notes', title: 'tour:notes:title', text: 'tour:notes', at: 'main a.fn' },
     { k: 'gear', ch: 'settings', title: 'tour:gear:title', text: 'tour:gear', at: '.top .gear' },
-    { k: 'help', ch: '', title: 'tour:help:title', text: 'tour:help', at: '.top .help > summary', last: true }
+    // The last, lighting the gear again: Help is at Settings' foot since
+    // 2026-12-03 (Tigran, GitHub issue 8), and was the ? at the header's
+    // corner, which this step lit; its key is kept.
+    { k: 'help', ch: '', title: 'tour:help:title', text: 'tour:help', at: '.top .gear', last: true }
   ];
   // The words, named here as literals so that the catalog carries them
   // (ubsite/l10n.py script_keys).
@@ -209,7 +213,7 @@
     h = '<button type="button" class="x" ' + T.a('aria-label', 'Close') + ' ' + T.a('title', 'Close') + '>' + X + '</button>';
     if (s.k === 'welcome') {
       logo = document.querySelector('.brand .logo');
-      qi = document.querySelector('.top .help > summary svg');
+      qi = document.querySelector('.top .gear svg');
       h += (logo ? logo.outerHTML.replace('class="logo"', 'class="logo mark"') : '') +
            '<h2 id="tour-title">' + T('Welcome|tour') + '</h2>' +
            '<p>' + T('tour:welcome', { q: T.html(qi ? '<span class="qi">' + qi.outerHTML + '</span>' : '?') }) + '</p>' +

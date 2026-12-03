@@ -1,7 +1,8 @@
-"""Help, and the tour (templates/help.html, static/help.js, the ? in the
-header; Tigran, 2026-11-06): the page in both languages with every chapter,
-the ? a link on every page with the script to load, the drawings one source,
-the tour built by script alone, and what the offline copy keeps.
+"""Help, and the tour (templates/help.html, static/help.js, the line at
+Settings' foot; Tigran, 2026-11-06): the page in both languages with every
+chapter, Help a link on every page with the script to load (the ? in the
+header until 2026-12-03, GitHub issue 8), the drawings one source, the tour
+built by script alone, and what the offline copy keeps.
 """
 
 from __future__ import annotations
@@ -28,22 +29,39 @@ CHAPTERS = ["text", "index", "moving", "search", "meaning", "listening", "notes"
 
 
 class Static(unittest.TestCase):
-    def test_help_is_a_menu_in_the_shell_with_its_script(self):
-        """A <details> since 2026-11-10, each item a link, so that it opens and
-        goes somewhere with JavaScript off (a link to /help alone before)."""
+    def test_help_is_a_line_at_settings_foot_with_its_script(self):
+        """The dialog's last line since 2026-12-03 (Tigran, GitHub issue 8: "The
+        first one to go should always be Help. In fact, I doubt that it
+        deserves any space on that panel at all"), each item a link, so that
+        it goes somewhere where no script takes it; a <details> at the
+        header's corner from 2026-11-10 until then, and a link to /help alone
+        before."""
         base = (TEMPLATES / "base.html").read_text(encoding="utf-8")
         head, _, _ = base.partition("</dialog>")
-        self.assertRegex(head, r'<details class="help" data-src="\{\{ asset\(\'help\.js\'\) \}\}" data-repo="\{\{ repo \}\}">\n'
-                               r'    <summary \{\{ ta\(\'aria-label\', \'Help\'\) \}\}')
-        menu = head[head.index('<details class="help"'):head.index('</header>')]
-        self.assertEqual(re.findall(r'<a (?:class="\w+" )?href="([^"]+)">', menu), ["/help", "/changelog", "/help#about"])
-        # After the flags, the last thing in the header: the corner on both
-        # layouts.  Last in the controls' box since 2026-11-10, the box last in
-        # the header, so that on a phone the controls wrap as one (ub.css .ctl).
-        # After it only a reader's account, a menu made as this one is and
-        # hidden where the host has none (Tigran, 2026-11-18;
-        # tests/test_account.py).
-        self.assertRegex(head, r'</details>\n  \{#-[^#]*#\}\n  <details class="acctmenu" data-src="\{\{ asset\(\'account\.js\'\) \}\}" hidden>\n'
+        dlg = head[head.index('<dialog class="settings"'):]
+        self.assertRegex(dlg, r'<p class="helpline" data-src="\{\{ asset\(\'help\.js\'\) \}\}" data-repo="\{\{ repo \}\}">'
+                              r'<a href="/help">')
+        line = dlg[dlg.index('<p class="helpline"'):]
+        self.assertEqual(re.findall(r'<a (?:class="\w+" )?href="([^"]+)">', line), ["/help", "/changelog", "/help#about"])
+        # After the line that says where the settings are kept, and the last
+        # thing in the dialog's form.
+        self.assertLess(dlg.index('<p class="kept">'), dlg.index('<p class="helpline"'))
+        self.assertTrue(line.endswith("</a></p>\n  </form>\n"), line[-60:])
+        self.assertEqual(base.count('class="helpline"'), 1)
+        # Not in the header, nor a menu anywhere.
+        self.assertNotIn('class="help"', base)
+        self.assertNotIn("helpitems", base)
+        self.assertNotIn("help_svg", base + CHROME + (TEMPLATES / "help.html").read_text(encoding="utf-8"))
+        # And in the footer, which the home page shows: with scripts off there
+        # is no gear, and so no Settings.
+        foot = base[base.index("\n<footer>"):base.index("</footer>")]
+        self.assertIn("""<a href="/help">{{ t('Help') }}</a>.""", foot)
+        self.assertLess(foot.index('href="/help"'), foot.index('href="/changelog"'))
+        # The header's corner is a reader's account, a menu, the last thing in
+        # the controls' box, the box last in the header, so that on a phone the
+        # controls wrap as one (ub.css .ctl); hidden where the host has none
+        # (Tigran, 2026-11-18; tests/test_account.py).
+        self.assertRegex(head, r'</details>\n  \{#-[^#]*#\}\n  \{#-[^#]*#\}\n  <details class="acctmenu" data-src="\{\{ asset\(\'account\.js\'\) \}\}" hidden>\n'
                                r'    <summary \{\{ ta\(\'aria-label\', \'Account\'\) \}\}[^\n]*</summary>\n'
                                r'    <div class="acctitems">\n      \{\{ acct\(\) \}\}\n    </div>\n  </details>\n'
                                r'  <script>window\.ubMe && window\.ubMe\(\);</script>\n  </div>\n</header>')
@@ -65,7 +83,11 @@ class Static(unittest.TestCase):
         self.assertIn("var themeBtn = document.querySelector('.top .theme');", js)
         self.assertIn("window.ubSettings.set('theme', dark ? 'light' : 'dark');", js)
         self.assertEqual(js.count("themeBtn"), 4)
-        self.assertLess(head.index('<details class="langmenu"'), head.index('<details class="help"'))
+        self.assertLess(head.index('<details class="langmenu"'), head.index('<details class="acctmenu"'))
+        # What the line does (ub.js): the tour's script from its data-src,
+        # and Settings shut before What's new? or About opens.
+        self.assertIn("var helpLink = document.querySelector('dialog.settings .helpline'), tourDue = false;", js)
+        self.assertIn("shutSet = function () { ev.preventDefault(); if (setDlg && setDlg.open) setDlg.close(); };", js)
         # One dialog in the shell: offline/pages.py cut() takes the first </dialog>.
         self.assertEqual(base.count("<dialog"), 1)
 
@@ -180,19 +202,23 @@ class Pages(unittest.TestCase):
         # The cloud in its states until it left the header (2026-11-17).
         self.assertNotIn('<path class="cloud"', body)
         self.assertIn('/static/help.js?v=', body)
-        # The ? is on this page too, and on the text's.
-        self.assertIn('<details class="help" data-src=', body)
+        # Help's line is on this page too, and on the text's.
+        self.assertIn('<p class="helpline" data-src=', body)
         self.assertNotIn("tour-card", body)
 
-    def test_every_page_carries_the_help_menu_and_its_script(self):
+    def test_every_page_carries_helps_line_and_its_script(self):
         from test_appendix_pages import get
         from ubsite.app import REPO
         for path in ("/", "/101:4", "/i/humor", "/quiz", "/nothing"):
             body = get(path)[2]
-            self.assertRegex(body, r'<details class="help" data-src="/static/help\.js\?v=\w+" data-repo="'
-                                   + re.escape(REPO) + r'">\s*<summary aria-label="Help"[^>]* title="Help, What’s new, About"', path)
+            self.assertRegex(body, r'<p class="helpline" data-src="/static/help\.js\?v=\w+" data-repo="'
+                                   + re.escape(REPO) + r'"><a href="/help">', path)
+            line = body[body.index('<p class="helpline"'):body.index("</dialog>")]
             for item in ('<a href="/help">', '<a class="whatsnew" href="/changelog">', '<a class="about" href="/help#about">'):
-                self.assertIn(item, body, path)
+                self.assertIn(item, line, path)
+            header = body[body.index('<header class="top">'):body.index("</header>")]
+            self.assertNotIn('class="help"', header, path)
+            self.assertNotIn("/help", header, path)
 
     def test_help_is_a_misc_page_of_the_copy(self):
         from offline import pages

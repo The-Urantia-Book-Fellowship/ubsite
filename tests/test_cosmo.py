@@ -354,7 +354,7 @@ class Static(unittest.TestCase):
         # its menus' own level, over the line and an entry's card.
         level = lambda rule: int(re.search(re.escape(rule) + r" \{[^}]*?z-index: (\d+);", css).group(1))
         up = level(":root.cchart .top:has(details[open])")
-        self.assertEqual({up}, {level(".top ." + m) for m in ("langitems", "helpitems", "acctitems")})
+        self.assertEqual({up}, {level(".top ." + m) for m in ("langitems", "acctitems")})
         self.assertGreater(up, max(level(".cbar"), level(".js main.cosmo .ci.on")))
         self.assertNotIn(":root.cchart .top { z-index", chart)
         # What took the wheel and gave it to nothing; and what made a focus() on the search box move the page.

@@ -1,9 +1,10 @@
 {#- Drawings the header and the Help page share (base.html, help.html), one
-    source each: the gear, the ? and the search box, and the player's
+    source each: the gear and the search box, and the player's
     icons, which listen.js draws from the same paths (ICON;
     tests/test_help.py holds the two equal).  Drawn, never glyphs: U+2699
     turns into an emoji on some systems, and UB Goudy has no ⏮ (build/fonts.py).
-    Help is a page the ? links to, so its icon is here too (Tigran, 2026-11-06). -#}
+    The ?, Help's mark in the header from 2026-11-06, went on 2026-12-03, when
+    Help became a line at Settings' foot (Tigran, GitHub issue 8). -#}
 
 {#- Settings: a gear (Tigran, 2026-10-14); the running head clones it (ub.js). -#}
 {% macro gear_svg() -%}
@@ -11,23 +12,18 @@
         <circle cx="8" cy="8" r="2.2"/></svg>
 {%- endmacro %}
 
-{#- Help: a question mark in a ring, drawn as the gear is. -#}
 {#- An account, with no one signed in (Tigran, 2026-11-18): a head and
-    shoulders in a ring, drawn as the ? is, in the same lines.  Signed in,
+    shoulders in a ring, drawn in the gear's lines.  Signed in,
     the account's picture stands in its place (base.html ubMe). #}
 {% macro person_svg() -%}
 <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.6"/><circle cx="8" cy="6.4" r="2.05"/><path d="M4.05 12.75c.75-1.75 2.2-2.65 3.95-2.65s3.2.9 3.95 2.65"/></svg>
-{%- endmacro %}
-
-{% macro help_svg() -%}
-<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.6"/><path d="M5.95 6.35a2.05 2.05 0 1 1 2.95 1.85c-.6.3-.9.7-.9 1.3v.25"/><circle class="dot" cx="8" cy="11.7" r=".62"/></svg>
 {%- endmacro %}
 
 {#- Light or dark: a ring with one half filled, drawn as the gear is.  Back
     in the header since 2026-11-18 (Tigran), where from the first day until
     2026-11-10 it was the glyph U+25D0, set in the system's face, UB Goudy
     having none: "it doesn't look right even on the desktop", he said as it
-    went.  Drawn, it is the gear's and the ?'s weight and size. -#}
+    went.  Drawn, it is the gear's weight and size. -#}
 {% macro theme_svg() -%}
 <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.6"/><path class="half" d="M8 1.4a6.6 6.6 0 0 1 0 13.2z"/></svg>
 {%- endmacro %}
