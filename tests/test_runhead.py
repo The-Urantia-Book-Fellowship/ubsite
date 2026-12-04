@@ -76,6 +76,27 @@ class RunningHead(unittest.TestCase):
         self.assertIn('.runhead .tt:not(:first-child)::before { content: " – "; }', CSS)
         self.assertIn(".runhead .pn b { font-weight: inherit; }", CSS)
 
+    def test_a_page_without_a_papers_head_names_the_paper_alike(self):
+        # A reading path and an answer of Search by meaning have no paper's
+        # head: the head takes the paper's number, title and author from the
+        # run of paragraphs the paragraph stands in (_text.html paperdata), as
+        # a page of the text's takes them from its head, never a link's words
+        # (GitHub issue 2, item 6: a path's head was its running head's link,
+        # underlined, and an answer's was empty).
+        head = JS[JS.index("function headOf(p) {"):JS.index("function buildHead() {")]
+        self.assertIn("document.querySelectorAll('main [data-pt]')", head)
+        self.assertIn("num: at.dataset.pn ? '<b>Paper ' + at.dataset.pn + '</b>' : ''", head)
+        self.assertIn("title: at.dataset.pt, author: at.dataset.pa || ''", head)
+        self.assertNotIn("innerHTML", head.replace(".papernum').innerHTML", ""))
+        self.assertNotIn("rh-paper", JS)
+        text = (ROOT / "ubsite" / "templates" / "_text.html").read_text()
+        self.assertIn('{% if n %} data-pn="{{ n }}"{% endif %} data-pt="{{ title }}"{% if author %} data-pa="{{ author }}"{% endif %}', text)
+        for name, call in (("path.html", "{{ paperdata(it.paper, it.paper_title, it.author) }}"),
+                           ("_meaning.html", "{{ paperdata(x.paper_n, x.paper_title, x.paper_author) }}")):
+            self.assertIn(call, (ROOT / "ubsite" / "templates" / name).read_text(), name)
+        # A new answer takes away the paragraph the head named.
+        self.assertIn("document.addEventListener('ub:meaning', hideHead);", JS)
+
     def test_the_gear_comes_first(self):
         # As it is the first of the header's controls (Tigran, 2026-11-17).
         self.assertLess(JS.index("ctl.appendChild(btn);"), JS.index("ctl.appendChild(home);"))

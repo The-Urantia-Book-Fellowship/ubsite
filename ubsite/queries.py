@@ -558,7 +558,7 @@ def reading_path(con: sqlite3.Connection, root_id: int, by: str = "book") -> dic
         q["pos"] = len(sec)
         sec.append(q)
         P[q["id"]] = q
-    papers = dict(con.execute("SELECT n, title FROM paper").fetchall())
+    papers = {n: (title, author) for n, title, author in con.execute("SELECT n, title, author FROM paper")}
     titles = {(r["paper_n"], r["n"]): r for r in con.execute(
         "SELECT paper_n, n, title_html, combined_with FROM section")}
     first_ord = {}
@@ -580,7 +580,8 @@ def reading_path(con: sqlite3.Connection, root_id: int, by: str = "book") -> dic
 
     def head(p, whole):
         t = titles[(p["paper_n"], p["section_n"])]
-        return {"kind": "head", "paper": p["paper_n"], "paper_title": papers[p["paper_n"]],
+        return {"kind": "head", "paper": p["paper_n"], "paper_title": papers[p["paper_n"]][0],
+                "author": papers[p["paper_n"]][1] or "",
                 "section": p["section_n"], "combined": t["combined_with"],
                 "title": BR.sub(" ", t["title_html"] or ""), "why": whole}
 
@@ -622,7 +623,7 @@ def reading_path(con: sqlite3.Connection, root_id: int, by: str = "book") -> dic
         last = prev = None
         for _, kind, x in events:
             if kind == 0:
-                items.append({"kind": "sign", "paper": x, "title": papers[x],
+                items.append({"kind": "sign", "paper": x, "title": papers[x][0],
                               "why": why(sel.papers[x], depth, "the whole paper")})
                 last = prev = None
                 continue

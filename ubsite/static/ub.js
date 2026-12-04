@@ -3815,10 +3815,15 @@
   }
   // The paper's head for a paragraph: the article's own, with the title (the
   // whole paper's sections have heads of their own, each the section's title
-  // alone), or on a reading path the running head before the paragraph, which
-  // names the paper and its title and no author.
+  // alone); or, where the page has none, the paper its run of paragraphs
+  // stands in (_text.html paperdata): on a reading path the running head
+  // before it, in an answer of Search by meaning its passage, so that the
+  // head names the paper and its author there as on a page of the text
+  // (Tigran, GitHub issue 2, item 6, 2026-12-03; until then a path's head
+  // took its running head's link whole, "Paper 101 · ..." blue and
+  // underlined, with no author, and an answer's was empty).
   function headOf(p) {
-    var top = document.querySelector('main article > header.papertop'), rhs, rh = null, i,
+    var top = document.querySelector('main article > header.papertop'), all, at = null, i,
         bible = p && p.classList && p.classList.contains('kv') && p.closest('article[data-book]');
     // A verse of the Bible: its book's name in its version's language
     // (templates/bible_chapter.html).
@@ -3832,10 +3837,13 @@
                title: top.querySelector('h1').textContent,
                author: top.querySelector('.author') ? top.querySelector('.author').textContent : '' };
     }
-    rhs = document.querySelectorAll('main .rh-paper');
-    for (i = 0; i < rhs.length; i++)
-      if (rhs[i].compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING) rh = rhs[i];
-    return { num: rh ? rh.innerHTML : '', title: '', author: '' };
+    // The last before the paragraph, or holding it.
+    all = p ? document.querySelectorAll('main [data-pt]') : [];
+    for (i = 0; i < all.length; i++)
+      if (all[i].compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING) at = all[i];
+    if (!at) return { num: '', title: '', author: '' };
+    return { num: at.dataset.pn ? '<b>Paper ' + at.dataset.pn + '</b>' : '',
+             title: at.dataset.pt, author: at.dataset.pa || '' };
   }
   function buildHead() {
     var ref, ctl, home, btn, logo = document.querySelector('.brand .logo');
@@ -4034,6 +4042,9 @@
   }, { passive: true });
   addEventListener('resize', hideHead);
   document.addEventListener('ub:swap', hideHead);
+  // A new answer of Search by meaning (meaning.js) takes the paragraphs the
+  // head named away with the old one.
+  document.addEventListener('ub:meaning', hideHead);
 
   // The reading place (Tigran, 2026-11-17; DECISIONS.md, The home page): the
   // paragraph this browser last had at the top of the screen on a page of the
@@ -4205,17 +4216,10 @@
   }
   // Its paper's title: the page's head, or on a reading path the line that
   // names the paper before it, "Paper 101 · The Real Nature of Religion".
+  // On a reading path too, its paper's title, which headOf reads from its
+  // running head (_text.html paperdata).
   function bmTitle(p) {
-    var t = titleOf(p), rhs, rh = null, i, a;
-    if (t) return t;
-    rhs = document.querySelectorAll('main .rh-paper');
-    for (i = 0; i < rhs.length; i++)
-      if (rhs[i].compareDocumentPosition(p) & Node.DOCUMENT_POSITION_FOLLOWING) rh = rhs[i];
-    a = rh && rh.querySelector('a');
-    // Its words after "Paper 101 \u00b7 ", one text since the line is the book's
-    // own words, "Paper", in either language (path.html, 2026-11-22).
-    return a && a.lastChild && a.lastChild.nodeType === 3
-      ? a.lastChild.data.replace(/^\s*(Paper \d+)?[\s\u00b7]+/, '').trim() : '';
+    return titleOf(p);
   }
   // Its opening words, twelve, as Ctrl+X takes a selection's (clean, below):
   // without the reference, the play button and a card open in it.

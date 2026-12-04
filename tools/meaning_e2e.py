@@ -35,6 +35,10 @@ off and no offline copy to offer.
   stand where the English stood, under the paragraph's address; the entries
   that brought a passage beside it, each a link under the pointer (trap 61);
 
+  the running head: a tap on a passage's words names its paper and its author
+  there, as a page of the text does (GitHub issue 2, item 6), and a new
+  answer takes the head away;
+
   the switches: Index and appendices off takes the entries beside the
   passages and the margin, and leaves the index's list, which Index and
   appendices in search results off takes, alone (GitHub issue 2, item 4);
@@ -413,6 +417,47 @@ def run() -> int:
             good, said = level(pg.evaluate(STAND), what)
             ok(good, f"390 px, {name}: {thing} as far below a passage's last paragraph as below one that another follows {said}")
             ctx.close()
+
+        print("the running head")
+        ctx = b.new_context(viewport={"width": 390, "height": 780}, service_workers="block", has_touch=True, is_mobile=True)
+        ctx.add_init_script(SEEN)
+        pg = ctx.new_page()
+        pg.errors = []
+        pg.on("pageerror", lambda e: pg.errors.append(str(e)))
+        pg.goto(at(Q1))
+        answered(pg)
+        # Two passages of two papers: a tap on each paragraph's words names
+        # its paper, as a page of the text does (GitHub issue 2, item 6).
+        two = pg.evaluate("""() => { const ss = [...document.querySelectorAll('.mnp')], out = [];
+            for (const s of ss) if (!out.length || out[0].pn !== s.dataset.pn) {
+              out.push({ i: ss.indexOf(s), pn: s.dataset.pn, want: (s.dataset.pn ? 'Paper ' + s.dataset.pn : '') + s.dataset.pt, au: s.dataset.pa || '' });
+              if (out.length === 2) break; }
+            return out; }""")
+        for x in two:
+            para = pg.locator(".mnp").nth(x["i"]).locator("p.t[id]").first
+            para.scroll_into_view_if_needed()
+            box = para.bounding_box()
+            pg.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            pg.wait_for_timeout(300)
+            got = pg.evaluate("""() => { const h = document.querySelector('.runhead');
+                return h && !h.hidden ? { pn: h.querySelector('.pn').textContent, au: h.querySelector('.au').textContent,
+                                           link: !!h.querySelector('.mid a') } : null; }""")
+            ok(got and got["pn"] == x["want"] and got["au"] == x["au"] and not got["link"],
+               f"a tap on a passage of Paper {x['pn']} names it and its author in the running head: {got}")
+            pg.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+            pg.wait_for_timeout(200)
+        pg.locator(".mnp p.t[id]").first.scroll_into_view_if_needed()
+        box = pg.locator(".mnp p.t[id]").first.bounding_box()
+        pg.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        pg.wait_for_timeout(300)
+        before = pg.evaluate("() => document.querySelector('.mnp').outerHTML.slice(0, 300)")
+        ok(pg.evaluate("() => !document.querySelector('.runhead').hidden"), "the head is up before the next question")
+        pg.evaluate("q => { location.hash = 'q=' + encodeURIComponent(q); }", Q2)
+        pg.wait_for_function("b => document.querySelector('.mnp') && document.querySelector('.mnp').outerHTML.slice(0, 300) !== b", arg=before, timeout=20000)
+        pg.wait_for_timeout(250)
+        ok(pg.evaluate("() => document.querySelector('.runhead').hidden") and not pg.errors,
+           f"a new answer takes the head away with the paragraph it named {pg.errors}")
+        ctx.close()
 
         print("the lists' width")
         for width, want in (("full", "the whole page"), ("measure", "the measure")):

@@ -62,6 +62,22 @@ class ReadingPath(unittest.TestCase):
                     self.assertEqual(back, [], "book order draws each paragraph once")
             self.assertTrue(back, f"{slug} by theme meets no paragraph twice")
 
+    def test_each_running_head_names_its_paper_for_the_page_head(self):
+        """The running head over a paper's paragraphs carries its number, title
+        and author (_text.html paperdata), which the page's own head, tapped
+        for, names as a page of the text's does (ub.js headOf; GitHub issue 2,
+        item 6); the Foreword with no number, as its own head has none."""
+        papers = {r["n"]: r for r in self.con.execute("SELECT n, title, author FROM paper")}
+        for slug in ("humor", "consummator-of-universe-destiny"):
+            _, _, body = get(f"/i/{slug}/read")
+            heads = re.findall(r'<p class="rh-paper"([^>]*)><a href="/(\d+):0">', body)
+            self.assertTrue(heads, slug)
+            for attrs, n in heads:
+                k = papers[int(n)]
+                want = (f' data-pn="{n}"' if int(n) else "") + f' data-pt="{k["title"]}" data-pa="{k["author"]}"'
+                self.assertEqual(attrs, want, f"{slug}, paper {n}")
+        self.assertIn('<p class="rh-paper" data-pt="Foreword" data-pa="Divine Counselor">', body)
+
     def test_a_fold_holds_what_a_section_leaves_out(self):
         status, _, body = get("/i/prayer/read")
         folds = re.findall(r'<details class="gap">(.*?)</details>', body, re.S)

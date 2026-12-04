@@ -31,7 +31,7 @@
     (ub.js meanDraw).  Then the study notes, where one is near, and the King
     James Version's passages, each a list of its own, as the ordinary search
     has them. -#}
-{%- from "_text.html" import grid, chip, endnotes %}
+{%- from "_text.html" import grid, chip, endnotes, paperdata %}
 {%- from "_hits.html" import study_hit %}
 {%- set WHY = {'meaning': 'by meaning', 'words': 'by words', 'index': 'through the index'} %}
 <div class="mnanswer"{% if lang %} data-words="{{ lang }}"{% endif %}>
@@ -43,7 +43,7 @@
 <section class="mntext"><h2>{{ t('In the text') }} <span>{{ t('({n:,})', n=passages|length) }}</span></h2>
 <article class="mnlist" style="--refw: {{ refw }}">
 {%- for x in passages %}
-<section class="mnp" data-sec="{{ x.sec }}"{% if x.trv %} data-trv="{{ x.trv }}"{% endif %}>
+<section class="mnp" data-sec="{{ x.sec }}"{{ paperdata(x.paper_n, x.paper_title, x.paper_author) }}{% if x.trv %} data-trv="{{ x.trv }}"{% endif %}>
 <header class="mnh"><span class="mnat"><a class="mnwhere" href="/{{ x.ref }}">{{ x.ref }}</a>
   <span class="mnsec">{% if x.paper_n %}{{ t('Paper {n}', n=x.paper_n) }} · {% endif %}{{ x.paper_title }}
   {%- if x.section_n %} · {{ x.section_n }}{% if x.combined %}–{{ x.combined }}{% endif %}. {{ x.section_title|safe }}{% endif %}</span></span>

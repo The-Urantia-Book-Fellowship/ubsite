@@ -375,7 +375,10 @@ class Answer(unittest.TestCase):
         self.assertTrue(h["content-type"].startswith("text/html"))
         self.assertTrue(body.lstrip().startswith('<div class="mnanswer"'))
         self.assertNotIn("<html", body)
-        self.assertRegex(body, r'<section class="mnp" data-sec="112:3" data-trv="[0-9a-f]{12}">')
+        # Each passage names its paper for the running head (_text.html
+        # paperdata, ub.js headOf; GitHub issue 2, item 6).
+        self.assertRegex(body, r'<section class="mnp" data-sec="112:3" data-pn="112" data-pt="Personality Survival"'
+                               r' data-pa="Solitary Messenger" data-trv="[0-9a-f]{12}">')
         self.assertRegex(body, r'<p class="t[^"]*"\s+id="112:3\.7">')
         self.assertIn('<div class="tf" data-has="', body)
         # The index's list is its own switch's (.byindex), and not Index and

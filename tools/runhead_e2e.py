@@ -6,7 +6,8 @@ paper being read in view and its mark is a link home, a tap while words are
 selected does nothing, a tap low on the screen names its paragraph and turns
 no page, though the browser kept Tap to turn the page on (gone 2026-11-17),
 the whole paper's page names the paper and not the section, a reading
-path names the paper of the paragraph, and a 1955 card and the head are never
+path names the paper of the paragraph and its author as a page of the text
+does, in words and no link (GitHub issue 2, item 6), and a 1955 card and the head are never
 up together.  And the header's controls on a phone, where they fit; the list
 of languages; and full screen, kept from page to page by the first tap.
 
@@ -418,8 +419,17 @@ def run() -> int:
         pg.tap("main p.t[id] >> nth=0")
         settle(pg)
         pn = pg.evaluate(EN + "(document.querySelector('.runhead .pn'))")
-        ok(shown(pg) and pn.startswith("Paper ") and " · " in pn, "names the paragraph's paper from the running head before it: " + pn)
-        ok(pg.evaluate("getComputedStyle(document.querySelector('.runhead .au')).display") == "none", "with no author")
+        # The running head before the paragraph, as the page draws it.
+        want = pg.evaluate("""() => { const p = document.querySelector('main p.t[id]'); let at = null;
+            document.querySelectorAll('main .rh-paper').forEach(h => { if (h.compareDocumentPosition(p) & 4) at = h; });
+            return { pn: 'Paper ' + at.dataset.pn + at.dataset.pt, au: at.dataset.pa, link: at.textContent }; }""")
+        ok(shown(pg) and pn == want["pn"], "names the paragraph's paper from the running head before it, as a page of the text does: " + pn)
+        ok(pg.evaluate("document.querySelector('.runhead .au').textContent") == want["au"] and
+           pg.evaluate("getComputedStyle(document.querySelector('.runhead .au')).display") != "none",
+           "and its author: " + want["au"])
+        ok(pg.evaluate("!document.querySelector('.runhead .mid a')") and
+           pg.evaluate("getComputedStyle(document.querySelector('.runhead .tt'), '::before').content") == '" – "',
+           "in words, the dash before the title, and no link (the running head's own was: %s)" % want["link"])
         pg.tap(".runhead .ref")
         settle(pg)
         ok(not shown(pg) and not errors, "with no Contents on the page, the reference only hides the head")

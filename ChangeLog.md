@@ -100,6 +100,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Changed
 
+- A tap on a passage of Search by meaning brings the running head with its paper and that paper's author in the middle, as on a page of the text, where it had nothing there; and on a reading path the head names the paper and its author in the same words, where it showed the paper as a link with no author.
 - Help, What's new? and About have moved from the ? at the header's corner to the foot of Settings, under the gear, and Help is also linked from the foot of the home page. On a phone the header has a control fewer to fit beside the name.
 - In an answer of Search by meaning every result now begins with a link that looks like one, blue and underlined, as in the ordinary search: an index entry is underlined, and a passage begins with its reference, such as 112:3.7, which goes to its place in the book.
 - Index and appendices in search results, in Settings under Show, is now a switch of its own: with Index and appendices off a search still lists the headwords and index entries it finds, until this switch is turned off too. Until now the first switch hid them and greyed the second.

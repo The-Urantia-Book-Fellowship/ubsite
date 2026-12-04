@@ -1,5 +1,6 @@
 {% extends "base.html" %}{% from "_para.html" import para %}
 {% from "_fold.html" import indexfold, afold %}
+{% from "_text.html" import paperdata %}
 {% set title = tr('{h} — read through, by theme' if by == 'theme' else '{h} — read through', h=root.headword) %}
 {#- What brings a paragraph, or a whole section or paper, onto the page: this
     headword's entries citing it, each named from where it stands and linking
@@ -17,7 +18,7 @@
 {% macro item(it) -%}
 {%- if it.kind == 'head' %}
 <div class="row rh">{% if it.why %}{{ afold(it.why|length) }}{{ cites(it.why) }}{% endif %}<div class="main">
-  <p class="rh-paper"><a href="/{{ it.paper }}:0">{% if it.paper %}Paper {{ it.paper }} · {% endif %}{{ it.paper_title }}</a></p>
+  <p class="rh-paper"{{ paperdata(it.paper, it.paper_title, it.author) }}><a href="/{{ it.paper }}:0">{% if it.paper %}Paper {{ it.paper }} · {% endif %}{{ it.paper_title }}</a></p>
   {%- if it.section %}
   <p class="rh-sec"><a href="/{{ it.paper }}:{{ it.section }}">{% if it.combined %}{{ it.section }} and {{ it.combined }}{% else %}{{ it.section }}{% endif %}. {{ it.title|safe }}</a></p>
   {%- endif %}

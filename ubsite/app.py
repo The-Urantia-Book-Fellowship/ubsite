@@ -1815,7 +1815,7 @@ def _meaning_answer(q: str) -> str:
         "SELECT p.*, u.page AS page_1955 FROM paragraph p LEFT JOIN uf_paragraph u ON u.paragraph_id = p.id"
         f" WHERE p.id IN ({marks(ids)})", ids)}
     secs = {r["id"]: r for r in con.execute(
-        "SELECT s.*, k.title AS paper_title FROM section s JOIN paper k ON k.id = s.paper_id"
+        "SELECT s.*, k.title AS paper_title, k.author AS paper_author FROM section s JOIN paper k ON k.id = s.paper_id"
         f" WHERE s.id IN (SELECT section_id FROM paragraph WHERE id IN ({marks(ids)}))", ids)}
     passages = []
     for run in res["runs"]:
@@ -1845,6 +1845,7 @@ def _meaning_answer(q: str) -> str:
         passages.append({
             "ref": ps[0]["ref"] + (f"-{ps[-1]['para_n']}" if len(ps) > 1 else ""),
             "sec": f"{s['paper_n']}:{s['n']}", "paper_n": s["paper_n"], "paper_title": s["paper_title"],
+            "paper_author": s["paper_author"] or "",
             "section_n": s["n"], "section_title": s["title_html"], "combined": s["combined_with"],
             "rows": rows, "citers": citers, "nciters": nciters, "tr_has": tr_has, "trv": trv,
             "why": [w for w in ("meaning", "words", "index") if any(w in res["why"][pid] for pid in run)]})
