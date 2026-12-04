@@ -739,7 +739,7 @@ def run() -> int:
 
         print("Where the bar is, and what it covers")
         for url in ("/", "/read", "/index", "/i/faith", "/lists", "/help", "/search?q=faith", "/part/1", "/quiz",
-                    "/appendix/A", "/changelog", "/api", "/no-such-page"):
+                    "/appendix/A", "/api", "/no-such-page"):
             pg.goto(BASE + url)
             pg.evaluate("scrollTo(0, document.documentElement.scrollHeight)")
             pg.wait_for_timeout(120)

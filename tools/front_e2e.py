@@ -24,8 +24,8 @@ the visit counter off and no offline copy to offer.
 
   the Home key: from a section's page and the whole paper's it goes to the
   home page, on a phone too; not with Ctrl, nor in the search box, nor in
-  Settings or the changelog's tabs, whose own key it is, nor on the home page
-  itself, where it goes to the page's top;
+  Settings' tabs, whose own key it is, nor on the home page itself, where it
+  goes to the page's top;
 
   the magnifier, the search box's button (base.html .findgo, GitHub issue
   6): where it stood, and what a click at its middle meets; with nothing in
@@ -329,13 +329,6 @@ def run() -> int:
                           ".filter(t => !t.hidden).findIndex(t => t.getAttribute('aria-selected') === 'true')]")
         ok(pg.url == BASE + "/1:1" and tab == [True, 0], f"in Settings it goes to the first tab, and the page stays ({tab})")
         pg.keyboard.press("Escape")
-        pg.goto(BASE + "/changelog")
-        tabs = pg.locator("main [role=tablist]").first.locator("[role=tab]")
-        tabs.nth(1).click()
-        pg.keyboard.press("Home")
-        pg.wait_for_timeout(500)
-        ok(pg.url == BASE + "/changelog" and tabs.nth(0).get_attribute("aria-selected") == "true",
-           "on the changelog's tabs it goes to the first, and the page stays")
         pg.goto(BASE + "/")
         pg.mouse.wheel(0, 600)
         pg.wait_for_timeout(300)

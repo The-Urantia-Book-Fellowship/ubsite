@@ -221,7 +221,10 @@ def universe(con: sqlite3.Connection) -> dict:
         "SELECT paper_n, section_n, MAX(para_n) FROM paragraph GROUP BY paper_n, section_n")}
     misc = (["/", "/read", "/index", "/appendix"]
             + [f"/appendix/{r[0]}" for r in con.execute("SELECT letter FROM appendix ORDER BY letter")]
-            + ["/lists", "/lists/1955", "/lists/notes", "/lists/bibliography", "/changelog", "/api", "/help",
+            # /changelog was one of them from 2026-10-18 until 2026-12-04; its
+            # address sends a reader to the file on GitHub now (app.py, and
+            # offline-core.js where the copy has no such page).
+            + ["/lists", "/lists/1955", "/lists/notes", "/lists/bibliography", "/api", "/help",
                "/privacy", "/terms"]
             # The charts and Unit conversions (2026-11-22), one page each.
             + ["/charts"] + (["/units"] if con.execute("SELECT 1 FROM unit LIMIT 1").fetchone() else [])
@@ -455,7 +458,8 @@ def build(con: sqlite3.Connection) -> tuple[dict, dict, dict, dict]:
     # The quiz (app.py quiz_page, quiz_paper_page): /quiz, with all its
     # questions, and each paper's, a chunk of their own, which moves only when
     # the quiz does, a reviewed paper's references with it; not misc, which
-    # /changelog moves with every release.
+    # /changelog moved with every release while it was a page (until
+    # 2026-12-04).
     # A quiz page names no site: its board is the site it is read on (quiz.js;
     # Tigran, 2026-11-18), so the one copy serves every host as it is.
     qpaths = ["/quiz"] + [f"/quiz/{n}" for n in u["quiz"]]

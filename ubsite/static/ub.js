@@ -3631,7 +3631,7 @@
   // what a click on the mark does, and while a recording plays listen.js
   // swaps the home page in and the reading goes on.  Not in a field, where
   // Home moves the caret, nor in a row of tabs, a menu or a dialog, whose own
-  // key it is (Settings' tabs, the changelog's, which take it first).
+  // key it is (Settings' tabs, which take it first).
   document.addEventListener('keydown', function (ev) {
     var t = ev.target, a;
     if (ev.key !== 'Home' || ev.defaultPrevented || ev.repeat ||
@@ -4860,8 +4860,26 @@
   }
 
   var offpanel = document.querySelector('dialog.settings .panel.offline');
-  if (offpanel && 'serviceWorker' in navigator && window.isSecureContext &&
-      window.HTMLDialogElement && 'showModal' in HTMLDialogElement.prototype) {
+  // offline.js, loaded once: for Work offline where a worker can run (below),
+  // and for What's new? in any browser that draws a dialog, which it holds
+  // (2026-12-04; where no worker could run, What's new? led to the
+  // changelog's page until then).
+  var offLoaded = false, newsCan = !!(offpanel && window.HTMLDialogElement && 'showModal' in HTMLDialogElement.prototype);
+  var offScript = function () {
+    if (offLoaded || !offpanel) return;
+    offLoaded = true;
+    var sc = document.createElement('script');
+    sc.src = offpanel.dataset.src;
+    document.head.appendChild(sc);
+  };
+  // What's new?, at Settings' foot (below): offline.js's dialog, opened at
+  // once where the script is in, and as it ends where it is not yet.
+  if (newsCan) document.addEventListener('ub:news', function () {
+    if (window.ubNews) return window.ubNews();
+    window.ubNewsDue = true;
+    offScript();
+  });
+  if (newsCan && 'serviceWorker' in navigator && window.isSecureContext) {
     // Settings' tab for it: the tab and its panel.
     document.querySelectorAll('dialog.settings .offline').forEach(function (el) { el.hidden = false; });
     // Offline (data-net) is the site out of reach: the browser says so, or the
@@ -4872,7 +4890,7 @@
     // browser speaks, offline.js asks at once whether the site is there, and
     // where the page starts offline: the site's answer is the last word, as
     // Chrome can say offline with the network working (2026-10-27).
-    var fromCopy = document.querySelector('footer[data-copy]'), loaded = false;
+    var fromCopy = document.querySelector('footer[data-copy]');
     // Which site this is, on the tab's first line: the same build is at
     // ubsite.ddns.net and ubsite.sigmaai.au (and under the name in the header,
     // which base.html's head script writes).
@@ -4886,34 +4904,20 @@
                                                 ru: T.esc(fromCopy.dataset.copyRu || fromCopy.dataset.copy) } });
     };
     var net = function (on) { offpanel.dataset.net = on ? 'on' : 'off'; label(); };
-    var script = function () {
-      if (loaded) return;
-      loaded = true;
-      var sc = document.createElement('script');
-      sc.src = offpanel.dataset.src;
-      document.head.appendChild(sc);
-    };
     offpanel.dataset.have = navigator.serviceWorker.controller ? 'kept' : 'none';
     net(navigator.onLine !== false && !fromCopy);
     window.addEventListener('online', function () { net(true); });
     window.addEventListener('offline', function () { net(false); });
     document.addEventListener('ub:offline', label);
     var atRest = function () {
-      if (window.requestIdleCallback) window.requestIdleCallback(script, { timeout: 4000 });
-      else setTimeout(script, 1000);
+      if (window.requestIdleCallback) window.requestIdleCallback(offScript, { timeout: 4000 });
+      else setTimeout(offScript, 1000);
     };
-    if (navigator.serviceWorker.controller) script();
+    if (navigator.serviceWorker.controller) offScript();
     else if (document.readyState === 'complete') atRest();
     else window.addEventListener('load', atRest);
     // And by Settings' Offline tab, whose words are its to say.
-    document.addEventListener('ub:offtab', script);
-    // And by What's new?, at Settings' foot (below): offline.js's dialog, opened
-    // at once where the script is in, and as it ends where it is not yet.
-    document.addEventListener('ub:news', function () {
-      if (window.ubOfflineUI && window.ubOfflineUI.news) return window.ubOfflineUI.news();
-      window.ubNewsDue = true;
-      script();
-    });
+    document.addEventListener('ub:offtab', offScript);
     // The translations shown, to the worker (shownTo, above): as the page
     // loads, and when a worker takes it over.
     shownTo(load());
@@ -4957,11 +4961,12 @@
   // issue 8: the ?'s menu at the header's corner from 2026-11-10 until then,
   // which cost the header's line on a phone one control's room).  Help is a
   // link.  What's new? is offline.js's dialog, what the last update brought,
-  // where Work offline can run (its tab shown), asked for by 'ub:news', which
-  // Work offline's block above hears; elsewhere the link goes on to the
-  // changelog.  About is a small window drawn here, as What's new's is drawn:
-  // what the site is, and where its source is kept.  Settings is shut first,
-  // each being a dialog of its own.
+  // asked for by 'ub:news', which the block above hears: since 2026-12-04 in
+  // every browser that draws a dialog, Work offline or not, the changelog's
+  // page being gone (Tigran); in one that draws none the link goes on to the
+  // whole changelog on GitHub.  About is a small window drawn here, as What's
+  // new's is drawn: what the site is, and where its source is kept.  Settings
+  // is shut first, each being a dialog of its own.
   if (helpLink) {
     var aboutDlg = null;
     var openAbout = function () {
@@ -4995,69 +5000,12 @@
       if (a.classList.contains('about') && window.HTMLDialogElement) {
         shutSet();
         openAbout();
-      } else if (a.classList.contains('whatsnew') && offpanel && !offpanel.hidden) {
+      } else if (a.classList.contains('whatsnew') && newsCan) {
         shutSet();
         document.dispatchEvent(new Event('ub:news'));
       }
     });
   }
-  // The changelog's tabs (templates/changelog.html; Tigran, 2026-11-06: the
-  // lists under Added, Changed, Removed and Fixed had grown long).  Each
-  // release's headings become a row of tabs, For developers' among them,
-  // built here from the headings themselves with how many entries each
-  // holds, and one part is shown at a time, the first first; so the page carries the file's words and nothing
-  // more, and without scripts it is the file as written.  ←, →, Home and End
-  // move among a row's tabs, as Settings' do.
-  var tabRows = [];
-  Array.prototype.forEach.call(document.querySelectorAll('.changelog .parts'), function (parts) {
-    var secs = Array.prototype.filter.call(parts.children, function (s) { return s.matches('section.part') && s.querySelector('h3, summary'); });
-    if (secs.length < 2) return;
-    var bar = document.createElement('div'), tabs = [];
-    bar.className = 'ctabs';
-    bar.setAttribute('role', 'tablist');
-    secs.forEach(function (s, i) {
-      var b = document.createElement('button'), n = s.querySelectorAll('li').length;
-      b.type = 'button';
-      b.setAttribute('role', 'tab');
-      b.id = 'cl-t-' + tabRows.length + '-' + i;
-      s.id = s.id || ('cl-p-' + tabRows.length + '-' + i);
-      s.setAttribute('role', 'tabpanel');
-      s.setAttribute('aria-labelledby', b.id);
-      b.setAttribute('aria-controls', s.id);
-      b.innerHTML = s.querySelector('h3, summary').innerHTML + (n ? ' <small>' + n + '</small>' : '');
-      // For developers keeps its fold for the page without scripts: open here, its tab the heading.
-      var fold = s.querySelector('details.dev');
-      if (fold) fold.open = true;
-      bar.appendChild(b);
-      tabs.push(b);
-    });
-    function show(t) {
-      tabs.forEach(function (b, i) {
-        var on = b === t;
-        b.setAttribute('aria-selected', on ? 'true' : 'false');
-        b.tabIndex = on ? 0 : -1;
-        secs[i].classList.toggle('on', on);
-      });
-    }
-    bar.addEventListener('click', function (ev) {
-      var t = ev.target.closest('[role="tab"]');
-      if (t) show(t);
-    });
-    bar.addEventListener('keydown', function (ev) {
-      if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.shiftKey) return;
-      var i = tabs.indexOf(bar.querySelector('[aria-selected="true"]')), n = tabs.length;
-      var to = { ArrowRight: i + 1, ArrowLeft: i - 1 + n, Home: 0, End: n - 1 }[ev.key];
-      if (i < 0 || to === undefined) return;
-      ev.preventDefault();
-      show(tabs[to % n]);
-      tabs[to % n].focus();
-    });
-    parts.classList.add('tabbed');
-    parts.insertBefore(bar, parts.firstChild);
-    tabRows.push(bar);
-    show(tabs[0]);
-  });
-
   // The offer to install the site as an app: Settings' Offline tab has its
   // button (offline.js), and the home page a line over its header (base.html
   // .appban; Tigran's design, 2026-11-17), in a browser's tab and never in

@@ -100,6 +100,8 @@ def extras(con: sqlite3.Connection, shell: dict) -> list[dict]:
               "/charts/", "/charts/x", "/Charts", "/units/", "/units/x", "/units/time", "/Units",
               # Search by meaning's page, one address; what it asks is a POST, the server's alone.
               "/meaning/", "/meaning/x", "/Meaning",
+              # The changelog's page, gone (2026-12-04): sent on to the file on GitHub.
+              "/changelog", "/changelog/", "/Changelog",
               # Digits other than 0-9 (app.py RE_REF, 2026-11-09).  Not a newline
               # after an address, which both answer 404 (tests/test_addresses.py)
               # but name differently: Starlette's URL drops it.

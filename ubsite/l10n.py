@@ -6,7 +6,8 @@ shows the reader's: `:root[data-lang="ru"]`, which base.html's head script sets
 before first paint, as it sets every setting (settings.py `lang`).  So no
 setting reaches the server, a flag tapped turns the page at once, and the
 offline copy stays one copy for every reader.  The book, its index and its
-appendices, the changelog and the API's documentation stay English.
+appendices, the changelog's entries that What's new? lists, and the API's
+documentation stay English.
 
 The words are `ubsite/ru.toml`, one line to a string, keyed by its English:
 

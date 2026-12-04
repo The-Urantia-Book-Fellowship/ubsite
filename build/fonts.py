@@ -31,6 +31,7 @@ import unicodedata
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
+from . import changelog
 from .readers._io import read_bytes
 
 FACES = [("UBGoudy.otf", "UBGoudy.woff2"),
@@ -118,7 +119,6 @@ def corpus_codepoints(con) -> set[str]:
               # math are drawn in other faces.
               "SELECT text FROM footnote WHERE kind <> 'study'",
               "SELECT text FROM study_source",
-              "SELECT text FROM changelog",             # /changelog
               "SELECT text FROM cosmo_text",            # the chart of the personalities, his words
               # The translations beside the text, and their titles (build/translation.py).
               "SELECT text FROM tr_paragraph",
@@ -133,6 +133,11 @@ def corpus_codepoints(con) -> set[str]:
         for (t,) in con.execute(q):
             cps.update(t or "")
     cps.update(study_codepoints(con)[0])
+    # ChangeLog.md's entries for readers, which What's new? shows in the
+    # book's face (offline/news.py; the whole file, /changelog, until
+    # 2026-12-04, from a table of its own).
+    cps.update("".join(x.words for x in changelog.parse(changelog.CHANGELOG.read_text(encoding="utf-8"))
+                       if x.part == "readers" and x.kind == "entry"))
     cps.update("0123456789:.,()[]-–—…'’“” /*&%#?!; ")
     # The soft hyphens of paragraph.html_hy, and the hyphen a browser may draw
     # for one at a line's end when the page does not name its own: in the

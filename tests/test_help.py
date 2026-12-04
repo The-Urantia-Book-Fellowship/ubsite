@@ -39,10 +39,12 @@ class Static(unittest.TestCase):
         base = (TEMPLATES / "base.html").read_text(encoding="utf-8")
         head, _, _ = base.partition("</dialog>")
         dlg = head[head.index('<dialog class="settings"'):]
-        self.assertRegex(dlg, r'<p class="helpline" data-src="\{\{ asset\(\'help\.js\'\) \}\}" data-repo="\{\{ repo \}\}">'
-                              r'<a href="/help">')
+        self.assertRegex(dlg, r'<p class="helpline" data-src="\{\{ asset\(\'help\.js\'\) \}\}" data-repo="\{\{ repo \}\}"'
+                              r' data-log="\{\{ changelog \}\}"><a href="/help">')
         line = dlg[dlg.index('<p class="helpline"'):]
-        self.assertEqual(re.findall(r'<a (?:class="\w+" )?href="([^"]+)">', line), ["/help", "/changelog", "/help#about"])
+        # What's new? goes to the whole changelog on GitHub where no dialog is
+        # drawn (the page /changelog until 2026-12-04).
+        self.assertEqual(re.findall(r'<a (?:class="\w+" )?href="([^"]+)"', line), ["/help", "{{ changelog }}", "/help#about"])
         # After the line that says where the settings are kept, and the last
         # thing in the dialog's form.
         self.assertLess(dlg.index('<p class="kept">'), dlg.index('<p class="helpline"'))
@@ -56,7 +58,7 @@ class Static(unittest.TestCase):
         # is no gear, and so no Settings.
         foot = base[base.index("\n<footer>"):base.index("</footer>")]
         self.assertIn("""<a href="/help">{{ t('Help') }}</a>.""", foot)
-        self.assertLess(foot.index('href="/help"'), foot.index('href="/changelog"'))
+        self.assertNotRegex(foot, r'href="[^"]*changelog', "no changelog in the footer since 2026-12-04")
         # The header's corner is a reader's account, a menu, the last thing in
         # the controls' box, the box last in the header, so that on a phone the
         # controls wrap as one (ub.css .ctl); hidden where the host has none
@@ -208,13 +210,14 @@ class Pages(unittest.TestCase):
 
     def test_every_page_carries_helps_line_and_its_script(self):
         from test_appendix_pages import get
-        from ubsite.app import REPO
+        from ubsite.app import CHANGELOG, REPO
         for path in ("/", "/101:4", "/i/humor", "/quiz", "/nothing"):
             body = get(path)[2]
             self.assertRegex(body, r'<p class="helpline" data-src="/static/help\.js\?v=\w+" data-repo="'
-                                   + re.escape(REPO) + r'"><a href="/help">', path)
+                                   + re.escape(REPO) + r'" data-log="' + re.escape(CHANGELOG) + r'"><a href="/help">', path)
             line = body[body.index('<p class="helpline"'):body.index("</dialog>")]
-            for item in ('<a href="/help">', '<a class="whatsnew" href="/changelog">', '<a class="about" href="/help#about">'):
+            for item in ('<a href="/help">', f'<a class="whatsnew" href="{CHANGELOG}" rel="noopener">',
+                         '<a class="about" href="/help#about">'):
                 self.assertIn(item, line, path)
             header = body[body.index('<header class="top">'):body.index("</header>")]
             self.assertNotIn('class="help"', header, path)

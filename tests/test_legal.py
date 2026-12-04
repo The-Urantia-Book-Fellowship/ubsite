@@ -22,7 +22,7 @@ from ubsite import app as site, l10n  # noqa: E402
 
 PAGES = {"/privacy": ("Privacy", "privacy:lead"), "/terms": ("Terms of use", "terms:lead")}
 # When each last changed, as its lead says it: moved with the page's words.
-CHANGED = {"privacy:lead": "2026-12-02", "terms:lead": "2026-12-02"}
+CHANGED = {"privacy:lead": "2026-12-04", "terms:lead": "2026-12-04"}
 
 
 class Words(unittest.TestCase):
@@ -164,7 +164,11 @@ class Pages(unittest.TestCase):
         self.assertIn('<a href="/api">text API</a>', terms)
         self.assertIn('href="https://creativecommons.org/licenses/by-nc-sa/4.0/"', terms)
         privacy = get("/privacy")[2]
-        self.assertIn('<a href="/changelog">Changelog</a>', privacy)
+        # The changelog both promise a change is listed in: the file on GitHub,
+        # the page /changelog until 2026-12-04.
+        for body in (privacy, terms):
+            self.assertIn(f'<a href="{site.CHANGELOG}">changelog</a>', body)
+            self.assertNotIn('href="/changelog"', body)
 
     def test_what_privacy_says_of_the_counter_is_what_it_keeps(self):
         """The page names the place database the counter reads, and the

@@ -246,9 +246,6 @@ def main(argv: list[str]) -> int:
         from . import audio
         audio_stats = audio.load_audio(con, report)
         audio_stats["speech_units"] = n_speech
-        print("changelog ...")
-        from . import changelog
-        print(f"  {changelog.load(con)} lines of ChangeLog.md, for /changelog")
         print("fonts ...")
         from . import fonts
         for name, (size, glyphs) in fonts.build(

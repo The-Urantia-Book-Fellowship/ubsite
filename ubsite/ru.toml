@@ -4,7 +4,7 @@
 # { en = [one, other], ru = [one, few, many] }, a long one by a name with its
 # English beside it.  A key and its words are HTML.  {n:,} is a number grouped
 # by thousands.  Not translated: the book, its index and appendices, the
-# changelog, the API's documentation.
+# changelog's entries What's new? lists, the API's documentation.
 #
 # The words chosen, for review:
 #   The Urantia Book      Книга Урантии (the site's name; the book's own
@@ -44,7 +44,6 @@
 "Kept in this browser only." = "Хранятся только в этом браузере."
 "footer:licence" = { en = 'The Uversa Press edition of <i>The Urantia Book</i>, with the Index and Appendices as revised for the third edition, is licensed as a whole under', ru = 'Издание <i>The Urantia Book</i> от Uversa Press, вместе с Указателем и Приложениями в редакции третьего издания, распространяется целиком по лицензии' }
 "footer:public" = { en = "; its text is in the public domain.", ru = "; его текст является общественным достоянием." }
-"Changelog" = "История изменений"
 "Not affiliated with Urantia Foundation, whose translations are its copyright and used by permission." = "Сайт не связан с Фондом Урантия; переводы Фонда защищены его авторским правом и используются с его разрешения."
 
 # --- Settings (settings.py): the tabs, then each setting, its choices, its hint
@@ -668,7 +667,7 @@
 "Headphones" = "Наушники"
 "Play, pause, the paragraph before or after, stop" = "Воспроизведение, пауза, предыдущий и следующий абзац, стоп"
 "help:about:1" = { en = "The text is the Uversa Press edition of <i>The Urantia Book</i>, with the Index and Appendices as revised for the third edition, in which the index is bound with the text. The text of the book is in the public domain; the edition as a whole, with its index, is licensed CC BY-NC-SA 4.0. The site is not affiliated with Urantia Foundation, whose translations are its copyright and used by permission.", ru = "Текст — издание <i>Книги Урантии</i> от Uversa Press, с Указателем и Приложениями в редакции третьего издания, где указатель переплетён вместе с текстом. Текст книги является общественным достоянием; издание в целом, с указателем, распространяется по лицензии CC BY-NC-SA 4.0. Сайт не связан с Фондом Урантия; переводы Фонда защищены его авторским правом и используются с его разрешения." }
-"help:about:2" = { en = "What changed on the site, and when, is in the <a href=\"/changelog\">Changelog</a>. Other sites can take the text through the <a href=\"/api\">text API</a>.", ru = "Что и когда менялось на сайте — в <a href=\"/changelog\">Истории изменений</a>. Другие сайты могут брать текст через <a href=\"/api\">API текста</a>." }
+"help:about:2" = { en = "What’s new?, at the foot of Settings, lists the site’s latest changes; every change, and when it was made, is in its <a href=\"{log}\">changelog</a>, kept with its source. Other sites can take the text through the <a href=\"/api\">text API</a>.", ru = "«Что нового?» внизу Настроек перечисляет последние изменения сайта; все изменения и когда они сделаны — в его <a href=\"{log}\">истории изменений</a>, рядом с исходным кодом. Другие сайты могут брать текст через <a href=\"/api\">API текста</a>." }
 
 # The tour's cards (static/help.js).
 "Welcome|tour" = "Добро пожаловать"
@@ -780,7 +779,7 @@
 "Privacy" = "Конфиденциальность"
 "Terms" = "Условия"
 "Terms of use" = "Условия использования"
-"privacy:lead" = { en = 'What this site keeps about those who read it, and what it does not. Last changed December 2, 2026.', ru = 'Что этот сайт хранит о своих читателях и чего не хранит. Последнее изменение: 2 декабря 2026 г.' }
+"privacy:lead" = { en = 'What this site keeps about those who read it, and what it does not. Last changed December 4, 2026.', ru = 'Что этот сайт хранит о своих читателях и чего не хранит. Последнее изменение: 4 декабря 2026 г.' }
 "Who runs the site" = "Кто ведёт сайт"
 "privacy:who" = { en = 'The site is run by Tigran Aivazian, in the United Kingdom. It is at two addresses, ubsite.sigmaai.au and ubsite.ddns.net, each on its own server. Each keeps its own records, with one exception: the accounts of readers who sign in, and with them the quiz’s board, which the two servers pass to each other, so that an account and the board are the same at both (below). Write to <a href="mailto:{mail}">{mail}</a> about anything on this page.', ru = 'Сайт ведёт Тигран Айвазян, Великобритания. У сайта два адреса, ubsite.sigmaai.au и ubsite.ddns.net, каждый на своём сервере. Каждый хранит свои записи, за одним исключением: учётные записи вошедших читателей, а с ними и доску викторины, серверы передают друг другу, чтобы учётная запись и доска были одними и теми же на обоих адресах (см. ниже). По любому вопросу об этой странице пишите на <a href="mailto:{mail}">{mail}</a>.' }
 "Reading needs no account" = "Чтобы читать, учётная запись не нужна"
@@ -811,8 +810,8 @@
 "Children" = "Дети"
 "privacy:children" = { en = 'The site is not directed at children under 13, and an account is not meant for them.', ru = 'Сайт не предназначен для детей младше 13 лет, и учётная запись не рассчитана на них.' }
 "Changes to this page" = "Изменения этой страницы"
-"privacy:changes" = { en = 'When this page changes, the date at its head changes with it, and the change is listed in the <a href="/changelog">Changelog</a>.', ru = 'Когда эта страница меняется, меняется и дата в её начале, а изменение указывается в <a href="/changelog">Истории изменений</a>.' }
-"terms:lead" = { en = 'Last changed December 2, 2026.', ru = 'Последнее изменение: 2 декабря 2026 г.' }
+"privacy:changes" = { en = 'When this page changes, the date at its head changes with it, and the change is listed in the site’s <a href="{log}">changelog</a>.', ru = 'Когда эта страница меняется, меняется и дата в её начале, а изменение указывается в <a href="{log}">истории изменений</a> сайта.' }
+"terms:lead" = { en = 'Last changed December 4, 2026.', ru = 'Последнее изменение: 4 декабря 2026 г.' }
 "These terms" = "Эти условия"
 "terms:accept" = { en = 'Using the site means accepting these terms and what the <a href="/privacy">Privacy</a> page says. If you do not accept them, please do not use it.', ru = 'Пользуясь сайтом, вы принимаете эти условия и то, что сказано на странице <a href="/privacy">Конфиденциальность</a>. Если вы их не принимаете, пожалуйста, не пользуйтесь сайтом.' }
 "What the site is" = "Что это за сайт"
@@ -827,9 +826,9 @@
 "terms:accounts" = { en = 'An account is optional and free of charge, and you may delete it at any time. An account used to abuse the site may be closed.', ru = 'Учётная запись необязательна и бесплатна, и удалить её можно в любое время. Учётная запись, которую используют во вред сайту, может быть закрыта.' }
 "terms:board" = { en = 'Your line on the quiz’s board shows the name and picture of your Google account, and is seen by everyone. A line whose name or picture is offensive, or passes for someone else’s, may be hidden.', ru = 'Ваша строка на доске викторины показывает имя и фото вашей учётной записи Google, и её видят все. Строка, имя или фото которой оскорбительны или выдают себя за чужие, может быть скрыта.' }
 "No warranty" = "Без гарантий"
-"terms:warranty" = { en = 'The site is offered as it is. Care is taken that the text is exact, and an error found is corrected and listed in the <a href="/changelog">Changelog</a>; but nothing is promised about its accuracy, nor that the site will always be there. As far as the law allows, the one who runs it is not liable for loss arising from its use.', ru = 'Сайт предоставляется как есть. О точности текста заботятся, и найденная ошибка исправляется и указывается в <a href="/changelog">Истории изменений</a>; но ничего не обещается ни о его точности, ни о том, что сайт будет доступен всегда. В той мере, в какой это допускает закон, тот, кто ведёт сайт, не несёт ответственности за ущерб, возникший из-за его использования.' }
+"terms:warranty" = { en = 'The site is offered as it is. Care is taken that the text is exact, and an error found is corrected and listed in the site’s <a href="{log}">changelog</a>; but nothing is promised about its accuracy, nor that the site will always be there. As far as the law allows, the one who runs it is not liable for loss arising from its use.', ru = 'Сайт предоставляется как есть. О точности текста заботятся, и найденная ошибка исправляется и указывается в <a href="{log}">истории изменений</a> сайта; но ничего не обещается ни о его точности, ни о том, что сайт будет доступен всегда. В той мере, в какой это допускает закон, тот, кто ведёт сайт, не несёт ответственности за ущерб, возникший из-за его использования.' }
 "Changes, and the law" = "Изменения и применимое право"
-"terms:changes" = { en = 'When these terms change, the date at their head changes with them, and the change is listed in the <a href="/changelog">Changelog</a>; going on using the site after that means accepting them. They are governed by the laws of the United Kingdom.', ru = 'Когда эти условия меняются, меняется и дата в их начале, а изменение указывается в <a href="/changelog">Истории изменений</a>; продолжая пользоваться сайтом после этого, вы их принимаете. К ним применяется законодательство Великобритании.' }
+"terms:changes" = { en = 'When these terms change, the date at their head changes with them, and the change is listed in the site’s <a href="{log}">changelog</a>; going on using the site after that means accepting them. They are governed by the laws of the United Kingdom.', ru = 'Когда эти условия меняются, меняется и дата в их начале, а изменение указывается в <a href="{log}">истории изменений</a> сайта; продолжая пользоваться сайтом после этого, вы их принимаете. К ним применяется законодательство Великобритании.' }
 "Questions" = "Вопросы"
 "terms:contact" = { en = 'Write to <a href="mailto:{mail}">{mail}</a>.', ru = 'Пишите на <a href="mailto:{mail}">{mail}</a>.' }
 

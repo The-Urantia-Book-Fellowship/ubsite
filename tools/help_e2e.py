@@ -230,6 +230,33 @@ def run() -> int:
         pg.keyboard.press("Escape")
         pg.close()
 
+        # What's new? where no worker can run, a private window or an address
+        # without https: its window all the same, the site's newest days, as
+        # where there is no copy (2026-12-04; it led to the changelog's page,
+        # gone that day).  The worker taken from the browser before any script.
+        print("What's new? with no worker")
+        ctx = b.new_context(viewport={"width": 1380, "height": 860})
+        ctx.add_init_script("delete Navigator.prototype.serviceWorker;"
+                            " try { localStorage.setItem('ub_tour', 'seen'); } catch (e) {}")
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errors.append(str(e)))
+        pg.goto(BASE + "/101:4")
+        pg.wait_for_timeout(300)
+        pg.click(".top .gear")
+        pg.wait_for_selector("dialog.settings[open]", timeout=3000)
+        ok(pg.evaluate("!('serviceWorker' in navigator)") and pg.is_hidden("#set-t-offline"),
+           "no worker, and no Offline tab")
+        pg.click("dialog.settings .helpline a.whatsnew")
+        pg.wait_for_selector("#offnews", state="visible", timeout=8000)
+        pg.wait_for_function("!document.querySelector('#offnews .days').textContent.startsWith('…')", timeout=8000)
+        whole = pg.get_attribute("#offnews .all a", "href")
+        ok(pg.url == BASE + "/101:4" and not pg.evaluate(SET) and pg.evaluate("window.ubOfflineUI === undefined")
+           and whole == "https://github.com/The-Urantia-Book-Fellowship/ubsite/blob/main/ChangeLog.md",
+           f"What's new? opens its window all the same, Settings shut, Work offline not begun; at its foot the whole changelog ({whole})")
+        pg.keyboard.press("Escape")
+        ok(pg.is_hidden("#offnews"), "and Escape closes it")
+        ctx.close()
+
         print("The lit gear, and a note's card")
         pg = b.new_context(viewport={"width": 1380, "height": 860}).new_page()
         pg.on("pageerror", lambda e: errors.append(str(e)))
@@ -323,7 +350,7 @@ def run() -> int:
             ok(pg.locator('footer a[href="/privacy"]').is_visible() and pg.locator('footer a[href="/terms"]').is_visible(),
                f"{path}'s footer links Privacy and Terms")
             ok(pg.locator('footer a[href="/help"]').is_visible(), f"{path}'s footer links Help, which the header no longer does")
-        for path in ("/1:1", "/1", "/read", "/index", "/i/god", "/appendix/B", "/lists", "/quiz", "/changelog", "/cosmology"):
+        for path in ("/1:1", "/1", "/read", "/index", "/i/god", "/appendix/B", "/lists", "/quiz", "/cosmology"):
             pg.goto(BASE + path)
             f = pg.evaluate(foot)
             ok(f[0] == 2 and f[1] == 0 and f[2] <= 40 and f[3] == "0px" and pg.inner_text("footer").strip() == "",

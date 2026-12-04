@@ -680,7 +680,7 @@ def run(copy: pathlib.Path, log: pathlib.Path, srv: Server) -> int:
         urls = ["/101:4", "/101:4.2-3", "/i/god", "/appendix/A", "/lists/1955", "/index/G", "/", "/read",
                 "/part/2", "/search?q=prayer", "/search?q=self-conscious&in=text", "/search?q=Badanon&in=notes",
                 "/i/jesus/read", "/i/prayer/read/theme",
-                "/rail/120?v=1", "/static/fonts/UBGoudy.woff2", "/speech/101:4", "/speech/0:0", "/changelog",
+                "/rail/120?v=1", "/static/fonts/UBGoudy.woff2", "/speech/101:4", "/speech/0:0",
                 "/quiz", "/quiz/32", "/101",
                 # The KJV's pages, in Base as the book's English is (2026-11-21).
                 "/bible", "/bible/Gen", "/bible/Gen/1", "/bible/Psa/23:1-3"]

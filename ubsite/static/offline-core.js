@@ -360,6 +360,13 @@
     // Nor does one made before 2026-11-18 keep Privacy and Terms.
     if (path === '/privacy' || path === '/terms') return { res: away(sh, T('This page is read online.')) };
     if (path === '/stats') return { res: away(sh, T('This page is read online.')) };
+    // The changelog's page, a page of the misc chunk from 2026-10-18 until
+    // 2026-12-04, a copy from before keeping it still (above): the server
+    // sends its address on to the file on GitHub (app.py CHANGELOG), and so
+    // does this; with a slash after it the server sends on to it first, by
+    // its whole address (Starlette's own redirect, as for the chart, below).
+    if (path === '/changelog/') return { res: redirect(origin + '/changelog', 307) };
+    if (path === '/changelog') return { res: redirect('https://github.com/The-Urantia-Book-Fellowship/ubsite/blob/main/ChangeLog.md', 301) };
     // The charts and Unit conversions (app.py charts, units_page), pages of the
     // misc chunk since 2026-11-22: a copy from before keeps neither.  With a
     // slash after it the server sends on to it, as for the chart (below).

@@ -730,11 +730,13 @@ window.ubUnit = function (where) {
         About, a small window saying what the site is and where its source is
         kept, are drawn by ub.js, which shuts Settings first.  Every item a
         link, so each goes somewhere where a script does not take it: the
-        changelog, and Help's own About.  data-src is the tour's script, which
-        ub.js loads when the tour is due: on a first visit, or a step kept for
-        the tab (static/help.js); data-repo, the address About gives. #}
-    <p class="helpline" data-src="{{ asset('help.js') }}" data-repo="{{ repo }}"><a href="/help">{{ t('Help') }}</a>
-      <a class="whatsnew" href="/changelog">{{ t('What’s new?') }}</a>
+        whole changelog on GitHub (the page /changelog until 2026-12-04), and
+        Help's own About.  data-src is the tour's script, which ub.js loads
+        when the tour is due: on a first visit, or a step kept for the tab
+        (static/help.js); data-repo, the address About gives; data-log, the
+        changelog's, at What's new's foot. #}
+    <p class="helpline" data-src="{{ asset('help.js') }}" data-repo="{{ repo }}" data-log="{{ changelog }}"><a href="/help">{{ t('Help') }}</a>
+      <a class="whatsnew" href="{{ changelog }}" rel="noopener">{{ t('What’s new?') }}</a>
       <a class="about" href="/help#about">{{ t('About') }}</a></p>
   </form>
 </dialog>
@@ -743,7 +745,9 @@ window.ubUnit = function (where) {
   {#- Which text and which index this is, and the site's terms: the text is in
       the public domain, the edition as a whole is not (Tigran, 2026-10-14,
       after Harry's condition for Work offline); one sentence since 2026-10-18,
-      with the changelog after it.  Until then the footer also gave each
+      with the changelog after it until 2026-12-04, when its page went (Tigran:
+      What's new?, at Settings' foot, is enough, and the whole file is on
+      GitHub).  Until 2026-10-18 the footer also gave each
       source's commit date, linked to its private repository on GitHub, which
       /healthz still names; said that other sites may sync with the text, which
       the home page's link to /api says; named the typeface the text is in,
@@ -755,7 +759,6 @@ window.ubUnit = function (where) {
      {#- Help, here since the ? left the header (2026-12-03): with scripts
          off there is no gear, and so no Settings to find it in. #}
      <a href="/help">{{ t('Help') }}</a>.
-     <a href="/changelog">{{ t('Changelog') }}</a>.
      {#- What the site keeps about a reader, and its terms (privacy.html,
          terms.html; 2026-11-18). #}
      <a href="/privacy">{{ t('Privacy') }}</a>.

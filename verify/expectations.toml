@@ -238,7 +238,8 @@ compact_mb = 981                 # the compact copy, Opus at 14 kbps (2026-11-22
 
 [offline]
 measured_on = "2026-11-18"
-pages       = 10620      # one more since 2026-11-24, Search by meaning's page, /meaning; 10,619 before: 1,626 sections, 4,735 headwords, 27 index letters, 21 more (/help since 2026-11-06), 3,882 reading paths,
+pages       = 10619      # one fewer since 2026-12-04, /changelog gone (Tigran: What's new? is enough, the file is on GitHub); 10,620 before;
+                         # one more since 2026-11-24, Search by meaning's page, /meaning; 10,619 before: 1,626 sections, 4,735 headwords, 27 index letters, 21 more (/help since 2026-11-06), 3,882 reading paths,
                          # and since 2026-10-28 the quiz: /quiz and the 126 papers' /quiz/N;
                          # one fewer since 2026-10-30: Paper 138's one question dropped;
                          # 197 more the same day: the whole paper's page, /N, joined from its

@@ -63,7 +63,7 @@ The maintainer has access to the developers' dev server for testing the joins wi
 
 ### A release
 
-A release is a tag `vX.Y.Z` on `main`, numbered by [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as `ChangeLog.md` states: the first number goes up when anything that reads `ub.db`, the text API, or the class names in a paragraph's stored HTML has to change; the second when something is added; the third for a fix. `ChangeLog.md` says what each release changed, for readers under Added, Changed, Removed and Fixed, and for developers under For developers, which is where anything that breaks is announced. It is also the page https://read.urantiabook.org/changelog.
+A release is a tag `vX.Y.Z` on `main`, numbered by [Semantic Versioning](https://semver.org/spec/v2.0.0.html) as `ChangeLog.md` states: the first number goes up when anything that reads `ub.db`, the text API, or the class names in a paragraph's stored HTML has to change; the second when something is added; the third for a fix. `ChangeLog.md` says what each release changed, for readers under Added, Changed, Removed and Fixed, and for developers under For developers, which is where anything that breaks is announced. It is read on GitHub, https://github.com/The-Urantia-Book-Fellowship/ubsite/blob/main/ChangeLog.md; the site itself lists its newest entries for readers under What's new?, and `/changelog` sends a reader to the file.
 
 **The maintainer builds the database for every release.** Building and checking it needs the sources (below), TeX Live and Node, and runs gates that check the text against independent sources; the servers need none of that. Each release therefore carries, as assets of the GitHub release:
 

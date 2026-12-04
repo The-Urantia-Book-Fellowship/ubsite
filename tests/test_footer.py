@@ -1,5 +1,6 @@
-"""The footer says which text and which index this is, links the changelog,
-and says what the site's terms are; nothing more (Tigran, 2026-10-18).  It is
+"""The footer says which text and which index this is, and what the site's
+terms are; nothing more (Tigran, 2026-10-18).  It linked the changelog's page
+until 2026-12-04, when the page went (Tigran: What's new? is enough).  It is
 in every page's markup and shown on three, the home page, Help and the API's
 (Tigran, 2026-11-14), by the stylesheet, so that no stored page of the offline
 copy moves; tools/help_e2e.py looks at it in Chrome.
@@ -37,9 +38,9 @@ class Footer(unittest.TestCase):
         self.assertNotIn('href="/api"', self.footer)
         self.assertNotIn("cookies", self.footer)
 
-    def test_links_the_changelog_and_the_licence(self):
-        self.assertIn('<a href="/changelog">Changelog</a>', self.footer)
+    def test_links_the_licence_and_no_changelog(self):
         self.assertIn('rel="license"', self.footer)
+        self.assertNotIn("changelog", self.footer.lower())
 
     def test_every_page_carries_it_and_three_show_it(self):
         """The same footer in a page of the text as on the home page; shown by

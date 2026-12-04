@@ -112,7 +112,7 @@ UB_DB = ROOT / "var" / "ub.db"   # the book: a bookmark is a paragraph of it
 
 # The terms a reader agrees to as an account is made, by the day they last
 # changed: terms.html's, which tests/test_account.py holds this to.
-TERMS = "2026-12-02"
+TERMS = "2026-12-04"
 
 STATE_S = 600                    # from /account/login to Google and back
 PENDING_S = 600                  # from Google's answer to the reader's tick

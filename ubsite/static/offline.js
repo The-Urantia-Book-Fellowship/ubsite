@@ -67,13 +67,117 @@
 // date with the copy.  `ub:trkept` tells ub.js's folds when it changes.
 (function () {
   var panel = document.querySelector('dialog.settings .panel.offline');
-  if (!panel || !('serviceWorker' in navigator) || !window.isSecureContext || window.ubOfflineUI) return;
-  window.ubOfflineUI = {};
-  var sw = navigator.serviceWorker, line = panel.querySelector('.offcopy .state'),
-      inst = panel.querySelector('.install'), autoBox = panel.querySelector('.offcopy input.auto'), kept = false;
+  if (!panel || window.ubNews) return;
   // The interface's words (ubsite/l10n.js): what the tab says is HTML in both
   // languages, which CSS chooses between (T()).
   var T = window.ubT;
+
+  // What's new: what changed on the site, by day, newest first, from the
+  // `news` a manifest carries (offline/news.py).  Opened by the reader, from
+  // Settings' foot (ub.js, 'ub:news'; the ? until 2026-12-03) or beside Update now,
+  // never by itself (Tigran, 2026-11-10; from 2026-10-25 until then it opened
+  // at the end of an update made by itself, and closing it reloaded the
+  // page).  In every browser with scripts since 2026-12-04, Work offline or
+  // not (Tigran: the changelog's page went, and where no worker can run, a
+  // private window, an address without https, What's new? led to it): so it
+  // stands here, before what needs a worker.  Which list, and since when:
+  //   an update waiting   the site's, since the copy kept was made;
+  //   a copy up to date   the copy's own, from the worker, the server not
+  //                       asked: what its last update brought, since the copy
+  //                       before it was made (sw.js meta.since); or, where it
+  //                       has never been updated, or that update brought
+  //                       nothing for a reader, the three newest days;
+  //   no copy             the site's, the three newest days; and where
+  //                       no worker can run, `last` never set.
+  // Until 2026-10-23 it added a line of its own where the text or the index
+  // was newer than the copy's, "The index as of October 23"; a new revision of
+  // either has a line in the changelog now, which that only repeated (Tigran).
+  // A modal dialog of its own, over Settings where it is opened from there:
+  // a popover outside a modal dialog is inert while that is open, and
+  // cannot be closed (until 2026-10-30 it was a popover inside the cloud's
+  // menu's).  Escape, its ×, and a tap outside it close it.  At its foot, the
+  // whole changelog: ChangeLog.md on GitHub (Settings' last line's data-log),
+  // the page /changelog from 2026-10-18 until 2026-12-04.
+  var helpline = document.querySelector('dialog.settings .helpline'), whole = helpline && helpline.dataset.log;
+  var news = document.createElement('dialog');
+  news.id = 'offnews';
+  news.className = 'offnews';
+  news.setAttribute('aria-labelledby', 'offnews-title');
+  document.body.appendChild(news);
+  news.addEventListener('click', function (ev) {
+    var r = news.getBoundingClientRect();
+    if (ev.target.closest('.x') || (ev.target === news && (ev.clientX < r.left || ev.clientX > r.right ||
+                                                           ev.clientY < r.top || ev.clientY > r.bottom)))
+      news.close();
+  });
+  function openNews() {
+    whatsNew();
+    if (!news.open) news.showModal();
+  }
+  window.ubNews = openNews;
+  function manifest() {
+    return fetch('/offline/manifest.json', { cache: 'no-cache' }).then(function (r) {
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    });
+  }
+  // What the list `n` has after `made`, by day, newest first: '' for nothing.
+  function listed(n, made) {
+    var days = {}, order = [];
+    function put(d, html) {
+      if (!days[d]) { days[d] = []; order.push(d); }
+      days[d].push(html);
+    }
+    // The times are UTC, written alike, so they compare as strings.
+    n.items.forEach(function (x) { if (x.t > made) put(x.d, esc(x.s)); });
+    order.sort().reverse();
+    var oldest = n.items[n.items.length - 1];
+    return order.length ? order.map(function (d) {
+      return '<h3>' + T(day(d)) + '</h3><ul><li>' + days[d].join('</li><li>') + '</li></ul>';
+    }).join('') + (n.earlier && oldest && made < oldest.t ? '<p class="earlier">' + T('And earlier changes.') + '</p>' : '') : '';
+  }
+  // Its three newest days: the list is newest first, so everything after the
+  // first entry of a fourth day.
+  function newest(n) {
+    var seen = [], cut = '';
+    n.items.some(function (x) {
+      if (seen.indexOf(x.d) < 0) seen.push(x.d);
+      if (seen.length > 3) cut = x.t;
+      return seen.length > 3;
+    });
+    return listed(n, cut);
+  }
+  function whatsNew() {
+    var have = last && last.have, stale = !!(have && last.latest), since = have && !stale && last.since;
+    news.innerHTML = '<div class="bar"><h2 id="offnews-title">' + T('What’s new') + '</h2>' +
+      '<button type="button" class="x" ' + T.a('aria-label', 'Close') + ' ' +
+      T.a('title', 'Close') + '><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/>' +
+      '</svg></button></div><p class="since"></p><div class="days">…</div>' +
+      (whole ? '<p class="all"><a href="' + T.esc(whole) + '" rel="noopener">' + T('The whole changelog') + '</a></p>' : '');
+    var head = news.querySelector('.since'), out = news.querySelector('.days');
+    var own = function () { return ask('news'); };
+    var site = function () { return manifest().then(function (m) { return m.news || { items: [] }; }); };
+    (stale ? site().then(null, own) : have ? own() : site()).then(function (n) {
+      var html = stale ? listed(n, have.made) : since ? listed(n, since) : '';
+      if (html) head.innerHTML = stale ? T('Since your copy, kept as the site was on {d}:', { d: day(have.made) })
+                                       : T('New since {d}:', { d: day(since) });
+      else if (stale) html = '<p>' + T('Nothing is listed for this update.') + '</p>';
+      else if ((html = newest(n))) head.innerHTML = T('The latest changes:');
+      out.innerHTML = html || '<p>' + T('Nothing is listed for this update.') + '</p>';
+    }, function () {
+      out.innerHTML = T('The list could not be fetched just now.');
+    });
+  }
+
+  // The rest is Work offline's, which needs a worker: where none can run,
+  // this is What's new alone, loaded by ub.js for it (2026-12-04).
+  if (!('serviceWorker' in navigator) || !window.isSecureContext) {
+    if (window.ubNewsDue) { window.ubNewsDue = false; openNews(); }
+    return;
+  }
+  window.ubOfflineUI = {};
+  var sw = navigator.serviceWorker, line = panel.querySelector('.offcopy .state'),
+      inst = panel.querySelector('.install'), autoBox = panel.querySelector('.offcopy input.auto'), kept = false;
 
   // A size, "44.8 MB", and a day, "October 18": the American order, as the
   // site writes every date in words (Tigran, 2026-10-18); in Russian «44,8 МБ»
@@ -396,97 +500,6 @@
       if (kept) return;
       line.innerHTML = !online() ? T('It can be downloaded only online.') : T('This site has no offline copy yet.');
       mark('none');
-    });
-  }
-
-  // What's new: what changed on the site, by day, newest first, from the
-  // `news` a manifest carries (offline/news.py).  Opened by the reader, from
-  // Settings' foot (ub.js, 'ub:news'; the ? until 2026-12-03) or beside Update now,
-  // never by itself (Tigran, 2026-11-10; from 2026-10-25 until then it opened
-  // at the end of an update made by itself, and closing it reloaded the
-  // page).  Which list, and since when:
-  //   an update waiting   the site's, since the copy kept was made;
-  //   a copy up to date   the copy's own, from the worker, the server not
-  //                       asked: what its last update brought, since the copy
-  //                       before it was made (sw.js meta.since); or, where it
-  //                       has never been updated, or that update brought
-  //                       nothing for a reader, the three newest days;
-  //   no copy             the site's, the three newest days.
-  // Until 2026-10-23 it added a line of its own where the text or the index
-  // was newer than the copy's, "The index as of October 23"; a new revision of
-  // either has a line in the changelog now, which that only repeated (Tigran).
-  // A modal dialog of its own, over Settings where it is opened from there:
-  // a popover outside a modal dialog is inert while that is open, and
-  // cannot be closed (until 2026-10-30 it was a popover inside the cloud's
-  // menu's).  Escape, its ×, and a tap outside it close it.  At its foot, the
-  // whole changelog, the page /changelog (2026-10-18).
-  var news = document.createElement('dialog');
-  news.id = 'offnews';
-  news.className = 'offnews';
-  news.setAttribute('aria-labelledby', 'offnews-title');
-  document.body.appendChild(news);
-  news.addEventListener('click', function (ev) {
-    var r = news.getBoundingClientRect();
-    if (ev.target.closest('.x') || (ev.target === news && (ev.clientX < r.left || ev.clientX > r.right ||
-                                                           ev.clientY < r.top || ev.clientY > r.bottom)))
-      news.close();
-  });
-  function openNews() {
-    whatsNew();
-    if (!news.open) news.showModal();
-  }
-  window.ubOfflineUI.news = openNews;
-  function manifest() {
-    return fetch('/offline/manifest.json', { cache: 'no-cache' }).then(function (r) {
-      if (!r.ok) throw new Error(r.status);
-      return r.json();
-    });
-  }
-  // What the list `n` has after `made`, by day, newest first: '' for nothing.
-  function listed(n, made) {
-    var days = {}, order = [];
-    function put(d, html) {
-      if (!days[d]) { days[d] = []; order.push(d); }
-      days[d].push(html);
-    }
-    // The times are UTC, written alike, so they compare as strings.
-    n.items.forEach(function (x) { if (x.t > made) put(x.d, esc(x.s)); });
-    order.sort().reverse();
-    var oldest = n.items[n.items.length - 1];
-    return order.length ? order.map(function (d) {
-      return '<h3>' + T(day(d)) + '</h3><ul><li>' + days[d].join('</li><li>') + '</li></ul>';
-    }).join('') + (n.earlier && oldest && made < oldest.t ? '<p class="earlier">' + T('And earlier changes.') + '</p>' : '') : '';
-  }
-  // Its three newest days: the list is newest first, so everything after the
-  // first entry of a fourth day.
-  function newest(n) {
-    var seen = [], cut = '';
-    n.items.some(function (x) {
-      if (seen.indexOf(x.d) < 0) seen.push(x.d);
-      if (seen.length > 3) cut = x.t;
-      return seen.length > 3;
-    });
-    return listed(n, cut);
-  }
-  function whatsNew() {
-    var have = last && last.have, stale = !!(have && last.latest), since = have && !stale && last.since;
-    news.innerHTML = '<div class="bar"><h2 id="offnews-title">' + T('What’s new') + '</h2>' +
-      '<button type="button" class="x" ' + T.a('aria-label', 'Close') + ' ' +
-      T.a('title', 'Close') + '><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/>' +
-      '</svg></button></div><p class="since"></p><div class="days">…</div>' +
-      '<p class="all"><a href="/changelog">' + T('The whole changelog') + '</a></p>';
-    var head = news.querySelector('.since'), out = news.querySelector('.days');
-    var own = function () { return ask('news'); };
-    var site = function () { return manifest().then(function (m) { return m.news || { items: [] }; }); };
-    (stale ? site().then(null, own) : have ? own() : site()).then(function (n) {
-      var html = stale ? listed(n, have.made) : since ? listed(n, since) : '';
-      if (html) head.innerHTML = stale ? T('Since your copy, kept as the site was on {d}:', { d: day(have.made) })
-                                       : T('New since {d}:', { d: day(since) });
-      else if (stale) html = '<p>' + T('Nothing is listed for this update.') + '</p>';
-      else if ((html = newest(n))) head.innerHTML = T('The latest changes:');
-      out.innerHTML = html || '<p>' + T('Nothing is listed for this update.') + '</p>';
-    }, function () {
-      out.innerHTML = T('The list could not be fetched just now.');
     });
   }
 

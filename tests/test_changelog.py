@@ -1,13 +1,12 @@
 """ChangeLog.md: what changed, for readers and for developers, in one file.
 
-Its entries for readers are the site's What's new (offline/news.py), and the
-whole file below its first `##` is the page /changelog (build/changelog.py),
-so the file must read as both read it; a release is a version in it and a tag
-`vX.Y.Z` on main, each with the other (Tigran, 2026-10-18).
+Its entries for readers are the site's What's new (offline/news.py), so the
+file must read as What's new reads it; a release is a version in it and a tag
+`vX.Y.Z` on main, each with the other (Tigran, 2026-10-18).  The whole file was
+also the page /changelog until 2026-12-04, when What's new? was found enough,
+the file being public with the source: the address sends a reader there.
 """
 
-import datetime
-import html
 import pathlib
 import re
 import sqlite3
@@ -90,35 +89,16 @@ class ChangeLog(unittest.TestCase):
         self.assertFalse({x["s"] for x in n["items"]} & (set(beyond) - ours))
 
 
-class Page(unittest.TestCase):
-    """/changelog: the file as written, and nothing else but each entry's date."""
+class Parse(unittest.TestCase):
+    """What What's new reads of the file, and what it refuses."""
 
     def test_every_line_is_parsed(self):
-        # Every non-blank line is a block the page shows: none is dropped unseen.
+        # Every non-blank line is a block: none is dropped unseen.
         text = CHANGELOG.read_text(encoding="utf-8")
-        shown = {x.line for x in changelog.parse(text)}
+        seen = {x.line for x in changelog.parse(text)}
         for i, l in enumerate(text.splitlines(), 1):
             if l.strip():
-                self.assertIn(i, shown, f"ChangeLog.md:{i} is not on the page")
-
-    def test_markdown(self):
-        self.assertEqual(changelog.inline("`a<b` and *The Urantia Book*, [here](/api) & **so**"),
-                         '<code>a&lt;b</code> and <i>The Urantia Book</i>, <a href="/api">here</a>'
-                         ' &amp; <strong>so</strong>')
-        # Goudy draws a straight " as a closing quote: curled, but never in code.
-        self.assertEqual(changelog.inline('The README\'s "Updating the site" (`"x"`)'),
-                         'The README’s “Updating the site” (<code>"x"</code>)')
-        # A bare URL is a link, without the full stop after it.
-        self.assertEqual(changelog.inline("at https://ubsite.ddns.net."),
-                         'at <a href="https://ubsite.ddns.net">https://ubsite.ddns.net</a>.')
-        for bad in ("a `b", "an *open", "[a link](", "a ] b"):
-            with self.assertRaises(ValueError, msg=bad):
-                changelog.inline(bad)
-
-    def test_a_release_names_its_day(self):
-        h = changelog.parse("## [1.0.0] - 2026-10-30\n\n### Fixed\n\n- A fix.\n")[0]
-        self.assertEqual((h.kind, h.version, h.released, h.words),
-                         ("h2", "1.0.0", "2026-10-30", "1.0.0 \u2013 October 30, 2026"))
+                self.assertIn(i, seen, f"ChangeLog.md:{i} is not parsed")
 
     def test_refuses_what_it_cannot_place(self):
         for text in ("## [Unreleased]\n\n- an entry under no heading\n",
@@ -129,51 +109,28 @@ class Page(unittest.TestCase):
             with self.assertRaises(ValueError, msg=text):
                 changelog.parse(text)
 
-    @unittest.skipUnless(DB.exists(), "var/ub.db not built")
-    def test_the_page_is_the_file(self):
-        status, _, body = get("/changelog")
-        self.assertEqual(status, 200)
-        main = body[body.index("<main"):body.index("</main>")]
-        lines = changelog.parse(CHANGELOG.read_text(encoding="utf-8"))
+
+@unittest.skipUnless(DB.exists(), "var/ub.db not built")
+class Gone(unittest.TestCase):
+    """The page /changelog, gone on 2026-12-04 (Tigran): its address sends a
+    reader to the file on GitHub, from the server and from the offline copy
+    alike (offline/check.py), and nothing links it."""
+
+    def test_the_address_goes_to_github(self):
+        from ubsite.app import CHANGELOG as URL
+        self.assertEqual(URL, "https://github.com/The-Urantia-Book-Fellowship/ubsite/blob/main/ChangeLog.md")
+        status, headers, _ = get("/changelog")
+        self.assertEqual(status, 301)
+        self.assertEqual(dict(headers)["location"], URL)
+        core = (ROOT / "ubsite" / "static" / "offline-core.js").read_text(encoding="utf-8")
+        self.assertIn(f"if (path === '/changelog') return {{ res: redirect('{URL}', 301) }};", core)
+
+    def test_no_table_and_no_page(self):
         with sqlite3.connect(DB) as con:
-            rows = con.execute("SELECT line, text, version, kind, written FROM changelog ORDER BY line").fetchall()
-        self.assertEqual([r[0] for r in rows], [x.line for x in lines], "var/ub.db is older than ChangeLog.md")
-        # Each entry in a version carries the day it was written, in the American order.
-        days = re.findall(r'<small class="day">([^<]*)</small>', main)
-        dated = [r for r in rows if r[2] and r[3] == "entry"]
-        self.assertEqual(len(days), len(dated))
-        for d, r in zip(days, dated):
-            self.assertEqual(datetime.datetime.strptime(d, "%B %d, %Y").date().isoformat(), r[4])
-        # Its words are the file's, block by block, in order, and nothing more;
-        # spaces aside, which the markup between blocks adds.
-        words = html.unescape(re.sub(r"<[^>]+>", "", re.sub(r'<small class="day">[^<]*</small>', "", main)))
-        words = re.sub(r"\s+", "", words)
-        at = 0
-        for line, text, *_ in rows:
-            text = re.sub(r"\s+", "", text)
-            i = words.find(text, at)
-            self.assertGreaterEqual(i, 0, f"ChangeLog.md:{line} is not on the page, in its place")
-            self.assertEqual(words[at:i].strip(), "", f"words the file does not have: {words[at:i].strip()!r}")
-            at = i + len(text)
-        self.assertEqual(words[at:].strip(), "")
-
-    @unittest.skipUnless(DB.exists(), "var/ub.db not built")
-    def test_each_release_wraps_its_headings_for_the_tabs(self):
-        # The tabs are ub.js's, built from the headings (2026-11-06): the page
-        # only wraps each ### with its blocks in a section.part, and names no tab.
-        body = get("/changelog")[2]
-        main = body[body.index("<main"):body.index("</main>")]
-        self.assertEqual(main.count('<div class="parts">'), main.count("<h2>"))
-        self.assertEqual(main.count('<section class="part">'), main.count("<h3>"))
-        self.assertEqual(main.count('<section class="part dev">'), main.count("<summary>"))
-        self.assertNotIn("ctabs", main)
-        js = (ROOT / "ubsite" / "static" / "ub.js").read_text(encoding="utf-8")
-        self.assertIn("querySelectorAll('.changelog .parts')", js)
-
-    def test_every_page_links_it(self):
-        for url in ("/", "/101:4", "/changelog"):
-            _, _, body = get(url)
-            self.assertIn('<a href="/changelog">Changelog</a>', body[body.rindex("<footer>"):], url)
+            self.assertFalse(con.execute("SELECT 1 FROM sqlite_master WHERE name='changelog'").fetchone())
+        self.assertFalse((ROOT / "ubsite" / "templates" / "changelog.html").exists())
+        for url in ("/", "/101:4", "/help", "/privacy"):
+            self.assertNotIn('href="/changelog"', get(url)[2], url)
 
 
 if __name__ == "__main__":
