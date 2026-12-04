@@ -35,6 +35,13 @@ off and no offline copy to offer.
   stand where the English stood, under the paragraph's address; the entries
   that brought a passage beside it, each a link under the pointer (trap 61);
 
+  the question's words (GitHub issue 2, item 2): marked in the passages, the
+  index's entries and the King James Version, each a whole word of the
+  answer's list of forms, never a little word, nor in a passage's head, a
+  reference or a heading, and no element made for them; a new question's
+  own, and Back's; a Russian question's in the translation's words, in the
+  folds once they are open, and where the translation stands first;
+
   the running head: a tap on a passage's words names its paper and its author
   there, as a page of the text does (GitHub issue 2, item 6), and a new
   answer takes the head away; the search box on its second line, the
@@ -230,6 +237,29 @@ LINKS = """() => { const probe = document.createElement('span'); probe.style.col
     out: heads.filter(h => h.getBoundingClientRect().right > document.documentElement.clientWidth + 1).length,
     tall: Math.round((document.querySelector('.mnp > .mnh a') || document.body).getBoundingClientRect().height)};
   scrollTo(0, 0); return out; }"""
+
+# The question's words as the page marks them (meaning.js; GitHub issue 2,
+# item 2): how many, what each says read as the server reads a word, where
+# they stand (a paragraph of the book, a translation's, an entry of the
+# index's list or beside a passage, a note, a verse), any that is not a
+# whole word of the answer's list, any outside the answer or in a passage's
+# head, a reference or a heading, and any <mark> the page made.
+MARKED = r"""() => { const h = CSS.highlights.get('ub-q'), rs = h ? [...h] : [];
+  const qw = new Set(JSON.parse((document.querySelector('.mnanswer[data-qw]') || {dataset: {qw: '[]'}}).dataset.qw));
+  const norm = w => w.replace(/[\u0300-\u036f\u00ad\u2060\u200b]/g, '').toLowerCase().replace(/ё/g, 'е');
+  const kinds = {}, said = new Set(), bad = []; let outside = 0, head = 0;
+  for (const r of rs) {
+    const e = r.startContainer.parentElement, w = norm(r.toString());
+    if (!e.closest('.mnanswer')) outside++;
+    if (e.closest('.mnh, .stk, h2, .lbl, button')) head++;
+    const k = e.closest('p.rt') ? 'rt' : e.closest('p.t') ? 't' : e.closest('.mnentries li') ? 'entry' :
+              e.closest('.chips li') ? 'chip' : e.closest('.kjvh li') ? 'kjv' : e.closest('.mnnotes li') ? 'note' : 'other';
+    kinds[k] = (kinds[k] || 0) + 1;
+    said.add(w);
+    if (!qw.has(w) || !/^[\p{L}\p{N}]+$/u.test(w)) bad.push(r.toString());
+  }
+  return {n: rs.length, kinds, said: [...said], bad: bad.slice(0, 5), outside, head,
+          marks: document.querySelectorAll('.mnout mark:not(.chg)').length}; }"""
 
 STATE = """() => ({
   box: document.querySelector('.find input[name="q"]').value,
@@ -448,6 +478,55 @@ def run() -> int:
             good, said = level(pg.evaluate(STAND), what)
             ok(good, f"390 px, {name}: {thing} as far below a passage's last paragraph as below one that another follows {said}")
             ctx.close()
+
+        print("the question's words")
+        ctx, pg = fresh(b)
+        pg.goto(at(Q1))
+        answered(pg)
+        pg.wait_for_function("() => CSS.highlights.get('ub-q') && CSS.highlights.get('ub-q').size > 0")
+        m = pg.evaluate(MARKED)
+        ok(m["n"] >= 20 and m["outside"] == 0 and m["bad"] == [],
+           f"{m['n']} words marked, each a whole word of the answer's forms of the question's ({sorted(m['said'])})")
+        ok({"suffering", "god"} <= set(m["said"]) and not {"why", "does"} & set(m["said"]),
+           "the question's words and their forms, never a little word")
+        ok({"t", "entry", "kjv"} <= set(m["kinds"]) and m["head"] == 0,
+           f"in the passages, the index's entries and the King James Version, never in a passage's head, a reference or a heading ({m['kinds']})")
+        ok(m["marks"] == 0, "and nothing of the page changed: no element made for them")
+        pg.locator(HBOX).fill(Q2)
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("(q) => decodeURIComponent(location.hash) === '#q=' + q", arg=Q2)
+        pg.wait_for_function("() => [...CSS.highlights.get('ub-q')].some(r => /prayer/i.test(r.toString()))")
+        m2 = pg.evaluate(MARKED)
+        ok(m2["outside"] == 0 and not {"suffering", "suffer"} & set(m2["said"]) and {"prayer", "worship"} <= set(m2["said"]),
+           f"a new question, its own words marked, none of the last's ({sorted(m2['said'])[:8]})")
+        pg.go_back()
+        pg.wait_for_function("() => [...CSS.highlights.get('ub-q')].some(r => /suffer/i.test(r.toString()))")
+        ok(pg.evaluate(MARKED)["outside"] == 0, "Back: the question before, its words marked again")
+        ok(not pg.errors, "no error in the page" + (f": {pg.errors[:2]}" if pg.errors else ""))
+        ctx.close()
+
+        ctx, pg = fresh(b, settings={"translations": "uf-ru"})
+        pg.goto(at(QRU))
+        answered(pg)
+        pg.wait_for_function("() => [...document.querySelectorAll('.mnlist .trfold')].some(b => b.textContent)")
+        shut = pg.evaluate(MARKED)
+        pg.locator(".mnlist .trfold").nth(0).click()
+        pg.wait_for_function("() => [...CSS.highlights.get('ub-q')].some(r => r.startContainer.parentElement.closest('.tf p.rt'))")
+        m = pg.evaluate(MARKED)
+        ok(shut["n"] == 0 and m["kinds"].get("rt", 0) >= 10 and m["outside"] == 0 and m["bad"] == [],
+           f"a Russian question: nothing in the English, and once the folds are open {m['kinds'].get('rt', 0)} words in the translation's ({sorted(m['said'])[:8]})")
+        ok(any(w.startswith("молитв") for w in m["said"]) and any(w.startswith("поклонен") for w in m["said"]) and "чем" not in m["said"],
+           "its words in their forms, and no little word")
+        ctx.close()
+        ctx, pg = fresh(b, 390, 844, settings={"translations": "uf-ru", "english": "1"})
+        pg.goto(at(QRU))
+        answered(pg)
+        pg.wait_for_function("() => document.querySelectorAll('.mnlist .row[data-ftx]').length > 0")
+        pg.wait_for_function("() => [...CSS.highlights.get('ub-q')].some(r => r.startContainer.parentElement.closest('p.rt[lang=ru]'))")
+        m = pg.evaluate(MARKED)
+        ok(m["kinds"].get("rt", 0) >= 10 and m["outside"] == 0, f"with the translation first, in its words where the English stood ({m['kinds']})")
+        ok(not pg.errors, "no error in the page" + (f": {pg.errors[:2]}" if pg.errors else ""))
+        ctx.close()
 
         print("the running head")
         ctx = b.new_context(viewport={"width": 390, "height": 780}, service_workers="block", has_touch=True, is_mobile=True)

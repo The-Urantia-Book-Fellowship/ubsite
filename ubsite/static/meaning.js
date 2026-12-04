@@ -20,6 +20,69 @@
   'use strict';
   var T = window.ubT;
 
+  // The question's words, marked where the answer quotes them (Tigran, GitHub
+  // issue 2, item 2, 2026-12-02: "In the ordinary search the word which
+  // caused the match is highlighted. If possible, some kind of highlight
+  // should be done in the search by meaning as well"; the question's words
+  // only, and their other forms too, in everything the answer quotes,
+  // 2026-12-03 and 04).  The server names the words to mark, the forms of the
+  // question's words that the answer and its translations hold, on the
+  // answer's root (data-qw; ubsite/meaning.py marks), and they are painted
+  // over the page's own text by the CSS Custom Highlight API (ub.css
+  // ::highlight(ub-q)): nothing of the page changes, so what is copied,
+  // hyphenated, bookmarked or tapped is as it was.  A browser without the
+  // API marks nothing and loses nothing else.
+  //
+  // A word is found as meaning.py's WORD finds one, letters and digits with a
+  // stress mark or a soft hyphen inside, and read as its norm() reads it.  It
+  // may run across an inline element of the text (an em, the red letter, a
+  // changed word), never across anything else.  The texts the answer quotes:
+  // the book's paragraphs and the reader's translations of them, the index's
+  // entries, beside a passage too, the study notes and the King James
+  // Version's verses; never a reference, a label or a heading.
+  var WORD = /(?:[\p{L}\p{N}]|[\u0300-\u036f\u00ad\u2060\u200b])+/gu,
+      QUIET = /[\u0300-\u036f\u00ad\u2060\u200b]/g,
+      QUOTED = 'p.t, p.rt, .mnentries li, .chips li, .mnnotes li, .kjvh li',
+      SKIP = '.stk, .mark, .pcm, button, .lbl, .mnnotes li > a:first-child, .kjvh > li > a:first-child',
+      JOIN = 'em, i, b, strong, a, mark, sup, sub, span:not(.leadrow, .lab, .fig, .leader)',
+      HL = window.CSS && CSS.highlights && typeof Highlight === 'function' ? new Highlight() : null;
+  if (HL) CSS.highlights.set('ub-q', HL);
+  function norm(w) { return w.replace(QUIET, '').toLowerCase().replace(/ё/g, 'е'); }
+  // The words of one text in `forms`, each a range in the highlight.
+  function markIn(root, forms) {
+    var buf = '', at = [];
+    function flush() {
+      var m, i, j, r, end;
+      WORD.lastIndex = 0;
+      while ((m = WORD.exec(buf))) {
+        if (!forms.has(norm(m[0]))) continue;
+        end = m.index + m[0].length;
+        for (i = at.length - 1; at[i][1] > m.index; i--);
+        for (j = i; j + 1 < at.length && at[j + 1][1] < end; j++);
+        r = new Range();
+        r.setStart(at[i][0], m.index - at[i][1]);
+        r.setEnd(at[j][0], end - at[j][1]);
+        HL.add(r);
+      }
+      buf = '';
+      at = [];
+    }
+    (function walk(el) {
+      for (var n = el.firstChild, join; n; n = n.nextSibling) {
+        if (n.nodeType === 3) {
+          at.push([n, buf.length]);
+          buf += n.data;
+        } else if (n.nodeType === 1) {
+          join = !n.matches(SKIP) && n.matches(JOIN);
+          if (!join) flush();
+          if (!n.matches(SKIP)) walk(n);
+          if (!join) flush();
+        }
+      }
+    })(root);
+    flush();
+  }
+
   function init() {
     var main = document.querySelector('main.meaning');
     if (!main || main.dataset.mn) return;
@@ -53,6 +116,23 @@
       out.innerHTML = '';
       out.hidden = true;
     }
+    // The marks drawn again, a frame after the answer changes: set in, a
+    // translation set first or a fold drawn by ub.js (meanDraw, ub:trfold),
+    // taken away; each time the whole answer, a few milliseconds.
+    var painting = 0;
+    function paint() {
+      var ans = out.querySelector('.mnanswer[data-qw]'), forms = null;
+      painting = 0;
+      HL.clear();
+      try { forms = ans && new Set(JSON.parse(ans.dataset.qw)); } catch (e) {}
+      if (!forms || !forms.size) return;
+      Array.prototype.forEach.call(ans.querySelectorAll(QUOTED), function (root) {
+        if (!root.parentElement.closest(QUOTED)) markIn(root, forms);
+      });
+    }
+    if (HL) new MutationObserver(function () {
+      if (!painting) painting = requestAnimationFrame(paint);
+    }).observe(out, { childList: true, subtree: true });
     // The line the page was left at, where it is come back to by Back or a
     // reload: the answer is asked for again, and the page put where it stood.
     function back() {

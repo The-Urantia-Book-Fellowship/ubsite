@@ -2710,6 +2710,11 @@ footer[data-copy]::before { content: "This page is from the offline copy of " at
 .hits { list-style: none; padding: 0; }
 .hits li { padding: .22rem 0; border-bottom: 1px solid var(--rule); }
 .hits mark { background: color-mix(in oklch, var(--link) 22%, transparent); color: inherit; }
+/* The question's words where an answer of Search by meaning quotes them,
+   painted over the text, which is not changed (meaning.js; GitHub issue 2,
+   item 2): the tint of the ordinary search's words, above.  A rule of its own,
+   since a browser that knows no ::highlight() drops the whole rule it is in. */
+::highlight(ub-q) { background-color: color-mix(in oklch, var(--link) 22%, transparent); }
 .none { color: var(--faint); font-style: italic; }
 .more { margin: .6rem 0 0; }
 .results .pager { margin: 1.2rem 0 0; }

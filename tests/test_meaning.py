@@ -196,6 +196,56 @@ class Words(unittest.TestCase):
         meaning.question("x" * meaning.QUESTION)
 
 
+class Marks(unittest.TestCase):
+    """The question's words that an answer marks (meaning.marks; GitHub issue
+    2, item 2): their forms in the answer's texts, never a little word."""
+
+    def test_the_forms_of_the_questions_words(self):
+        text = "God allowed the sufferings of his Son; why does it matter? Godly men suffer, and the gods allow it."
+        self.assertEqual(meaning.marks("Why does God allow suffering?", [text]),
+                         ["allow", "allowed", "god", "godly", "gods", "suffer", "sufferings"])
+        self.assertEqual(meaning.marks("Чем молитва отличается от поклонения?",
+                                       ["Молитвы и молитву; поклонение. Чем отличаются они от молитв?"]),
+                         ["молитв", "молитву", "молитвы", "отличаются", "поклонение"])
+
+    def test_a_little_word_is_never_marked(self):
+        """Not in the question, and not in a text where it has the stem of a
+        question's word: "beings" is "be" to the stemmer."""
+        got = meaning.marks("What happens to human beings after death?",
+                            ["Being human, he was to be dead; beings die. What happened after it?"])
+        self.assertEqual(got, ["being", "beings", "happened", "human"])
+        self.assertEqual(meaning.marks("What is it, and who are they?", ["what is it and who are they"]), [])
+        for w in ("god", "jesus", "father", "death", "бог", "смерть", "молитва"):
+            self.assertNotIn(w, meaning.LITTLE)
+        for w in meaning.LITTLE_EN + meaning.LITTLE_RU:
+            self.assertEqual(meaning.norm(w), w, "the lists as they are compared")
+
+    def test_each_word_by_its_own_language(self):
+        self.assertEqual(meaning.marks("Бог", ["Bog, бога, Богу."]), ["бога", "богу"])
+        self.assertEqual(meaning.marks("God", ["Бога, gods."]), ["gods"])
+        self.assertEqual(meaning.marks("1955", ["In 1955, and 19550."]), ["1955"])
+
+    def test_stress_yo_and_soft_hyphens_read_through(self):
+        """The Foundation's stress marks (CLAUDE.md trap 38), ё read as е, and
+        html_hy's soft hyphens, as the page reads its own text."""
+        self.assertEqual(meaning.marks("большая ёлка", ["бо\u0301льшую елку и Ёлки"]), ["большую", "елки", "елку"])
+        self.assertEqual(meaning.marks("Thought Adjuster", ["The Ad\u00adjusters of thought"]), ["adjusters", "thought"])
+        self.assertEqual(meaning.norm("Ад\u00adъю\u0301стер Ёж"), "адъюстер еж")
+
+    def test_only_words_the_texts_hold(self):
+        self.assertEqual(meaning.marks("zebra-crossing-question-4471", ["Nothing of it here."]), [])
+        self.assertEqual(meaning.marks("", ["God"]), [])
+
+    def test_the_page_finds_a_word_as_the_server_does(self):
+        """meaning.js WORD and norm() are this module's, written again."""
+        js = (ROOT / "ubsite/static/meaning.js").read_text()
+        self.assertIn(r"WORD = /(?:[\p{L}\p{N}]|[\u0300-\u036f\u00ad\u2060\u200b])+/gu", js)
+        self.assertIn(r"QUIET = /[\u0300-\u036f\u00ad\u2060\u200b]/g", js)
+        self.assertIn("return w.replace(QUIET, '').toLowerCase().replace(/ё/g, 'е');", js)
+        self.assertEqual(meaning.WORD.pattern, r"(?:[^\W_]|[\u0300-\u036f\u00ad\u2060\u200b])+")
+        self.assertEqual(meaning.QUIET.pattern, r"[\u0300-\u036f\u00ad\u2060\u200b]")
+
+
 class Fusion(unittest.TestCase):
     def test_reciprocal_rank(self):
         got = dict(meaning.fuse({"para": [1, 2], "words": [2, 3]}, {"para": 1.0, "words": 1.0}, k=60))
@@ -470,6 +520,23 @@ class Answer(unittest.TestCase):
         self.assertEqual(body.count('<section class="mnp"'), meaning.PASSAGES)
         self.assertRegex(body, r"<x-en>In the text</x-en><x-ru[^>]*>В тексте</x-ru> <span>\(%d\)</span></h2>" % meaning.PASSAGES)
 
+    def test_the_answer_names_the_words_to_mark(self):
+        """On its root, the forms of the question's words that it and its
+        paragraphs' translations hold (meaning.marks), for meaning.js to
+        mark: in English, and for a Russian question in the translations."""
+        import html as H
+        for q, want, never in (("What happens after death?", "death", ("what", "after")),
+                               ("Что происходит после смерти?", "смерти", ("что", "после"))):
+            _, _, body = self.answer("112:3.7", q)
+            m = re.match(r'\s*<div class="mnanswer" data-qw="([^"]*)"', body)
+            self.assertIsNotNone(m, body[:200])
+            qw = json.loads(H.unescape(m[1]))
+            self.assertIn(want, qw, q)
+            self.assertEqual(qw, sorted(set(qw)))
+            for w in never:
+                self.assertNotIn(w, qw)
+        self.assertEqual(body.count("data-qw="), 1)
+
     def test_the_entries_beside_a_passage_are_those_that_brought_it(self):
         _, _, body = self.answer("112:3.7")
         self.assertIn('<ul class="chips">', body)
@@ -525,6 +592,19 @@ class Wiring(unittest.TestCase):
         js = (ROOT / "ubsite/static/ub.js").read_text()
         self.assertIn("'ub_bym'", js)
         self.assertIn("'/meaning' + (q ? '#q=' + encodeURIComponent(q) : '')", js)
+
+    def test_the_words_are_painted_over_the_page(self):
+        """The Custom Highlight API, one highlight, its tint the ordinary
+        search's, in a rule of its own (a browser that knows no ::highlight()
+        drops the whole rule it is in); nothing of the page changed."""
+        js = (ROOT / "ubsite/static/meaning.js").read_text()
+        self.assertIn("CSS.highlights.set('ub-q', HL)", js)
+        self.assertIn("data-qw", js)
+        self.assertNotIn("createElement", js)
+        css = (ROOT / "ubsite/static/ub.css").read_text()
+        tint = "color-mix(in oklch, var(--link) 22%, transparent)"
+        self.assertIn(".hits mark { background: " + tint, css)
+        self.assertIn("\n::highlight(ub-q) { background-color: " + tint + "; }", css)
 
     def test_ub_js_draws_the_readers_texts_over_the_passages(self):
         js = (ROOT / "ubsite/static/ub.js").read_text()

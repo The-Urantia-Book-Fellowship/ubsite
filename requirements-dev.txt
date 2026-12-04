@@ -126,6 +126,10 @@ pyyaml==6.0.3
     #   -c requirements.txt
     #   huggingface-hub
     #   uvicorn
+snowballstemmer==3.2.1
+    # via
+    #   -c requirements.txt
+    #   -r requirements.in
 starlette==1.6.0
     # via
     #   -c requirements.txt

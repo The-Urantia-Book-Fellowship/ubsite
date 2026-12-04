@@ -10,6 +10,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Added
 
+- In an answer of Search by meaning the words of your question are marked wherever its passages, your translations of them, the index's entries, the study notes and the King James Version have them, in any of their forms, death and deaths, молитва and молитвы, as the ordinary search marks the words it found.
 - An account is now the same at both of the site's addresses, ubsite.sigmaai.au and ubsite.ddns.net: sign in at either, with no second account to make, and your settings, your bookmarks and the place you last read are at the other within five minutes, and at once when you open your account's menu there. Privacy says what the two servers pass to each other, and how an account is deleted from both.
 - Signing in with Google is offered at ubsite.ddns.net too, as at ubsite.sigmaai.au: from the menu at the corner of the page, and your settings, the place you last read and your bookmarks then follow you from one device to another. Each address keeps its own accounts.
 - Search by meaning, on a page of its own: put a question in your own words, in English or Russian, and the passages of the book likeliest to answer it come back, with the index's nearest entries before them and the King James Version's after; nothing is written by a machine. Tick By meaning in the search box and Enter asks there; a tile on the home page and a line on the search results lead to it too. It needs the network, and a question is not kept.

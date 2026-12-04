@@ -30,7 +30,12 @@
     may stand here twice): ub.js draws the reader's texts over them
     (ub.js meanDraw).  Then the study notes, where one is near, and the King
     James Version's passages, each a list of its own, as the ordinary search
-    has them. -#}
+    has them.
+
+    app.py puts data-qw on the root once this is drawn: the words of the
+    answer and of its translations that are forms of the question's
+    (meaning.marks), which static/meaning.js marks where they stand (GitHub
+    issue 2, item 2). -#}
 {%- from "_text.html" import grid, chip, endnotes, paperdata %}
 {%- from "_hits.html" import study_hit %}
 {%- set WHY = {'meaning': 'by meaning', 'words': 'by words', 'index': 'through the index'} %}

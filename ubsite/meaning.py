@@ -16,7 +16,9 @@ in-process app and `make data` never load them.
 
 from __future__ import annotations
 
+import functools
 import pathlib
+import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODEL = ROOT / "var" / "embed" / "bge-m3"
@@ -525,3 +527,128 @@ def search(q: str, ub) -> dict:
             kjv.append(span)
     return {"lang": language(q), "runs": runs, "why": why, "via": via,
             "entries": entries[:SHOWN["entries"]], "notes": notes, "kjv": kjv[:SHOWN["kjv"]]}
+
+
+# ---- the question's words, marked in its answer -----------------------------
+#
+# Where an answer has a word of the question, in any of its forms, the page
+# marks it, as the ordinary search marks the words it found (Tigran, GitHub
+# issue 2, item 2: "In the ordinary search the word which caused the match is
+# highlighted. If possible, some kind of highlight should be done in the
+# search by meaning as well"; 2026-12-03, the question's words only; and
+# 2026-12-04, their other forms too, in everything the answer quotes).  The
+# server says which words of the answer's texts to mark (marks, below), and
+# the page paints them over its own text (static/meaning.js), changing none
+# of it.
+
+# A word, as the page finds one too (meaning.js WORD): letters and digits, with
+# a stress mark (the Foundation's чтó, trap 38) and the soft hyphens of
+# html_hy inside it.  Read without those, in lower case, ё as е.
+WORD = re.compile(r"(?:[^\W_]|[\u0300-\u036f\u00ad\u2060\u200b])+")
+QUIET = re.compile(r"[\u0300-\u036f\u00ad\u2060\u200b]")
+
+
+def norm(w: str) -> str:
+    """A word as it is compared: no stress mark or soft hyphen, lower case, ё
+    as е.  meaning.js norm() does the same."""
+    return QUIET.sub("", w).lower().replace("ё", "е")
+
+
+# The little words, never marked, in a question or in a text: how often a
+# word occurs cannot tell them from the rest ("what" is in 728 paragraphs,
+# "death" in 514; "who" in 2,300, "god" in 2,161; measured 2026-12-04), so
+# they are listed.  Articles, pronouns, prepositions, conjunctions, the
+# auxiliary verbs, the question's own words, and the verbs a question is put
+# with ("what does the book say about"), whose forms fill the text (said).
+# Mine, for Tigran to amend.
+LITTLE_EN = """
+a an the and or but nor if so as than then that this these those there here
+it its i me my mine myself we us our ours ourselves you your yours yourself
+yourselves he him his himself she her hers herself they them their theirs
+themselves one ones what which who whom whose when where why how whether
+whatever whoever whichever is are was were be been am do does did doing done
+have has had having will would shall should can could may might must ought
+of to in on at by for with from into onto upon about above after against
+among around before behind below beneath beside besides between beyond
+during except inside near off out outside over through throughout till
+toward towards under until unto up via within without not no yes very also
+just only too more most much many some any all each every both either
+neither other another such own same like even ever yet still thus
+say says said saying tell tells told mean means meant explain describe
+""".split()
+LITTLE_RU = """
+и а но или либо да нет не ни же ли бы вот ведь уж уже еще лишь только даже
+тоже также так как когда где куда откуда почему зачем отчего что чем чего
+чему кто кого кому кем ком какой какая какое какие каков какова каково
+каковы каким каких какого какому какую каком который которая
+которое которые которого которой котором которому которую которых которым
+которыми чей чья чье чьи сколько в во на с со к ко у о об обо от ото из изо
+за по под подо над при про для до без через перед между после ради около
+вокруг среди против вместо кроме я меня мне мной мною ты тебя тебе тобой
+тобою он его ему им нем него нему ним она ее ей ней нее ею оно мы нас нам
+нами вы вас вам вами они их ими них ними себя себе собой собою свой своя
+свое свои своего своей своему своим своих своими своем мой моя мое мои
+твой твоя твое твои наш наша наше наши ваш ваша ваше ваши этот эта это эти
+этого этой этому этим этих этими этом тот та то те того той тому тем тех
+теми том весь вся все всего всей всему всем всех всеми быть есть был была
+было были будет будут буду будем будете будешь является являются можно
+нужно надо может могут такое такой такая такие таким таких если чтобы
+чтоб раз ну ж очень более менее здесь там тут сейчас теперь тогда потом
+говорит говорится говорят сказано сказать значит означает объясните
+расскажите
+""".split()
+LITTLE = frozenset(norm(w) for w in LITTLE_EN + LITTLE_RU)
+
+_stemmers = threading.local()
+
+
+def script(w: str) -> str:
+    """ru for a word with a Cyrillic letter, en for one with a Latin, else
+    none, a number's: whose stemmer reads it."""
+    if any("Ѐ" <= c <= "ӿ" for c in w):
+        return "ru"
+    return "en" if any(c.isalpha() and c < "ɏ" for c in w) else ""
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def stem(lang: str, w: str) -> str:
+    """A normalised word's stem by Snowball's stemmer of its language,
+    English (Porter2) or Russian; any other word is its own.  A stemmer keeps
+    its work in itself, so each thread has its own; the stems are kept for
+    the worker's life, since every answer reads the same book."""
+    if lang not in ("en", "ru"):
+        return w
+    s = getattr(_stemmers, lang, None)
+    if s is None:
+        import snowballstemmer
+        s = snowballstemmer.stemmer("english" if lang == "en" else "russian")
+        setattr(_stemmers, lang, s)
+    return s.stemWord(w)
+
+
+def marks(q: str, texts) -> list[str]:
+    """The words of `texts` to mark for the question `q`, normalised (norm),
+    sorted: each a form of one of the question's words, that word's stem by
+    its own language's stemmer, and none of them a little word.  Only words
+    the texts have, so that nothing of the question goes back to the page
+    that the answer does not already hold.  A word is stemmed only where its
+    first letter is a question's word's, which a form shares with its stem."""
+    want: dict[str, set[str]] = {}
+    for w in WORD.findall(q):
+        w = norm(w)
+        if len(w) >= 2 and w not in LITTLE:
+            lang = script(w)
+            want.setdefault(lang, set()).add(stem(lang, w))
+    if not want:
+        return []
+    firsts = {s[0] for stems in want.values() for s in stems if s}
+    out: set[str] = set()
+    for text in texts:
+        for w in WORD.findall(text):
+            w = norm(w)
+            if len(w) < 2 or w[0] not in firsts or w in out or w in LITTLE:
+                continue
+            lang = script(w)
+            if lang in want and stem(lang, w) in want[lang]:
+                out.add(w)
+    return sorted(out)

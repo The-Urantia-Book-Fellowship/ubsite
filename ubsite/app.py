@@ -1872,9 +1872,21 @@ def _meaning_answer(q: str) -> str:
         kjv.append({"href": bible.href(b, int(chapter), a, z), "text": text,
                     "ref": book_name(b, int(chapter)) + (f":{a}" + (f"-{z}" if z != a else ""))})
     ordered = [paras[i] for i in ids]
-    return T.env.get_template("_meaning.html").render(
+    out = T.env.get_template("_meaning.html").render(
         passages=passages, entries=[chips[e] for e in res["entries"] if e in chips], stnotes=stnotes, kjv=kjv,
         paras=ordered, notes=by_note, study=by_study, refw=refw(ordered), lang=res["lang"])
+    # The words to mark for the question, the forms of its words that the
+    # answer holds (meaning.marks): in what it draws, read once with a tag as
+    # nothing and once as a space, so that a word across an inline element
+    # and two words in two blocks with no space between are both read; and in
+    # the translations of its paragraphs, which the page draws over them.
+    # On the answer's root, for static/meaning.js to paint.
+    trs = [t for (t,) in con.execute(
+        f"SELECT text FROM tr_paragraph WHERE paragraph_id IN ({marks(ids)})", ids)] if ids else []
+    qw = meaning.marks(q, [html.unescape(RE_TAG.sub("", out)), html.unescape(RE_TAG.sub(" ", out)), *trs])
+    root = '<div class="mnanswer"'
+    assert out.lstrip().startswith(root), out[:80]
+    return out.replace(root, f'{root} data-qw="{escape(json.dumps(qw, ensure_ascii=False))}"', 1)
 
 
 @functools.lru_cache(maxsize=2048)

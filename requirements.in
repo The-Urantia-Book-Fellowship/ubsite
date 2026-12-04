@@ -18,6 +18,9 @@ maxminddb
 onnxruntime
 tokenizers
 numpy
+# And the forms of the question's words that an answer marks (meaning.marks):
+# the Snowball stemmers, English (Porter2) and Russian, pure Python.
+snowballstemmer
 
 # The build.  fontTools subsets UB Goudy to the corpus; the woff extra brings
 # brotli, without which it cannot write WOFF2.
