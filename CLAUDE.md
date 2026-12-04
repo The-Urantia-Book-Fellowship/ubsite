@@ -403,7 +403,6 @@ Carried from the plan, none blocking:
 
 How the two hosts came to stand as they do, the service's own user, the move to van and the accounts and the quiz's board going live at both addresses, is told in `deploy/README.md`, How the hosts came to stand. What is still open:
 
-- **GitHub issue 2** (Search by meaning's results): items 6, 3 and 5, the running head on the answer and on reading paths, with the Contents there and a search box on its second line everywhere, are in hand (`.claude/plans/let-s-plan-points-6-3-5-gleaming-hamming.md`); item 2, the question's words marked, is a plan of its own.
 - **The quiz's board**, live at both addresses since 2026-12-02: its Russian waits for Tigran's check; `var/state/quiz.db` on the main site and the copies in `var/board/` here are read by nothing, and removing them is his word; open with him, whether two readers who share a browser should put on the board what both answered there, the first answers being the browser's. Set aside the same day, each a GitHub issue: a standby for the host at home (4) and the exchange for more than two hosts (5).
 - **The hosts**: a firewall rule on van to keep nginx's workers from the house's other machines; and, noted for Tigran and not part of this, the VPS's other services, which still run as the login user (`DECISIONS.md`).
 - **Search by meaning**: Tigran's check of the Russian test questions (`tests/fixtures/meaning-ru.tsv`) and of the page's Russian. The other three kinds of AI, which need a language model, wait for a plan of their own, a bench of models first.
