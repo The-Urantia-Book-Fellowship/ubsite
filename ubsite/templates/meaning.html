@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% set title = 'Search by meaning' %}
+{% extends "base.html" %}{% set title = 'Search by meaning' %}{% from "_rail.html" import rail %}
 {#- Search by meaning's page (Tigran, 2026-11-23: "a separate search window in
     the UI, to avoid confusion with the normal search we have now"; a page,
     2026-11-24): a question in a reader's own words, in English or Russian,
@@ -30,7 +30,13 @@
     ordinary search alone, its tick hidden, and a question never goes to the
     server in an address, where a log would keep it.  Every class begins with
     mn (CLAUDE.md trap 58). -#}
-{% block body %}<main class="prose meaning" data-src="{{ asset('meaning.js') }}" data-most="{{ most }}">
+{#- The Contents beside the answer, as beside the text and a reading path
+    (Tigran, GitHub issue 2, item 3, 2026-12-03): every part closed and
+    nothing marked, until the running head's reference opens them at its
+    paragraph's paper (ub.js toContents).  The page itself in .railmain. #}
+{% block body %}<main class="prose meaning railed" data-src="{{ asset('meaning.js') }}" data-most="{{ most }}">
+{{ rail(book(), none, none, none) }}
+<div class="railmain">
 <h1 class="mnh1">{{ t('Search by meaning') }}</h1>
 <div class="grid mngrid">
 <p class="lead mnlead">{{ t('meaning:lead') }}</p>
@@ -49,5 +55,6 @@
 </div>
 <div class="mnout" hidden></div>
 <noscript><p class="mnsay">{{ t('meaning:noscript') }}</p></noscript>
+</div>
 </main>{% endblock %}
 {% block scripts %}<script src="{{ asset('meaning.js') }}" defer></script>{% endblock %}

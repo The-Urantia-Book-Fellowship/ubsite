@@ -887,6 +887,49 @@
     railMarkAt = s;
     railPut(s);
   }
+  // The Contents of a page with no paper of its own, a reading path or an
+  // answer of Search by meaning (main.railed: templates/path.html,
+  // meaning.html), are the whole book with every part shut and nothing marked
+  // (_rail.html, rail(book(), none, none, none)).  Opened from the running
+  // head's reference (toContents, below; Tigran, GitHub issue 2, item 3,
+  // 2026-12-03), they mark the paragraph `p`'s paper, open in its part, and
+  // once its sections are in from /rail/N (railSecs, below), its section, as
+  // a section's own page marks them.  The paper opened for the paragraph
+  // before is shut again, and its part, where they were opened here and the
+  // new paper is not in them.  A promise, kept once the section is marked;
+  // null where there is nothing to mark.  A plain tap on the text leaves the
+  // Contents as they are, and asks for nothing.
+  var railOpened = [];
+  function railAt(rail, p) {
+    var m = p && p.id && /^(\d+):(\d+)\./.exec(p.id), rows, row, d, part, mine;
+    if (!m || !rail.closest('main.railed')) return null;
+    // The Foreword stands twice, in Part I and on its own, and Settings'
+    // Foreword in Part I shows one (ub.css .fwin, .fwout).
+    rows = Array.prototype.filter.call(rail.querySelectorAll('#rail-tree li:not(.part) > details > summary a'), function (a) {
+      return (hrefWas.get(a) || a.getAttribute('href')) === '/' + m[1];
+    }).map(function (a) { return a.closest('li'); });
+    row = rows.filter(function (li) {
+      return li.classList.contains(document.documentElement.dataset.foreword === 'off' ? 'fwout' : 'fwin');
+    })[0] || rows[0];
+    if (!row) return null;
+    d = row.querySelector(':scope > details');
+    part = row.closest('li.part');
+    mine = function (x) { return x.contains(row) || row.contains(x); };
+    railOpened = railOpened.filter(function (x) { if (!mine(x)) x.open = false; return mine(x); });
+    Array.prototype.forEach.call(rail.querySelectorAll('li.here'), function (li) { li.classList.remove('here'); });
+    row.classList.add('here');
+    part = part && part.querySelector(':scope > details');
+    if (part && !part.open) { part.open = true; railOpened.push(part); }
+    return railSecs(d).then(function () {
+      var want = '/' + m[1] + ':' + m[2];
+      if (!row.classList.contains('here')) return;  // marked from another since
+      if (!d.open) { d.open = true; railOpened.push(d); }
+      Array.prototype.forEach.call(d.querySelectorAll(':scope > ol > li'), function (li) {
+        var a = li.querySelector('a');
+        li.classList.toggle('here', !!a && (hrefWas.get(a) || a.getAttribute('href')) === want);
+      });
+    }, function () {});                             // the paper marked, shut
+  }
   railMark();
   addEventListener('scroll', function () {
     if (railMarkWait) return;
@@ -932,29 +975,38 @@
       })
       .catch(function () { location.href = a.href; });
   }, true);
-  document.addEventListener('toggle', function (ev) {
-    var d = ev.target, li = d.parentNode;
-    if (d.tagName !== 'DETAILS' || !d.open || !li || !li.classList || !li.classList.contains('lazy') ||
-        d.querySelector('ol')) return;
-    var rail = li.closest('.rail'), a = d.querySelector('summary a');
-    if (!rail || !a) return;
+  // A paper's sections put into its row's <details> `d`: a promise, kept once
+  // they are there, or at once where they are or the row is no paper's.  One
+  // asking at a time for each paper (`railAsk`), whoever asks: the reader's
+  // chevron (below) or the running head's reference (railAt, below).
+  var railAsk = {};
+  function railSecs(d) {
+    var li = d.parentNode, rail = li && li.closest && li.closest('.rail'), a = d.querySelector('summary a'), n;
     // The paper's number from where its link goes, whatever the unit: the
     // click handler above makes /4 into /4:0 with Whole paper off, and
     // /rail/4:0, asked for since, is no page, so the page was left (review
     // of 2026-11-09).
-    var n = (/^\/(\d+)/.exec(a.pathname) || [])[1];
-    if (!n) return;
+    n = a && (/^\/(\d+)/.exec(a.pathname) || [])[1];
+    if (d.querySelector('ol') || !rail || !n) return Promise.resolve();
     var put = function (html) {
       if (d.querySelector('ol')) return;
       d.insertAdjacentHTML('beforeend', html);
       var k = tocKey();
       if (k && tocGot[k]) tocDraw(d.querySelector('ol'), tocGot[k]);
     };
-    if (railGot[n]) return put(railGot[n]);
-    fetch('/rail/' + n + '?v=' + encodeURIComponent(rail.dataset.v || ''))
+    if (railGot[n]) { put(railGot[n]); return Promise.resolve(); }
+    railAsk[n] = railAsk[n] || fetch('/rail/' + n + '?v=' + encodeURIComponent(rail.dataset.v || ''))
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
-      .then(function (html) { railGot[n] = html; put(html); })
-      .catch(function () { location.href = a.href; });
+      .then(function (html) { railGot[n] = html; delete railAsk[n]; return html; },
+            function (e) { delete railAsk[n]; throw e; });
+    return railAsk[n].then(put);
+  }
+  document.addEventListener('toggle', function (ev) {
+    var d = ev.target, li = d.parentNode, a;
+    if (d.tagName !== 'DETAILS' || !d.open || !li || !li.classList || !li.classList.contains('lazy') ||
+        d.querySelector('ol') || !li.closest('.rail')) return;
+    a = d.querySelector('summary a');
+    railSecs(d).catch(function () { if (a) location.href = a.href; });
   }, true);
 
   // The paper being read, into the rail's view: a sixth of the way down, so
@@ -994,8 +1046,10 @@
   // (railView); on a phone, where the rail is a block at the top of the page,
   // the page scrolls so that the paper stands a sixth of the way down the
   // window, as railView places it in the rail, its sections under it and the
-  // one being read marked.  Nothing on a page with no Contents, a reading path.
-  // On a phone the jump is a step in the history, at the same address, so
+  // one being read marked.  A reading path and an answer of Search by meaning
+  // have the Contents too since 2026-12-03, and mark the paragraph's paper
+  // and section as they open (railAt, above).  Nothing on a page with none,
+  // the ordinary search's results.  On a phone the jump is a step in the history, at the same address, so
   // that Back undoes it (Tigran, the same day, finding Back at the home page,
   // the page before): the paragraph `p` left goes back to where it stood, the
   // Contents folded again if they were, and Forward opens them again.  While
@@ -1015,7 +1069,7 @@
   // more lines having moved it.
   var contentsAt = null;
   function toContents(p, k) {
-    var b = document.querySelector('.railfold'), rail = b && b.closest('.rail'), shut, state, drawn, t;
+    var b = document.querySelector('.railfold'), rail = b && b.closest('.rail'), shut, state, drawn, opened, q, t;
     if (!rail) return false;
     shut = railShut(rail);
     k = k && (k === 'up' || tocTicked().indexOf(k) >= 0) ? k : null;
@@ -1027,8 +1081,11 @@
       contentsAt = state;
     }
     // The section marked is the paragraph's they were opened from (railMarkOf,
-    // above), at an entry of the history the one its state names.
-    railMarkOf(p || (contentsAt && document.getElementById(contentsAt.p)));
+    // above), at an entry of the history the one its state names; and where
+    // the Contents have no paper of their own, its paper and section (railAt).
+    q = p || (contentsAt && document.getElementById(contentsAt.p));
+    railMarkOf(q);
+    opened = q && railAt(rail, q);
     if (tocOver !== k) { tocOver = k; drawn = tocApply(); }
     var place = function () {
       var here = phone.matches && railHere(rail);
@@ -1040,7 +1097,9 @@
     place();
     t = arriveTouched;
     // Unless the reader has moved the page meanwhile.
-    if (drawn) drawn.then(function () { if (arriveTouched === t && rail.isConnected) { railView(); place(); } });
+    if (drawn || opened) Promise.all([drawn, opened]).then(function () {
+      if (arriveTouched === t && rail.isConnected) { railView(); place(); }
+    });
     return true;
   }
   // The place the address names, gone to as a link to it goes: on the whole

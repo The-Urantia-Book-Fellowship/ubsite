@@ -7,7 +7,9 @@ selected does nothing, a tap low on the screen names its paragraph and turns
 no page, though the browser kept Tap to turn the page on (gone 2026-11-17),
 the whole paper's page names the paper and not the section, a reading
 path names the paper of the paragraph and its author as a page of the text
-does, in words and no link (GitHub issue 2, item 6), and a 1955 card and the head are never
+does, in words and no link (GitHub issue 2, item 6), and its reference opens
+the path's Contents at that paper with its section marked (item 3), and a
+1955 card and the head are never
 up together.  And the header's controls on a phone, where they fit; the list
 of languages; and full screen, kept from page to page by the first tap.
 
@@ -430,9 +432,60 @@ def run() -> int:
         ok(pg.evaluate("!document.querySelector('.runhead .mid a')") and
            pg.evaluate("getComputedStyle(document.querySelector('.runhead .tt'), '::before').content") == '" – "',
            "in words, the dash before the title, and no link (the running head's own was: %s)" % want["link"])
-        pg.tap(".runhead .ref")
+        # The Contents on a reading path (GitHub issue 2, item 3, 2026-12-03):
+        # the whole book, nothing marked, until the reference opens them at
+        # the paragraph's paper with its section marked.
+        RAIL = """() => { const r = document.querySelector('.rail'), here = [...r.querySelectorAll('li.here')];
+            return { shown: r.classList.contains('shown'), main: document.querySelector('main').className,
+                     here: here.map(li => { const a = li.querySelector(':scope > a, :scope > details > summary a');
+                                            return a.getAttribute('href'); }),
+                     open: [...r.querySelectorAll('li.part > details[open]')].length,
+                     top: here.length ? here[0].getBoundingClientRect().top : null }; }"""
+        r = pg.evaluate(RAIL)
+        ok(r["here"] == [] and r["open"] == 0 and not r["shown"] and "reader" not in r["main"].split(),
+           "the Contents are the whole book, folded, every part shut, nothing marked, and the page no reader's: %s" % r)
+        p2 = pg.evaluate("document.querySelectorAll('main p.t[id]')[3].id")
+        pg.tap("[id='%s']" % p2)
         settle(pg)
-        ok(not shown(pg) and not errors, "with no Contents on the page, the reference only hides the head")
+        top0 = pg.evaluate("document.getElementById('%s').getBoundingClientRect().top" % p2)
+        pg.tap(".runhead .ref")
+        pg.wait_for_function("document.querySelectorAll('.rail li.here').length === 2")
+        settle(pg)
+        r = pg.evaluate(RAIL)
+        paper, sec = p2.split(":")[0], p2.split(".")[0]
+        ok(not shown(pg) and r["shown"] and r["here"] == ["/" + paper, "/" + sec],
+           "the reference opens them at the paragraph's paper, its section marked: %s" % r["here"])
+        ok(abs(r["top"] - 844 / 6) < 40, "the paper a sixth of the way down the screen: %.0f px" % r["top"])
+        pg.go_back()
+        settle(pg)
+        top1 = pg.evaluate("document.getElementById('%s').getBoundingClientRect().top" % p2)
+        ok("/i/humor/read" in pg.url and not pg.evaluate(RAIL)["shown"] and abs(top1 - top0) < 3,
+           "Back folds them and puts the paragraph back where it stood: %.0f px for %.0f" % (top1, top0))
+        pg.go_forward()
+        settle(pg)
+        r = pg.evaluate(RAIL)
+        ok(r["shown"] and r["here"] == ["/" + paper, "/" + sec] and abs(r["top"] - 844 / 6) < 40,
+           "Forward opens them again at the paper: %s" % r["here"])
+        pg.go_back()
+        settle(pg)
+        # Another paper's paragraph: the first paper shut again, and its part
+        # where the second is in another.
+        p3 = pg.evaluate("""(() => { const ps = [...document.querySelectorAll('main p.t[id]')], n = '%s'.split(':')[0];
+            const q = ps.reverse().find(p => p.id.split(':')[0] !== n); return q && q.id; })()""" % p2)
+        pg.evaluate("document.getElementById('%s').scrollIntoView({block: 'center'})" % p3)
+        settle(pg)
+        pg.tap("[id='%s']" % p3)
+        settle(pg)
+        pg.tap(".runhead .ref")
+        pg.wait_for_function("document.querySelectorAll('.rail li.here').length === 2 && document.querySelector('.rail li.here a').getAttribute('href') === '/%s'" % p3.split(":")[0])
+        settle(pg)
+        r = pg.evaluate(RAIL)
+        ok(r["here"] == ["/" + p3.split(":")[0], "/" + p3.split(".")[0]] and r["open"] == 1 and
+           pg.evaluate("document.querySelectorAll('.rail li:not(.part) > details[open]').length") == 1,
+           "from another paper's paragraph, that paper alone open and marked, its part alone: %s" % r["here"])
+        pg.go_back()
+        settle(pg)
+        ok(not errors, "no errors on the page")
 
         print("A 1955 card")
         RING = "a.fn:not([data-k='st']):not([data-k='tn'])"

@@ -417,8 +417,10 @@
       if (m[3] && nch < 2) return { res: redirect('/i/' + slug + '/read', 307) };
       if (typeof pth === 'number')
         return { res: away(sh, T('offline:path', { s: slug })) };
+      // Its Contents put back, which each chunk of the paths keeps once
+      // (offline/pages.py lift_rail_bare): the whole book, nothing marked.
       var key = '/i/' + slug + (m[3] ? '/read/theme' : '/read');
-      return { chunk: pth[1], make: function (d) { return html(200, stored(sh, d[key])); } };
+      return { chunk: pth[1], make: function (d) { return html(200, stored(sh, d[key], put(d[key].b, '\u0000', d.rail))); } };
     }
     if ((m = /^\/appendix\/([^\/]+)$/.exec(path))) {
       var a = m[1];

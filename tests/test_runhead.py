@@ -158,7 +158,7 @@ class RunningHead(unittest.TestCase):
         show = JS[JS.index("function showHead(p) {"):JS.index("function hideHead() {")]
         self.assertIn("railMarkOf(p);", show)
         to = JS[JS.index("function toContents(p, k) {"):JS.index("// The place the address names")]
-        self.assertIn("railMarkOf(p || (contentsAt && document.getElementById(contentsAt.p)));", to)
+        self.assertIn("q = p || (contentsAt && document.getElementById(contentsAt.p));\n    railMarkOf(q);", to)
         of = JS[JS.index("function railMarkOf(p) {"):JS.index("  railMark();\n")]
         self.assertIn("var s = p && p.closest && p.closest('article.whole > section[id]');", of)
         self.assertIn("railMarkP = p;\n    railMarkAt = s;\n    railPut(s);", of)
@@ -166,6 +166,29 @@ class RunningHead(unittest.TestCase):
         self.assertIn("if (r && r.height && r.bottom > 0 && r.top < innerHeight) return;\n      railMarkP = null;", mark)
         self.assertLess(mark.index("railMarkP = null;"), mark.index("if (s === railMarkAt) return;"))
         self.assertIn("document.addEventListener('ub:swap', function () { railMarkAt = railMarkP = null; railMark(); });", JS)
+
+    def test_contents_with_no_paper_of_their_own_are_marked_from_the_paragraph(self):
+        # A reading path and an answer of Search by meaning have the whole
+        # book for Contents, nothing marked (GitHub issue 2, item 3,
+        # 2026-12-03): the reference marks the paragraph's paper and section
+        # as it opens them, and they are placed again once the paper's
+        # sections are in, as once a translation's titles are.  Nowhere else:
+        # a page of the text has its own marks.
+        to = JS[JS.index("function toContents(p, k) {"):JS.index("// The place the address names")]
+        self.assertIn("opened = q && railAt(rail, q);", to)
+        self.assertIn("if (drawn || opened) Promise.all([drawn, opened]).then(function () {", to)
+        at = JS[JS.index("function railAt(rail, p) {"):JS.index("  railMark();\n")]
+        self.assertIn("if (!m || !rail.closest('main.railed')) return null;", at)
+        self.assertIn("return railSecs(d).then(function () {", at)
+        # One asking for a paper's sections, whoever asks, the reader's
+        # chevron leaving for the paper where it fails, the head never.
+        self.assertIn("railSecs(d).catch(function () { if (a) location.href = a.href; });", JS)
+        self.assertEqual(JS.count("fetch('/rail/' + n + "), 1)
+        for page in ("path.html", "meaning.html"):
+            html = (ROOT / "ubsite" / "templates" / page).read_text()
+            self.assertIn("{{ rail(book(), none, none, none) }}", html, page)
+            self.assertRegex(html, r'<main class="[^"]*\brailed\b', page)
+            self.assertNotRegex(html, r'<main class="[^"]*\breader\b', page)
 
     def test_a_contents_link_is_told_by_the_address_the_rail_gave_it(self):
         # The Whole paper handler rewrites a link as it is clicked and leaves

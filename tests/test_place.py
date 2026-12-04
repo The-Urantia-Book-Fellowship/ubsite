@@ -90,7 +90,7 @@ class TheBar(unittest.TestCase):
         self.assertIn('<main class="reader">', get("/101:4")[2])
         self.assertIn('<main class="reader">', get("/101")[2])
         self.assertRegex(get("/part/1")[2], r'(?s)<main class="reader">.*<article class="partpage">')
-        self.assertIn('<main class="path"', get("/i/faith/read")[2])
+        self.assertIn('<main class="path railed"', get("/i/faith/read")[2])
         self.assertIn('<main class="cosmo"', get("/cosmology")[2])
 
     def test_the_place_is_the_browsers_own(self):

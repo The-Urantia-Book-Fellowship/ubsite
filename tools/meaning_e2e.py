@@ -37,7 +37,10 @@ off and no offline copy to offer.
 
   the running head: a tap on a passage's words names its paper and its author
   there, as a page of the text does (GitHub issue 2, item 6), and a new
-  answer takes the head away;
+  answer takes the head away; the Contents beside the answer, the whole
+  book with nothing marked, which the head's reference opens at the
+  paragraph's paper with its section marked, on a phone a step that Back
+  undoes, the paragraph where it stood and nothing asked again (item 3);
 
   the switches: Index and appendices off takes the entries beside the
   passages and the margin, and leaves the index's list, which Index and
@@ -150,6 +153,18 @@ def fresh(b, w=1280, h=900, settings=None):
     return ctx, pg
 
 
+# The Contents beside an answer: folded or shown, the page's classes, the
+# rows marked (a paper's and its section's links), the parts open, and the
+# first row marked, from the window's top and from the rail's.
+RAIL = """() => { const r = document.querySelector('.rail'), here = [...r.querySelectorAll('li.here')];
+    return { shown: r.classList.contains('shown'), main: document.querySelector('main').className,
+             here: here.map(li => li.querySelector(':scope > a, :scope > details > summary a').getAttribute('href')),
+             open: r.querySelectorAll('li.part > details[open]').length,
+             top: here.length ? here[0].getBoundingClientRect().top : null,
+             intop: here.length ? here[0].getBoundingClientRect().top - r.getBoundingClientRect().top : null,
+             rh: r.clientHeight }; }"""
+
+
 def at(q: str) -> str:
     return BASE + "/meaning#q=" + urllib.parse.quote(q, safe="")
 
@@ -163,6 +178,17 @@ def answered(pg, timeout=20000):
 # page's own font size, as the text's grid has it (CLAUDE.md trap 60).
 MEASURE = """() => { const m = document.querySelector('main.meaning'), d = document.createElement('div');
     d.style.width = 'var(--measure)'; m.appendChild(d); const w = Math.round(d.getBoundingClientRect().width); d.remove(); return w; }"""
+
+
+def text_track(ctx) -> int:
+    """How wide a section page's text stands in this context's window and
+    Width, beside its Contents and the index's margin: what an answer's
+    text track is too, beside the same Contents."""
+    pg = ctx.new_page()
+    pg.goto(BASE + "/101:4")
+    w = pg.evaluate("() => Math.round(document.querySelector('main.reader p.t[id]').getBoundingClientRect().width)")
+    pg.close()
+    return w
 
 
 def lead_then_q1(pg) -> dict:
@@ -233,7 +259,7 @@ def run() -> int:
         ok(s["lead"] and s["tries"] and not s["passages"] and not s["say"],
            "the page opens with what it is and its examples, and nothing asked")
         page = pg.evaluate("""() => { const h = document.querySelector('main.meaning h1').getBoundingClientRect();
-            return {inputs: document.querySelectorAll('main.meaning input, main.meaning form, main.meaning button').length,
+            return {inputs: document.querySelectorAll('main.meaning .railmain :is(input, form, button)').length,
                     h1: [Math.round(h.width), Math.round(h.height)],
                     tick: document.querySelector('.find .bym input').checked,
                     kept: localStorage.getItem('ub_bym'),
@@ -258,11 +284,14 @@ def run() -> int:
         want = ([f"In the index ({s['entries']})", "In the text (20)"] + ([f"In the study notes ({notes})"] if notes else [])
                 + [f"In the King James Version ({s['kjv']})"])
         ok(heads == want, f"each list says how many it holds: {heads}")
-        rows = pg.evaluate("""() => { const ls = [...document.querySelectorAll('.mnentries li')];
-            return {n: ls.length, tops: new Set(ls.map(l => Math.round(l.getBoundingClientRect().top))).size,
-                    lines: ls.map(l => Math.round(l.getBoundingClientRect().height / parseFloat(getComputedStyle(l).lineHeight)))}; }""")
-        ok(rows["n"] == rows["tops"] and all(n == 1 for n in rows["lines"]),
-           f"the index's entries one to a line, none wrapped on a desk ({rows['lines']})")
+        # One to a line, never run on in a row (DECISIONS.md, Search by
+        # meaning); one longer than the text's track wraps, as at 1280 px
+        # beside the Contents (GitHub issue 2, item 3).
+        rows = pg.evaluate("""() => { const ls = [...document.querySelectorAll('.mnentries li')].map(l => l.getBoundingClientRect());
+            return {n: ls.length, rows: ls.filter((r, i) => !i || r.top >= ls[i - 1].bottom - 1).length,
+                    lines: ls.map(r => Math.round(r.height))}; }""")
+        ok(rows["n"] >= 3 and rows["n"] == rows["rows"],
+           f"the index's entries one to a line, each under the one before ({rows['n']} entries, {rows['rows']} rows, heights {rows['lines']})")
         ok(len(set(s["ids"])) == len(s["ids"]), "no paragraph twice")
         ok(not s["lead"] and not s["tries"] and not s["say"], "what the page is and its examples make way for the answer")
         ok(pg.evaluate("() => !!document.querySelector('.mnlist p.t .jesus, .mnlist p.t .num')"),
@@ -446,6 +475,41 @@ def run() -> int:
                f"a tap on a passage of Paper {x['pn']} names it and its author in the running head: {got}")
             pg.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
             pg.wait_for_timeout(200)
+        # The Contents (GitHub issue 2, item 3, 2026-12-03): the whole book,
+        # nothing marked, until the head's reference opens them at the
+        # paragraph's paper with its section marked; Back puts the paragraph
+        # back where it stood and asks nothing again, and Forward opens them
+        # again.
+        posts = []
+        pg.on("request", lambda r: posts.append(r.url) if r.method == "POST" else None)
+        r = pg.evaluate(RAIL)
+        ok(r["here"] == [] and r["open"] == 0 and not r["shown"] and "reader" not in r["main"].split(),
+           f"the Contents are the whole book, folded, every part shut, nothing marked, and the page no reader's: {r}")
+        para = pg.locator(".mnp").nth(two[-1]["i"]).locator("p.t[id]").first
+        pid = para.get_attribute("id")
+        want = ["/" + pid.split(":")[0], "/" + pid.split(".")[0]]
+        para.scroll_into_view_if_needed()
+        box = para.bounding_box()
+        pg.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        pg.wait_for_timeout(300)
+        top0 = pg.evaluate("i => document.getElementById(i).getBoundingClientRect().top", pid)
+        pg.tap(".runhead .ref")
+        pg.wait_for_function("document.querySelectorAll('.rail li.here').length === 2")
+        pg.wait_for_timeout(200)
+        r = pg.evaluate(RAIL)
+        ok(r["shown"] and r["here"] == want and abs(r["top"] - 780 / 6) < 40,
+           f"the head's reference opens them at {pid}'s paper, its section marked, a sixth of the way down: {r['here']}, {r['top']:.0f} px")
+        pg.go_back()
+        pg.wait_for_timeout(300)
+        top1 = pg.evaluate("i => document.getElementById(i).getBoundingClientRect().top", pid)
+        ok(not pg.evaluate(RAIL)["shown"] and abs(top1 - top0) < 3 and not posts,
+           f"Back folds them and puts the paragraph back where it stood, asking nothing: {top1:.0f} px for {top0:.0f}, {posts}")
+        pg.go_forward()
+        pg.wait_for_timeout(300)
+        r = pg.evaluate(RAIL)
+        ok(r["shown"] and r["here"] == want and not posts, f"Forward opens them again at the paper: {r['here']}")
+        pg.go_back()
+        pg.wait_for_timeout(300)
         pg.locator(".mnp p.t[id]").first.scroll_into_view_if_needed()
         box = pg.locator(".mnp p.t[id]").first.bounding_box()
         pg.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
@@ -458,33 +522,52 @@ def run() -> int:
         ok(pg.evaluate("() => document.querySelector('.runhead').hidden") and not pg.errors,
            f"a new answer takes the head away with the paragraph it named {pg.errors}")
         ctx.close()
+        # On a desk the rail beside the answer scrolls to the paper.
+        ctx, pg = fresh(b)
+        pg.goto(at(Q1))
+        answered(pg)
+        para = pg.locator(".mnp p.t[id]").nth(4)
+        pid = para.get_attribute("id")
+        para.scroll_into_view_if_needed()
+        para.click()
+        pg.wait_for_timeout(600)
+        pg.click(".runhead .ref")
+        pg.wait_for_function("document.querySelectorAll('.rail li.here').length === 2")
+        pg.wait_for_timeout(200)
+        r = pg.evaluate(RAIL)
+        ok(r["here"] == ["/" + pid.split(":")[0], "/" + pid.split(".")[0]] and abs(r["intop"] - r["rh"] / 6) < 40 and not pg.errors,
+           f"on a desk the reference scrolls the Contents beside the answer to {pid}'s paper, its section marked: {r['here']}, {r['intop']:.0f} px of {r['rh']}")
+        ctx.close()
 
         print("the lists' width")
-        for width, want in (("full", "the whole page"), ("measure", "the measure")):
+        # Beside the Contents (GitHub issue 2, item 3) the passages' text is
+        # as wide as a section page's in the same window and Width: at 1280
+        # px narrower than the measure, Full or Measured, as there.
+        for width, want in (("full", "past the measure"), ("measure", "at the measure")):
             for mw in (1280, 1920):
                 ctx, pg = fresh(b, mw, 900, settings={"width": width})
+                sec = text_track(ctx)
                 lead = lead_then_q1(pg)
                 o = pg.evaluate("""() => { const w = s => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().width) : 0; };
-                    return {main: w('main.meaning') - 2 * parseFloat(getComputedStyle(document.querySelector('main.meaning')).paddingLeft),
+                    return {main: w('main.meaning .railmain'),
                             grid: w('.mnp .grid'), text: w('.mnp p.t'), kjv: w('.mnbible .hits'), ix: w('.mnentries'),
                             wide: document.documentElement.scrollWidth - document.documentElement.clientWidth}; }""")
-                o["measure"] = pg.evaluate(MEASURE)
-                same = abs(o["kjv"] - o["text"]) <= 2 and abs(o["ix"] - o["text"]) <= 2 and o["wide"] <= 0
-                if width == "full":
-                    ok(same and o["kjv"] > o["measure"] + 50, f"Width Full, {mw} px: the lists as wide as the passages' text, past the measure ({o})")
-                else:
-                    ok(same and abs(o["kjv"] - o["measure"]) <= 2, f"Width Measured, {mw} px: the lists at {want}, as the text is ({o})")
+                o["measure"], o["section"] = pg.evaluate(MEASURE), sec
+                same = abs(o["kjv"] - o["text"]) <= 2 and abs(o["ix"] - o["text"]) <= 2 and o["wide"] <= 0 and abs(o["text"] - sec) <= 2
+                if mw == 1920:
+                    same = same and (o["kjv"] > o["measure"] + 50 if width == "full" else abs(o["kjv"] - o["measure"]) <= 2)
+                ok(same, f"Width {'Full' if width == 'full' else 'Measured'}, {mw} px: the lists as wide as the passages' text, as a section page's"
+                         + (f", {want}" if mw == 1920 else "") + f" ({o})")
                 ok(abs(lead["lead"] - o["text"]) <= 2 and abs(lead["tries"] - o["text"]) <= 2,
                    f"and before a question what the page is and its examples as wide as the passages' text ({lead}, the text {o['text']})")
                 ctx.close()
         ctx, pg = fresh(b, 1920, 900, settings={"width": "full", "margin": "off"})
         lead = lead_then_q1(pg)
         o = pg.evaluate("""() => { const w = s => Math.round(document.querySelector(s).getBoundingClientRect().width);
-            return {main: Math.round(w('main.meaning') - 2 * parseFloat(getComputedStyle(document.querySelector('main.meaning')).paddingLeft)),
-                    text: w('.mnp p.t'), kjv: w('.mnbible .hits'), ix: w('.mnentries')}; }""")
+            return {main: w('main.meaning .railmain'), text: w('.mnp p.t'), kjv: w('.mnbible .hits'), ix: w('.mnentries')}; }""")
         ok(abs(o["kjv"] - o["text"]) <= 2 and abs(o["ix"] - o["text"]) <= 2 and abs(o["text"] - o["main"]) <= 2
            and abs(lead["lead"] - o["main"]) <= 2,
-           f"Width Full with the index folded: the passages, the lists, and before a question what the page is, the whole page ({o}, {lead})")
+           f"Width Full with the index folded: the passages, the lists, and before a question what the page is, all but the Contents ({o}, {lead})")
         ctx.close()
         ctx, pg = fresh(b, 390, 844, settings={"width": "full"})
         lead = lead_then_q1(pg)
@@ -541,6 +624,7 @@ def run() -> int:
 
         print("the network taken away, and a question too long")
         ctx, pg = fresh(b)
+        track = text_track(ctx)
         pg.goto(BASE + "/meaning")
         pg.wait_for_function("() => window.ubMeaning")
         ctx.set_offline(True)
@@ -550,7 +634,7 @@ def run() -> int:
         s = pg.evaluate(STATE)
         ok("needs the network" in s["say"] and not s["passages"], "offline the page says Search by meaning needs the network")
         say = pg.evaluate("() => Math.round(document.querySelector('.mnsay').getBoundingClientRect().width)")
-        ok(abs(say - pg.evaluate(MEASURE)) <= 2, f"in the text's track, Measured the measure ({say} px)")
+        ok(abs(say - track) <= 2, f"in the text's track, as wide as a section page's text ({say} px)")
         ctx.set_offline(False)
         pg.locator(HBOX).press("Enter")
         answered(pg)

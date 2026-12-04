@@ -1221,6 +1221,24 @@ x-ru { font-synthesis: small-caps; }
   :root[data-rail="folded"] .railtr { display: none; }
   :root[data-rail="folded"] .railfold::before { transform: rotate(-45deg); margin: 0 0 .1em; }
 }
+/* The Contents beside a reading path and an answer of Search by meaning
+   (path.html, meaning.html; Tigran, GitHub issue 2, item 3, 2026-12-03),
+   laid out as beside the text (.reader, above), the page itself in
+   .railmain, the second track: the rail's track, folded away to nothing, and
+   on a phone the rail a block at the top, folded to its line, by the rules
+   for .rail alone.  Not .reader, whose rules are a page of the text's.  The
+   frame, .path's or .meaning's, grows by the rail and its gap, --railw, so
+   that what was there keeps its width. */
+main.railed { display: grid; grid-template-columns: 16rem minmax(0, 1fr); column-gap: 2.4rem; --railw: 18.4rem; }
+main.railed > .railmain { min-width: 0; }
+@media (min-width: 62.01rem) {
+  :root[data-width="full"] main.railed { grid-template-columns: clamp(16rem, 20vw, 24rem) minmax(0, 1fr); }
+  :root[data-rail="folded"] main.railed { grid-template-columns: 0 minmax(0, 1fr); --railw: 2.4rem; }
+  :root[data-rail="folded"][data-width="full"] main.railed { column-gap: calc(2.25 * var(--r0) - 1.2rem); }
+}
+@media (max-width: 62rem) {
+  main.railed { grid-template-columns: minmax(0, 1fr); column-gap: 0; --railw: 0rem; }
+}
 /* The index folded away: the margin and what stands with it are gone, and the
    text takes their room but for 2rem kept at its right, where the chevron
    stands, pointing back the way the index went, level with the header's last
@@ -1241,7 +1259,7 @@ x-ru { font-synthesis: small-caps; }
          max-width: calc(var(--textw, var(--measure)) + 22.8rem); }
   :root:is([data-margin="off"], [data-index="off"])[data-rail="folded"]:not([data-width="full"])
        .reader:has(> article > .marginhead) { max-width: calc(var(--textw, var(--measure)) + 6.8rem); }
-  :root[data-margin="off"] .path { max-width: calc(var(--measure) + 2rem + 2.4rem);
+  :root[data-margin="off"] .path { max-width: calc(var(--measure) + 2rem + 2.4rem + var(--railw, 0rem));
                                    padding-right: 3.2rem; }
   :root[data-margin="off"][data-width="full"] .path { max-width: none; padding-right: calc(2 * var(--r0)); }
   /* Full, the margins left beside the text where the rail and the index fold
@@ -2970,7 +2988,7 @@ a.cit:hover { color: var(--link); text-decoration: underline; }
    the reader's own (p.t, .num, .verse), so every Setting holds for them; each
    stands in a row with what brings it in beside it, in the margin's column on
    a wide screen and above it on a phone. */
-.path { max-width: calc(var(--measure) + 2rem + 26ch + 2.4rem); margin: 0 auto;
+.path { max-width: calc(var(--measure) + 2rem + 26ch + 2.4rem + var(--railw, 0rem)); margin: 0 auto;
         padding: 2rem 1.2rem 0; }
 .path .row, details.gap > summary, button.foldup {
         display: grid; grid-template-columns: minmax(0, var(--measure)) minmax(0, 26ch); gap: 0 2rem; }
@@ -3307,8 +3325,8 @@ main.prose.charts { max-width: 92ch; }
    stands in the text's track, as wide as the passages' text.  What stands around the text is sized in em, of the
    text, which grows with the window (Tigran, 2026-11-22).  Every class begins
    with mn (CLAUDE.md trap 58). */
-main.prose.meaning { max-width: calc(var(--measure) + 2rem + 26ch + 2.4rem); padding: 2rem 1.2rem 0; }
-.meaning > noscript { max-width: var(--measure); }
+main.prose.meaning { max-width: calc(var(--measure) + 2rem + 26ch + 2.4rem + var(--railw, 0rem)); padding: 2rem 1.2rem 0; }
+.meaning .railmain > noscript { max-width: var(--measure); }
 /* The page's title, for a screen reader alone: the page has no title or box
    of its own to see, the header's box being the one it asks in (Tigran,
    2026-12-02, GitHub issue 2: "that enormous title"). */

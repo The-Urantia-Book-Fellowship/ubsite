@@ -356,6 +356,24 @@ class Pages(unittest.TestCase):
             rails.add(rail)
         self.assertEqual(len(rails), 1)
 
+    def test_a_paths_rail_is_every_paths_and_marks_nothing(self):
+        # A reading path's Contents (GitHub issue 2, item 3): the whole book
+        # with nothing marked, the same on every path, kept once in each chunk
+        # of the paths and put back in the NUL (offline-core.js).
+        from offline import pages, site
+        rail = None
+        for path in ("/i/humor/read", "/i/humor/read/theme", "/i/prayer/read"):
+            text = site.get(path).text
+            sh, rec = pages.cut(text)
+            body, rail = pages.lift_rail_bare(rec["b"], path, rail)
+            self.assertEqual(body.count(pages.RAIL), 1, path)
+            self.assertEqual(pages.compose(sh, {**rec, "b": body.replace(pages.RAIL, rail, 1)}, rec.pop("q")), text, path)
+        with self.assertRaises(pages.Shape):
+            pages.lift_rail_bare(body.replace(pages.RAIL, rail.replace('<li class="lazy">', '<li class="lazy here">', 1)), "/x", rail)
+        with self.assertRaises(pages.Shape):
+            sh, rec = pages.cut(site.get("/101:4").text)
+            pages.lift_rail_bare(rec["b"], "/101:4", None)
+
     def test_a_whole_paper_is_its_sections_pieces_in_their_holes(self):
         # The whole paper's page is kept as its own text with a hole for each
         # section's, filled from the section's own page (pages.holes,

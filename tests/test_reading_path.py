@@ -78,6 +78,23 @@ class ReadingPath(unittest.TestCase):
                 self.assertEqual(attrs, want, f"{slug}, paper {n}")
         self.assertIn('<p class="rh-paper" data-pt="Foreword" data-pa="Divine Counselor">', body)
 
+    def test_the_contents_are_the_whole_book_with_nothing_marked(self):
+        """The Contents on a path (GitHub issue 2, item 3, 2026-12-03): the
+        whole book, every part shut and nothing marked, the same on every
+        path, which the running head's reference marks at the paragraph's
+        paper (ub.js railAt); the page never main.reader, which would keep
+        the reading place and set listen.js going."""
+        rails = set()
+        for url in ("/i/humor/read", "/i/humor/read/theme", "/i/prayer/read"):
+            _, _, body = get(url)
+            self.assertIn('<main class="path railed"', body, url)
+            self.assertEqual(body.count('<nav class="rail"'), 1, url)
+            rail = body[body.index('<nav class="rail"'):body.index("</nav>", body.index('<nav class="rail"'))]
+            self.assertNotRegex(rail, r'class="[^"]*\bhere\b', url)
+            self.assertNotIn("<details open", rail, url)
+            rails.add(rail)
+        self.assertEqual(len(rails), 1, "every path has the same Contents")
+
     def test_a_fold_holds_what_a_section_leaves_out(self):
         status, _, body = get("/i/prayer/read")
         folds = re.findall(r'<details class="gap">(.*?)</details>', body, re.S)

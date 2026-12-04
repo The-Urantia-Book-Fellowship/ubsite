@@ -140,6 +140,23 @@ def lift_rail_whole(body: str, paper: int, rail: str) -> str:
     return body[:m.start()] + RAIL + body[m.end():]
 
 
+def lift_rail_bare(body: str, path: str, rail: str | None) -> tuple[str, str]:
+    """(a reading path's body with a NUL where its rail was, the rail).  A
+    path's Contents are the whole book with every part shut and nothing marked
+    (templates/path.html; GitHub issue 2, item 3, 2026-12-03), the same on
+    every path, `rail` once one has been lifted, so each chunk of the paths
+    keeps them once."""
+    found = list(RE_RAIL.finditer(body))
+    if len(found) != 1:
+        raise Shape(f"{path} has {len(found)} rails")
+    m = found[0]
+    if rail is not None and m.group(0) != rail:
+        raise Shape(f"{path}'s rail differs from the first path's")
+    if re.search(r'class="[^"]*\bhere\b', m.group(0)) or "<details open" in m.group(0):
+        raise Shape(f"{path}'s rail marks a place or opens a part")
+    return body[:m.start()] + RAIL + body[m.end():], m.group(0)
+
+
 def inner(body: str, paper: int, sec: int) -> tuple[int, int]:
     """Where section paper:sec's text stands in a body (templates/_text.html
     textof): the inner of its <section id>, from the end of the open tag to
@@ -402,25 +419,30 @@ def build(con: sqlite3.Connection) -> tuple[dict, dict, dict, dict]:
     # The reading paths, each headword's in both its orders, a letter's in
     # chunks of about PATHS in the index's order.  The shell names each one's
     # chunk, so a path that grows moves only its own letter's chunks.
+    # Each page's Contents are lifted out (lift_rail_bare), and each chunk
+    # keeps them once, under "rail", which is no address.
     where: dict[str, list] = {}
+    prail = None
     for letter in u["letters"]:
         mine = [s for s in by_letter.get(letter, []) if s in u["paths"]]
         addrs = [(s, f"/i/{s}/read") for s in mine]
         addrs += [(s, f"/i/{s}/read/theme") for s in mine if u["paths"][s] >= 2]
         got: dict[str, dict] = {}
         for (s, path), pg in zip(addrs, site.get_many([(p, "") for _, p in addrs])):
-            got.setdefault(s, {})[path] = own(path, pg)
+            rec = own(path, pg)
+            rec["b"], prail = lift_rail_bare(rec["b"], path, prail)
+            got.setdefault(s, {})[path] = rec
         k, size, name = 0, 0, None
         for s in mine:
             n = sum(len(r["t"]) + len(r["h"]) + len(r["b"]) + len(r["s"]) for r in got[s].values())
             if n > PATHS:
-                chunks[f"read-{s}"] = got[s]
+                chunks[f"read-{s}"] = {**got[s], "rail": prail}
                 where[s] = [u["paths"][s], f"read-{s}"]
                 continue
             if name is None or size + n > PATHS:
                 name, size = f"read-{letter}-{k}", 0
                 k += 1
-                chunks[name] = {}
+                chunks[name] = {"rail": prail}
             chunks[name].update(got[s])
             size += n
             where[s] = [u["paths"][s], name]

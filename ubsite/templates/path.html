@@ -1,6 +1,7 @@
 {% extends "base.html" %}{% from "_para.html" import para %}
 {% from "_fold.html" import indexfold, afold %}
 {% from "_text.html" import paperdata %}
+{% from "_rail.html" import rail %}
 {% set title = tr('{h} — read through, by theme' if by == 'theme' else '{h} — read through', h=root.headword) %}
 {#- What brings a paragraph, or a whole section or paper, onto the page: this
     headword's entries citing it, each named from where it stands and linking
@@ -42,7 +43,18 @@
 {%- endif %}
 {%- endmacro %}
 {% block body %}
-<main class="path" style="--refw: {{ refw }}">
+{#- The Contents beside the path, as beside the text (Tigran, GitHub issue 2,
+    item 3, 2026-12-03, of the running head's reference, which had no
+    Contents to open here): the whole book, every part closed and nothing
+    marked, the paragraphs being of many papers; the head's reference opens
+    them at its paragraph's paper with its section marked (ub.js
+    toContents).  The path itself in .railmain, the grid's second track
+    (ub.css main.railed), never .reader, whose rules are a page of the
+    text's.  The offline copy keeps the Contents once to a chunk of paths
+    (offline/pages.py lift_rail_bare). #}
+<main class="path railed" style="--refw: {{ refw }}">
+  {{ rail(book(), none, none, none) }}
+  <div class="railmain">
   {{ indexfold() }}
   <header class="pathtop">
     <p class="kicker">{{ t('Read through') }}</p>
@@ -100,5 +112,6 @@
     {%- endif %}
   </section>
   {%- endif %}
+  </div>
 </main>
 {% endblock %}

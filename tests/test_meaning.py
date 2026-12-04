@@ -308,14 +308,23 @@ class Page(unittest.TestCase):
         from test_appendix_pages import get
         st, _, body = get("/meaning", raw=True)
         self.assertEqual(st, 200)
-        self.assertIn('<main class="prose meaning"', body)
+        self.assertIn('<main class="prose meaning railed"', body)
+        # The Contents first, the whole book with nothing marked and every
+        # part shut, which the running head's reference marks (GitHub issue
+        # 2, item 3, 2026-12-03); never main.reader, which would make the
+        # page a page of the text to ub.js and listen.js.
+        main = body[body.index('<main class="prose meaning railed"'):body.index("</main>")]
+        rail = main[main.index('<nav class="rail"'):main.index("</nav>")]
+        self.assertEqual(body.count('<nav class="rail"'), 1)
+        self.assertNotRegex(rail, r'class="[^"]*\bhere\b')
+        self.assertNotIn("<details open", rail)
         # No box of its own, nor a title to see (Tigran, 2026-12-02, GitHub
         # issue 2): the header's box asks, and the script holds a question to
         # the length the page names.
-        main = body[body.index('<main class="prose meaning"'):body.index("</main>")]
+        self.assertIn('data-most="%d"' % meaning.QUESTION, main[:main.index(">")])
+        main = main[main.index('<div class="railmain">'):]
         self.assertNotIn("<form", main)
         self.assertNotIn("<input", main)
-        self.assertIn('data-most="%d"' % meaning.QUESTION, main)
         self.assertRegex(main, r'<h1 class="mnh1">')
         self.assertRegex(body, r'<script src="/static/meaning\.js\?v=[0-9a-f]+" defer>')
         self.assertIn("Поиск по смыслу", body)
