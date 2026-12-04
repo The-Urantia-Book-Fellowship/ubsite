@@ -100,6 +100,8 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Changed
 
+- On a wide screen the search box at the top of the page is wider, up to nearly twice what it was, where the line has room, so that a question by meaning can be read whole as you type it.
+- The running head, which a tap on the text brings, has the search box on its second line, so that you can search again, or put another question by meaning, without going back to the top of the page; on a page of search results a tap away from the links brings it too.
 - An answer of Search by meaning and a reading path have the Contents, as a page of the text has them, and the reference in the running head opens them at the paragraph's paper with its section marked, where it only hid the head.
 - A tap on a passage of Search by meaning brings the running head with its paper and that paper's author in the middle, as on a page of the text, where it had nothing there; and on a reading path the head names the paper and its author in the same words, where it showed the paper as a link with no author.
 - Help, What's new? and About have moved from the ? at the header's corner to the foot of Settings, under the gear, and Help is also linked from the foot of the home page. On a phone the header has a control fewer to fit beside the name.

@@ -218,8 +218,13 @@ a:hover { text-decoration-thickness: 2px; }
 /* The search box is the first thing a visitor should find, so it is a field
    of its own tone with a magnifier, not a hairline on the paper (2026-10-09:
    it blended into the background).  --field is a token per theme: blue mixed
-   into the warm paper in oklch passes through green on the way. */
-.find { flex: 1 1 14rem; max-width: 26rem; position: relative; }
+   into the warm paper in oklch passes through green on the way.  It takes
+   the line's room up to 48rem, the running head's box's (.runhead > .find):
+   26rem until 2026-12-04, when Tigran, having seen a question by meaning
+   cut to its first words in both, asked for the header's "the same width,
+   when there is enough space".  What it grows into is room the line has
+   over: it wraps as before, by its basis. */
+.find { flex: 1 1 14rem; max-width: 48rem; position: relative; }
 .find input { width: 100%; font: inherit; font-size: 1rem; padding: .38rem .9rem .38rem 2.1rem;
   background: var(--field); color: inherit;
   border: 1px solid var(--field-edge); border-radius: 999px; }
@@ -1957,6 +1962,20 @@ p.t.now, .papertop :is(h1, h2).now, .rt.now, header:is(.ch, .fhd).now { backgrou
 .runhead .set svg { width: 1.2rem; height: 1.2rem; }
 .runhead .home { display: block; padding: .3rem; line-height: 0; }
 .runhead .home .logo { width: 1.2rem; height: 1.2rem; display: block; }
+/* The search box on the head's second line, wherever the head comes (ub.js
+   buildHead; Tigran, GitHub issue 2, item 5, 2026-12-03): the header's own
+   form, across the three tracks, centred, the whole width on a phone and on
+   a desk 48rem at most, about the text's column at Measured on a wide
+   screen, as the header's is where its line has room (.find); both were
+   26rem, which held a question by meaning to its first words (Tigran,
+   2026-12-04: "why so narrow on the desktop, where there is plenty of
+   space?").  On the ordinary search's results the
+   head names no paragraph (ub.js showHead), and the reference keeps its
+   room unseen, so that the middle stays the middle.  At the page's leading,
+   as the header's is, which its box takes with the font (.find input). */
+.runhead > .find { grid-column: 1 / -1; justify-self: center; width: 100%; max-width: 48rem; margin-top: .15rem;
+  line-height: var(--line); }
+.runhead.noref .ref { visibility: hidden; }
 @media (hover: hover) { .runhead :is(.ref, .set):hover { color: var(--ink); } }
 @media (max-width: 40rem) { .runhead { font-size: .9rem; } .runhead .pn { font-size: .7rem; } }
 /* A tap on the text means the head: no double-tap zoom on it, or the tap

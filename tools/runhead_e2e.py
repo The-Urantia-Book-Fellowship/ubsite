@@ -23,6 +23,7 @@ test_runhead.py holds the static facts.
 
 from __future__ import annotations
 
+import json
 import os
 import pathlib
 import subprocess
@@ -1013,6 +1014,114 @@ def run() -> int:
         q.wait_for_timeout(600)
         ok(q.evaluate(FULL) == [False, "false", "1"], "a mouse's click does not bring it back")
         c.close()
+
+        # The search box on the head's second line, wherever the head comes
+        # (GitHub issue 2, item 5): the header's own, its words and its tick,
+        # kept up while it is used, the keyboard's coming too; on the search's
+        # results the head comes for it alone.
+        print("The search box in the head")
+        BOX = """() => { const h = document.querySelector('.runhead'), f = h && !h.hidden && h.querySelector('form.find');
+            if (!f) return null;
+            const i = f.querySelector('input[name="q"]'), hb = document.querySelector('header.top form.find input[name="q"]'),
+                  a = f.querySelector('.bym'), r = a.getBoundingClientRect(), b = i.getBoundingClientRect(), t = a.querySelector('input').getBoundingClientRect(),
+                  e = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2);
+            return { val: i.value, tick: a.querySelector('input').checked, holder: i.getAttribute('placeholder'), keys: i.getAttribute('aria-keyshortcuts'),
+                     title: i.getAttribute('title'), h: Math.round(b.height), hh: Math.round(hb.getBoundingClientRect().height),
+                     in: r.left >= b.left && r.right <= b.right + .5 && r.top >= b.top - .5 && r.bottom <= b.bottom + .5,
+                     under: e === a.querySelector('input'), room: Math.round(r.left - b.left - parseFloat(getComputedStyle(i).paddingLeft)),
+                     ref: getComputedStyle(h.querySelector('.ref')).visibility, mid: h.querySelector('.mid').textContent,
+                     inside: b.left >= -.5 && b.right <= innerWidth + .5,
+                     wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }; }"""
+        c = b.new_context(has_touch=True, is_mobile=True, viewport={"width": 390, "height": 844}, device_scale_factor=2)
+        c.add_init_script("try { localStorage.setItem('ub_tour', 'seen'); } catch (e) {}")
+        q = c.new_page()
+        q.on("pageerror", lambda e: errors.append(str(e)))
+        q.goto(BASE + "/101:4")
+        q.tap("[id='101:4.3']")
+        settle(q)
+        x = q.evaluate(BOX)
+        ok(x and x["val"] == "" and not x["tick"] and "citation" in x["holder"] and x["h"] == x["hh"],
+           "a tap on a paragraph brings the head with the search box under it, the header's, as tall: %s" % x)
+        ok(x and x["keys"] is None and x["title"] == "Search", "Ctrl+X stays the header's: the head's box names no keys")
+        q.tap(".runhead form.find input[name='q']")
+        settle(q)
+        q.set_viewport_size({"width": 390, "height": 480})
+        settle(q)
+        ok(shown(q) and q.evaluate("document.activeElement === document.querySelector('.runhead form.find input[name=q]')"),
+           "a tap in the box keeps the head, and the keyboard coming up, the window shorter, keeps it too")
+        q.evaluate("scrollBy(0, 300)")
+        settle(q)
+        ok(shown(q), "so does the page moving under it while the box has the keys")
+        q.keyboard.type("Thought Adjuster")
+        q.keyboard.press("Enter")
+        q.wait_for_url(lambda u: "/search?q=Thought+Adjuster" in u)
+        q.set_viewport_size({"width": 390, "height": 844})
+        ok(True, "Enter in it is the ordinary search, where the tick is off")
+        q.locator("main.results h1").tap()
+        settle(q)
+        x = q.evaluate(BOX)
+        ok(x and x["val"] == "Thought Adjuster" and x["ref"] == "hidden" and x["mid"] == "" and not named(q),
+           "on the search's results a tap away from the links brings the head with the box, the words searched for in it, and no reference: %s" % x)
+        q.locator("main.results h1").tap()
+        settle(q)
+        ok(not shown(q), "and a second tap takes it away")
+        q.locator("main.results h1").tap()
+        settle(q)
+        q.tap(".runhead form.find .bym")
+        settle(q)
+        ok(q.evaluate("[...document.querySelectorAll('form.find .bym input')].map(x => x.checked)") == [True, True]
+           and q.evaluate("localStorage.getItem('ub_bym')") == "1" and "question" in (q.evaluate(BOX) or {}).get("holder", ""),
+           "By meaning ticked in the head is ticked in the header too, and kept, and the box says it takes a question")
+        q.keyboard.press("Enter")
+        q.wait_for_url(lambda u: "/meaning#q=Thought%20Adjuster" in u)
+        ok(q.evaluate("document.querySelector('header.top form.find .bym input').checked"), "Enter in it then asks by meaning")
+        q.evaluate("localStorage.removeItem('ub_bym')")
+        c.close()
+        # The box in the narrowest windows, at every Interface text size, in
+        # both languages: the tick inside it and under the finger, and room
+        # to type in (CLAUDE.md traps 68 and 100).
+        for lang in ("en", "ru"):
+            for w in (320, 390):
+                for size in ("90", "100", "112.5", "125"):
+                    c = b.new_context(has_touch=True, is_mobile=True, viewport={"width": w, "height": 800}, device_scale_factor=2)
+                    c.add_init_script("try { localStorage.setItem('ub_tour', 'seen'); localStorage.setItem('ub_settings', %s); } catch (e) {}"
+                                      % json.dumps(json.dumps({"lang": lang, "uisize": size})))
+                    q = c.new_page()
+                    q.on("pageerror", lambda e: errors.append(str(e)))
+                    q.goto(BASE + "/1:0")
+                    q.wait_for_timeout(150)
+                    q.tap("[id='1:0.2']")
+                    settle(q)
+                    x = q.evaluate(BOX) or {}
+                    good = x.get("in") and x.get("under") and x.get("inside") and x.get("wide", 1) <= 0 and x.get("room", 0) >= 70
+                    ok(good, f"{lang} {w} px, {size}%: the head's box inside the window, its tick inside it and under the finger, "
+                             f"{x.get('room')} px to type in" + ("" if good else f" ({x})"))
+                    c.close()
+        # On a desk the box is 48rem, centred under the paper's name, and so
+        # is the header's where its line has room, both 26rem until then; a
+        # question by meaning fits in them whole (Tigran, 2026-12-04: "why so
+        # narrow on the desktop, where there is plenty of space?", and of the
+        # header's, "the same width, when there is enough space").
+        LONG = "Что происходит с человеком сразу после смерти?"
+        for w in (1280, 1920):
+            c = b.new_context(viewport={"width": w, "height": 900})
+            c.add_init_script("try { localStorage.setItem('ub_tour', 'seen'); localStorage.setItem('ub_bym', '1'); } catch (e) {}")
+            q = c.new_page()
+            q.on("pageerror", lambda e: errors.append(str(e)))
+            q.goto(BASE + "/103:5")
+            q.wait_for_timeout(150)
+            q.locator("header.top form.find input[name='q']").fill(LONG)
+            q.locator("[id='103:5.7']").click()
+            q.wait_for_timeout(500)         # a mouse's click waits out a double-click's (ub.js DBL)
+            x = q.evaluate("""() => { const f = document.querySelector('.runhead:not([hidden]) form.find'), i = f && f.querySelector('input[name="q"]');
+                if (!i) return null;
+                const r = f.getBoundingClientRect(), hb = document.querySelector('header.top form.find').getBoundingClientRect(),
+                      rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+                return { w: Math.round(r.width), rem48: Math.round(48 * rem), hw: Math.round(hb.width), off: Math.round((r.left + r.right) / 2 - innerWidth / 2),
+                         val: i.value, whole: i.scrollWidth <= i.clientWidth }; }""")
+            good = x and x["w"] == x["rem48"] == x["hw"] and abs(x["off"]) <= 1 and x["val"] == LONG and x["whole"]
+            ok(good, f"{w} px: the head's box 48rem wide, as the header's is, centred, the question whole in it: {x}")
+            c.close()
 
         ok(not errors, "no script error: " + "; ".join(errors))
         b.close()

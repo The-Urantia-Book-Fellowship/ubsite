@@ -200,7 +200,11 @@
     <p>{{ t('help:moving:swipe') }}</p>
     <p>{{ t('help:moving:5') }}</p>
     <div class="eg">
-      <div class="runhead" role="region" {{ ta('aria-label', 'Running head') }}><span class="ref">{{ eg_text.p.ref }}</span><div class="mid"><p class="pn"><b>Paper {{ eg.section.paper_n }}</b><span class="tt">{{ paper.title }}</span></p><p class="au">{{ paper.author }}</p></div><span class="ctl"><span class="set">{{ gear_svg() }}</span><a class="home" href="/" {{ ta('aria-label', 'Home') }}>{{ mark }}</a></span></div>
+      <div class="runhead" role="region" {{ ta('aria-label', 'Running head') }}><span class="ref">{{ eg_text.p.ref }}</span><div class="mid"><p class="pn"><b>Paper {{ eg.section.paper_n }}</b><span class="tt">{{ paper.title }}</span></p><p class="au">{{ paper.author }}</p></div><span class="ctl"><span class="set">{{ gear_svg() }}</span><a class="home" href="/" {{ ta('aria-label', 'Home') }}>{{ mark }}</a></span>
+        {#- Its second line, the header's search box as ub.js buildHead clones
+            it (GitHub issue 2, item 5), and a box that searches, as the one
+            above is. #}
+        <form class="find" action="/search" role="search"><input name="q" {{ ta('aria-label', 'Search') }} {{ ta('title', 'Search') }} {{ ta('placeholder', 'a word, or a citation like 1:4.2') }} autocomplete="off"><button type="button" class="findgo" {{ ta('aria-label', 'Search') }} {{ ta('title', 'Search') }}>{{ glass_svg() }}</button><label class="bym" {{ ta('title', 'find:bym') }} hidden><input type="checkbox"><span>{{ t('By meaning') }}</span></label></form></div>
       <p class="cap">{{ t('help:moving:cap') }}</p>
     </div>
     {{ showme('runhead') }}

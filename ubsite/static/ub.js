@@ -3783,7 +3783,7 @@
   // search, and since the browser clears the selection before the tap's
   // click, it is read at pointerdown (selDown, above).  Built here from what
   // the page carries, on <body>, which listen.js never swaps.
-  var head = null, headP = null, headAt = 0, headSlack = 56;
+  var head = null, headP = null, headAt = 0, headSlack = 56, headW = 0;
   function clampY() {
     return Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight));
   }
@@ -3905,7 +3905,8 @@
              title: at.dataset.pt, author: at.dataset.pa || '' };
   }
   function buildHead() {
-    var ref, ctl, home, btn, logo = document.querySelector('.brand .logo');
+    var ref, ctl, home, btn, logo = document.querySelector('.brand .logo'),
+        hf = document.querySelector('header.top form.find'), find, box;
     head = document.createElement('div');
     head.className = 'runhead';
     head.hidden = true;
@@ -3955,7 +3956,27 @@
     // never focused first, or the dialog would give the focus back to the
     // header on closing and scroll a long page to its top.
     btn.addEventListener('click', function () { if (gear) gear.click(); else hideHead(); });
-    head.addEventListener('click', function (ev) { if (!ev.target.closest('a, button')) hideHead(); });
+    // The search box on a second line, wherever the head comes (Tigran,
+    // GitHub issue 2, item 5, 2026-12-03: "No easy way to edit and re-run the
+    // search: one has to scroll all the way up ... Maybe we should put the
+    // search box on the second line in the heading menu"; and, of where,
+    // everywhere, pages of the text too): the header's own form, cloned, so
+    // that it asks as the header's does, the ordinary search or By meaning
+    // by the same tick (bymTicks, below), Enter and the magnifier as there,
+    // their handlers taking any form.find, and listen.js's too while it
+    // plays.  Made here and never in a template, so that no stored page
+    // moves with it.  Its words are the header box's as the head comes
+    // (showHead); Ctrl+X stays the header's, which names it in its title.
+    if (hf) {
+      find = hf.cloneNode(true);
+      box = find.querySelector('input[name="q"]');
+      box.removeAttribute('aria-keyshortcuts');
+      T.attr(box, 'title', 'Search');
+      head.appendChild(find);
+    }
+    // A tap on the head that is none of its controls hides it; the box and
+    // its tick are controls.
+    head.addEventListener('click', function (ev) { if (!ev.target.closest('a, button, form')) hideHead(); });
     document.body.appendChild(head);
   }
   // The head's words: the paper's number, as HTML, its title and its author,
@@ -3991,11 +4012,32 @@
               trBy[k] && trBy[k].lang);
     }, function () { if (headP === p) headSay(en); });
   }
+  // `p` null on the ordinary search's results (tapHead, below), which have no
+  // paragraph to name: the head with nothing in its middle and no reference,
+  // the page having no Contents, for its gear, Home and the box.
   function showHead(p) {
-    if (!p) return;
+    var hb = document.querySelector('header.top form.find input[name="q"]'), f, t;
+    if (!p && !document.querySelector('main.results')) return;
     if (!head) buildHead();
     if (headP) headP.classList.remove('named');
     headP = p;
+    head.classList.toggle('noref', !p);
+    // The box says what the header's says, the question on Search by
+    // meaning's page and the words searched for on the search's, and its
+    // tick is as the header's stands (bymTicks, below).
+    if ((f = head.querySelector('form.find')) && hb) {
+      f.querySelector('input[name="q"]').value = hb.value;
+      if (bymTick && (t = f.querySelector('.bym input'))) { t.checked = bymTick.checked; bymShow(t); }
+    }
+    if (!p) {
+      headSay({ num: '', title: '', author: '' });
+      head.hidden = false;
+      headAt = clampY();
+      headW = innerWidth;
+      headSlack = 56;
+      arriveTouched = Date.now();
+      return;
+    }
     p.classList.add('named');
     // A verse's reference as its version numbers it, 1:4, the Synodal's 22:1
     // on the KJV's Psalm 23 (data-ref); a title's, its chapter.
@@ -4005,6 +4047,7 @@
     else headSay(headOf(p));
     head.hidden = false;
     headAt = clampY();
+    headW = innerWidth;
     headSlack = 2 * (parseFloat(getComputedStyle(p).lineHeight) || 28);
     // A tap is a touch of the page: arrive()'s late scroll must not undo it.
     arriveTouched = Date.now();
@@ -4063,7 +4106,7 @@
     var t = ev.target, p;
     if (ev.button || (ev.detail > 1 && !touch) || selDown || !t.closest || !t.closest('main') || !getSelection().isCollapsed || inFold(t) ||
         t.closest('a, button, input, select, textarea, label, summary, nav, .rail, .a, .cites, .blanket, .marginhead, .player, .pop, dialog') ||
-        !document.querySelector('main :is(p.t, p.kv)[id]')) return false;
+        !document.querySelector('main :is(p.t, p.kv)[id], main.results')) return false;
     if (!touch && (!head || head.hidden)) {
       clearTimeout(headSoon);
       p = paraOf(t, ev.clientY, ev.clientX);
@@ -4091,15 +4134,20 @@
   // click: the first click's head is never shown, or, where the double-click
   // was slower than DBL and it was, it goes again.
   document.addEventListener('mousedown', function (ev) {
-    if (ev.detail < 2) return;
+    if (ev.detail < 2 || (head && head.contains(ev.target))) return;
     clearTimeout(headSoon);
     headSoon = 0;
     if (headP && Date.now() - headBy < 1000) hideHead();
   }, true);
+  // Not while the reader is in the head's box: a phone's keyboard, coming up
+  // for it, scrolls the page and makes the window shorter.  So a resize
+  // hides it only where the window's width has changed, a turn of a phone.
+  function headInUse() { return !!head && !head.hidden && head.contains(document.activeElement); }
   addEventListener('scroll', function () {
-    if (headP && Math.abs(clampY() - headAt) > headSlack) hideHead();
+    if (!head || head.hidden || headInUse()) return;
+    if (Math.abs(clampY() - headAt) > headSlack) hideHead();
   }, { passive: true });
-  addEventListener('resize', hideHead);
+  addEventListener('resize', function () { if (head && !head.hidden && innerWidth !== headW) hideHead(); });
   document.addEventListener('ub:swap', hideHead);
   // A new answer of Search by meaning (meaning.js) takes the paragraphs the
   // head named away with the old one.
@@ -5110,18 +5158,24 @@
   // issue 2, and of three ways for the tick there, "Ticked there only"): a
   // reader come by the home page's tile or the ordinary search's line asks
   // there by meaning.  A tick or an untick by hand is kept, there too.
+  //
+  // The running head's box is the header's form cloned (buildHead, above),
+  // its tick too: one state for both, a tick in either kept and shown in the
+  // other, and Enter in either asking as it says (Tigran, GitHub issue 2,
+  // item 5, 2026-12-03).
   var bymTick = document.querySelector('.find .bym input');
+  function bymTicks() { return document.querySelectorAll('form.find .bym input'); }
   function bymKept() {
     try { return localStorage.getItem('ub_bym') === '1'; } catch (e) { return false; }
   }
   // listen.js keeps the header as it brings a page in: so again at 'ub:swap'.
   function bymSync() {
-    bymTick.checked = location.pathname === '/meaning' || bymKept();
-    bymShow();
+    var on = location.pathname === '/meaning' || bymKept();
+    Array.prototype.forEach.call(bymTicks(), function (t) { t.checked = on; bymShow(t); });
   }
-  function bymShow() {
-    var box = bymTick.form.querySelector('input[name="q"]');
-    if (bymTick.checked) T.attr(box, 'placeholder', 'meaning:placeholder');
+  function bymShow(t) {
+    var box = t.form.querySelector('input[name="q"]');
+    if (t.checked) T.attr(box, 'placeholder', 'meaning:placeholder');
     else T.attr(box, 'placeholder', 'a word, or a citation like 1:4.2');
   }
   function bymGo(q) {
@@ -5135,20 +5189,24 @@
     a.remove();
   }
   if (bymTick) {
-    bymTick.closest('.bym').hidden = false;
+    // Every box's, Help's example of the running head's among them.
+    Array.prototype.forEach.call(bymTicks(), function (t) { t.closest('.bym').hidden = false; });
     bymSync();
-    bymTick.addEventListener('change', function () {
+    document.addEventListener('change', function (ev) {
+      var t = ev.target;
+      if (!t.matches || !t.matches('form.find .bym input')) return;
       try {
-        if (bymTick.checked) localStorage.setItem('ub_bym', '1'); else localStorage.removeItem('ub_bym');
+        if (t.checked) localStorage.setItem('ub_bym', '1'); else localStorage.removeItem('ub_bym');
       } catch (e) {}
-      bymShow();
+      Array.prototype.forEach.call(bymTicks(), function (x) { x.checked = t.checked; bymShow(x); });
       // The box takes the keys: what follows a tick is words, or Enter.
-      bymTick.form.querySelector('input[name="q"]').focus({ preventScroll: true });
+      t.form.querySelector('input[name="q"]').focus({ preventScroll: true });
     });
     document.addEventListener('submit', function (ev) {
-      if (ev.target !== bymTick.form || !bymTick.checked) return;
+      var f = ev.target, t = f.matches && f.matches('form.find') && f.querySelector('.bym input');
+      if (!t || !t.checked) return;
       ev.preventDefault();
-      bymGo(bymTick.form.querySelector('input[name="q"]').value.replace(/\s+/g, ' ').trim());
+      bymGo(f.querySelector('input[name="q"]').value.replace(/\s+/g, ' ').trim());
     }, true);
   }
   // The magnifier, the box's button (base.html .findgo; Tigran, GitHub issue

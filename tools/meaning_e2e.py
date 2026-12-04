@@ -37,7 +37,9 @@ off and no offline copy to offer.
 
   the running head: a tap on a passage's words names its paper and its author
   there, as a page of the text does (GitHub issue 2, item 6), and a new
-  answer takes the head away; the Contents beside the answer, the whole
+  answer takes the head away; the search box on its second line, the
+  question in it, By meaning ticked, and a question entered there asked
+  (item 5); the Contents beside the answer, the whole
   book with nothing marked, which the head's reference opens at the
   paragraph's paper with its section marked, on a phone a step that Back
   undoes, the paragraph where it stood and nothing asked again (item 3);
@@ -521,6 +523,25 @@ def run() -> int:
         pg.wait_for_timeout(250)
         ok(pg.evaluate("() => document.querySelector('.runhead').hidden") and not pg.errors,
            f"a new answer takes the head away with the paragraph it named {pg.errors}")
+        # The head's search box (GitHub issue 2, item 5): the question in it,
+        # By meaning ticked, and a question entered there asked here, the head
+        # going with the answer it named.
+        para = pg.locator(".mnp p.t[id]").first
+        para.scroll_into_view_if_needed()
+        box = para.bounding_box()
+        pg.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        pg.wait_for_timeout(300)
+        x = pg.evaluate("""() => { const f = document.querySelector('.runhead:not([hidden]) form.find');
+            return f && { val: f.querySelector('input[name="q"]').value, tick: f.querySelector('.bym input').checked }; }""")
+        ok(x and x["val"] == Q2 and x["tick"], f"the head's search box holds the question, By meaning ticked: {x}")
+        before = pg.evaluate("() => document.querySelector('.mnp').outerHTML.slice(0, 300)")
+        pg.locator(".runhead form.find input[name='q']").fill(Q1)
+        pg.keyboard.press("Enter")
+        pg.wait_for_function("b => document.querySelector('.mnp') && document.querySelector('.mnp').outerHTML.slice(0, 300) !== b", arg=before, timeout=20000)
+        pg.wait_for_timeout(250)
+        s = pg.evaluate(STATE)
+        ok(pg.evaluate("() => document.querySelector('.runhead').hidden") and s["box"] == Q1 and s["hash"] == "#q=" + Q1 and not pg.errors,
+           f"a question entered there is asked on the page, in the header's box and the address, and the head goes ({s['hash']})")
         ctx.close()
         # On a desk the rail beside the answer scrolls to the paper.
         ctx, pg = fresh(b)

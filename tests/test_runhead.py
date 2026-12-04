@@ -205,7 +205,9 @@ class RunningHead(unittest.TestCase):
         # page's top (Tigran, 2026-11-08).
         self.assertIn("var headSoon = 0, headBy = 0, DBL = 350;", JS)
         self.assertIn("if (!touch && (!head || head.hidden)) {", JS)
-        self.assertIn("document.addEventListener('mousedown', function (ev) {\n    if (ev.detail < 2) return;\n    clearTimeout(headSoon);", JS)
+        # Not in the head itself, where a double-click selects a word of its
+        # search box (GitHub issue 2, item 5).
+        self.assertIn("document.addEventListener('mousedown', function (ev) {\n    if (ev.detail < 2 || (head && head.contains(ev.target))) return;\n    clearTimeout(headSoon);", JS)
         start = JS.index("function hideHead() {")
         self.assertIn("clearTimeout(headSoon);", JS[start:JS.index("}", start)])
         start = JS.index("// Ctrl+X searches")
@@ -310,6 +312,40 @@ class RunningHead(unittest.TestCase):
     def test_head_lives_on_body(self):
         self.assertIn("document.body.appendChild(head)", JS)
         self.assertNotRegex(JS, r"main[^\n]*appendChild\(head\)")
+
+    def test_the_search_box_is_its_second_line_everywhere(self):
+        # The header's own form, cloned by the script, so that no stored page
+        # moves with it (GitHub issue 2, item 5, 2026-12-03): Ctrl+X stays the
+        # header's; a tap on the box, the keyboard coming up for it and the
+        # page moving under it while it has the keys leave the head where it
+        # is; and on the search's results, which name no paragraph, the head
+        # comes for the box alone.
+        build = JS[JS.index("function buildHead() {"):JS.index("function headSay(h, lang) {")]
+        self.assertIn("hf = document.querySelector('header.top form.find')", build)
+        self.assertIn("find = hf.cloneNode(true);", build)
+        self.assertIn("box.removeAttribute('aria-keyshortcuts');", build)
+        self.assertIn("if (!ev.target.closest('a, button, form')) hideHead();", build)
+        show = JS[JS.index("function showHead(p) {"):JS.index("function hideHead() {")]
+        self.assertIn("if (!p && !document.querySelector('main.results')) return;", show)
+        self.assertIn("head.classList.toggle('noref', !p);", show)
+        self.assertIn("f.querySelector('input[name=\"q\"]').value = hb.value;", show)
+        self.assertIn("!document.querySelector('main :is(p.t, p.kv)[id], main.results')) return false;", JS)
+        self.assertNotIn("addEventListener('resize', hideHead);", JS)
+        self.assertIn("addEventListener('resize', function () { if (head && !head.hidden && innerWidth !== headW) hideHead(); });", JS)
+        self.assertIn("if (!head || head.hidden || headInUse()) return;", JS)
+        self.assertRegex(CSS, r"\.runhead > \.find \{ grid-column: 1 / -1;")
+        self.assertIn(".runhead.noref .ref { visibility: hidden; }", CSS)
+        # One By meaning for every box: a tick in either is both, and Enter
+        # in either asks as its own tick says.
+        self.assertIn("function bymTicks() { return document.querySelectorAll('form.find .bym input'); }", JS)
+        self.assertIn("if (!t.matches || !t.matches('form.find .bym input')) return;", JS)
+        self.assertIn("var f = ev.target, t = f.matches && f.matches('form.find') && f.querySelector('.bym input');", JS)
+        self.assertNotIn("ev.target !== bymTick.form", JS)
+        # Help draws it in its example, as the script makes it.
+        help = (ROOT / "ubsite" / "templates" / "help.html").read_text()
+        eg = help[help.index('<div class="runhead"'):help.index('<p class="cap">', help.index('<div class="runhead"'))]
+        self.assertIn('<form class="find" action="/search" role="search"><input name="q"', eg)
+        self.assertIn('<label class="bym"', eg)
 
     def test_no_template_names_it(self):
         # But Help's, which draws one still as an example (2026-11-06): a page
