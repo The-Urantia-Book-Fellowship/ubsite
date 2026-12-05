@@ -189,6 +189,35 @@ HOUR_LATER = """async () => { const c = await caches.open('ub-meta');
   const m = await (await c.match('/offline/meta')).json(); m.checked = 0;
   await c.put('/offline/meta', new Response(JSON.stringify(m), {headers: {'Content-Type': 'application/json'}})); }"""
 
+# Six minutes later, as the page counts the site's last word (localStorage
+# ub_net, which the head script and offline.js read): the next page loaded asks
+# the site again, as it does where it was last heard more than five minutes ago
+# (Tigran, GitHub issue 11, 2026-12-05).
+FIVE_LATER = """() => { const w = (localStorage.getItem('ub_net') || '').split(' ');
+  localStorage.setItem('ub_net', w[0] + ' ' + (Date.now() - 6 * 60 * 1000)); }"""
+# The disc after the site's address in the header (base.html .netdot, ub.css):
+# the state on <html> and on the Offline tab's panel, whether it is drawn
+# filled or as a ring, its name, and whether it stays within the name's width,
+# so that nothing beside the name moves for it.
+DISC = """() => { const d = document.querySelector('.top .brand .netdot'), s = getComputedStyle(d),
+  nm = document.querySelector('.top .brand .nm').getBoundingClientRect(), r = d.getBoundingClientRect(),
+  none = 'rgba(0, 0, 0, 0)';
+  return {net: document.documentElement.dataset.net, panel: document.querySelector('dialog.settings .panel.offline').dataset.net,
+          fill: s.backgroundColor !== none && s.borderTopStyle === 'none', ring: s.backgroundColor === none && s.borderTopStyle === 'solid',
+          name: [d.getAttribute('role'), d.getAttribute('aria-label'), d.getAttribute('title') || d.getAttribute('data-tip')],
+          drawn: r.width > 3 && r.width === r.height, inside: r.right <= nm.right + 0.5,
+          kept: (localStorage.getItem('ub_net') || '').split(' ')[0]}; }"""
+AT_PAINT = ("document.addEventListener('readystatechange', () => { if (document.readyState === 'interactive')"
+            " window.ubNetAtPaint = document.documentElement.dataset.net; });")
+
+
+def disc(pg, on: bool) -> bool:
+    """Whether the disc says online (on) or offline, everywhere it should."""
+    d = pg.evaluate(DISC)
+    w = "Online" if on else "Offline"
+    return (d["net"] == d["panel"] == ("on" if on else "off") and d["fill" if on else "ring"]
+            and d["name"] == ["img", w, w] and d["drawn"] and d["inside"])
+
 # The browser saying offline, in the pages of a tab where sessionStorage says
 # so, as Chrome said with the network working until it was restarted
 # (2026-10-27).  The worker's word is its own, and sw.js does not ask it.
@@ -372,6 +401,9 @@ def run(copy: pathlib.Path, log: pathlib.Path, srv: Server) -> int:
         ctx.add_init_script(SAVES_DATA)
         # A fresh context is a first visit, which the tour would meet (help.js).
         ctx.add_init_script("try { localStorage.setItem('ub_tour', 'seen'); } catch (e) {}")
+        # Online or offline as the page is first painted: as the head script
+        # set it, before the deferred ub.js runs.
+        ctx.add_init_script(AT_PAINT)
         pg = ctx.new_page()
         accept = lambda d: d.accept()
         pg.on("dialog", accept)
@@ -399,6 +431,8 @@ def run(copy: pathlib.Path, log: pathlib.Path, srv: Server) -> int:
         host = pg.evaluate("getComputedStyle(document.querySelector('.brand .host'), '::before').content")
         ok(host == '"localhost:8131"' and not pg.inner_text(".brand .host"),
            f"the site's address stands under the name, drawn from the page's own, written by no server ({host})")
+        ok(disc(pg, True) and pg.evaluate("window.ubNetAtPaint") == "on",
+           f"and after it a green disc, named Online, from the first paint, the name no wider for it ({pg.evaluate(DISC)})")
         offline_tab(pg)
         ok(pg.get_attribute("#set-t-offline", "aria-selected") == "true", "the gear opens Settings, and it has an Offline tab")
         ok(pg.inner_text("dialog.settings .net .host") == "localhost:8131"
@@ -821,6 +855,8 @@ def run(copy: pathlib.Path, log: pathlib.Path, srv: Server) -> int:
            "and its bar says offline")
         said = en(pg, ".fbar .fstate .fsl")
         ok(said.startswith("Offline · reading from the copy of "), f"with the day of the copy being read ({said})")
+        ok(disc(pg, False) and pg.evaluate("window.ubNetAtPaint") == "off",
+           f"and the disc after the address is a red ring, named Offline, from the first paint ({pg.evaluate(DISC)})")
         pg.goto(BASE + "/161:1")
         pg.locator("p.t .playp").first.click()
         pg.wait_for_timeout(4000)
@@ -1625,6 +1661,7 @@ def run(copy: pathlib.Path, log: pathlib.Path, srv: Server) -> int:
         ctx = b.new_context()
         ctx.add_init_script(SAYS_OFFLINE)
         ctx.add_init_script("try { localStorage.setItem('ub_tour', 'seen'); } catch (e) {}")
+        ctx.add_init_script(AT_PAINT)
         pg = ctx.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(str(e)))
@@ -1728,7 +1765,71 @@ def run(copy: pathlib.Path, log: pathlib.Path, srv: Server) -> int:
         pg.wait_for_function(f"document.querySelector('{PANEL}').dataset.net === 'off'", timeout=10000)
         ok(pg.inner_text("dialog.settings .net").lower().startswith("offline"), "the tab, asking the site, says offline")
         pg.keyboard.press("Escape")
+
+        print("The disc after the address (GitHub issue 11)")
+        # The site's word that it is gone is kept for the next page, which is
+        # offline from its first paint, though the copy answers it unmarked.
+        pg.goto(BASE + "/102:1")
+        why = [pg.locator("footer[data-copy]").count(), pg.evaluate("window.ubNetAtPaint"), pg.evaluate(SURE)]
+        ok(why[:2] == [0, "off"] and disc(pg, False) and pg.evaluate(DISC)["kept"] == "off",
+           f"the site gone, the next page from the copy is offline from its first paint, a red ring ({why}, {pg.evaluate(DISC)})")
+        # The site back: the page, starting offline, asks at once.
         srv.start()
+        m = asked_for(log, "/offline/manifest.json")
+        pg.goto(BASE + "/102:2")
+        ok(until(pg, "() => document.documentElement.dataset.net === 'on'") and disc(pg, True)
+           and pg.evaluate(DISC)["kept"] == "on" and asked_for(log, "/offline/manifest.json") == m + 1,
+           f"the site back, the next page asks it and turns green ({pg.evaluate(DISC)})")
+        # Heard within five minutes, a page asks nothing; heard longer ago, it
+        # asks the site, a 304, with no tab opened.
+        pg.goto(BASE + "/102:3")
+        pg.wait_for_timeout(1500)
+        ok(asked_for(log, "/offline/manifest.json") == m + 1 and disc(pg, True),
+           "heard within five minutes, the next page asks the site nothing")
+        pg.evaluate(FIVE_LATER)
+        pg.goto(BASE + "/102:4")
+        ok(until(pg, "() => (localStorage.getItem('ub_net') || '').split(' ')[1] > Date.now() - 60000")
+           and asked_for(log, "/offline/manifest.json") == m + 2 and disc(pg, True),
+           "heard more than five minutes ago, the next page asks it again, and stays green")
+        srv.stop()
+        pg.evaluate(FIVE_LATER)
+        pg.goto(BASE + "/102:5")
+        why = [pg.locator("footer[data-copy]").count(), pg.evaluate("window.ubNetAtPaint"), pg.evaluate(SURE)]
+        ok(why[:2] == [0, "on"] and until(pg, "() => document.documentElement.dataset.net === 'off'") and disc(pg, False),
+           f"the site gone and heard more than five minutes ago, the next page asks, and turns red, no tab opened ({why}, {pg.evaluate(DISC)})")
+        srv.start()
+        pg.goto(BASE + "/102:6")
+        ok(until(pg, "() => document.documentElement.dataset.net === 'on'") and disc(pg, True), "and green again with the site back")
+        # Tooltips off, its name is still said, and the tooltip kept aside.
+        pg.evaluate("ubSettings.set('tips', false)")
+        pg.wait_for_timeout(300)
+        d = pg.evaluate(DISC)
+        ok(d["name"] == ["img", "Online", "Online"] and pg.get_attribute(".top .netdot", "title") is None,
+           f"with Tooltips off it keeps its name, and draws no tooltip ({d['name']})")
+        pg.evaluate("ubSettings.set('tips', true)")
+
+        print("Where no worker can run")
+        # No secure context, a private window, an old browser: every page is
+        # the server's, online; the browser's online and offline ask the site,
+        # /healthz, whose answer is the last word.
+        c2 = b.new_context()
+        c2.add_init_script("delete Navigator.prototype.serviceWorker;"
+                           " try { localStorage.setItem('ub_tour', 'seen'); } catch (e) {}")
+        c2.add_init_script(AT_PAINT)
+        p2 = c2.new_page()
+        p2.on("pageerror", lambda e: errors.append(str(e)))
+        p2.goto(BASE + "/101:4")
+        ok(p2.evaluate("'serviceWorker' in navigator") is False and p2.locator("#set-t-offline").is_hidden()
+           and p2.evaluate("window.ubNetAtPaint") == "on" and disc(p2, True) and p2.evaluate(DISC)["kept"] == "on",
+           f"with no worker, the page is the server's: a green disc, the site's word kept ({p2.evaluate(DISC)})")
+        h = asked_for(log, "/healthz")
+        c2.set_offline(True)
+        ok(until(p2, "() => document.documentElement.dataset.net === 'off'") and disc(p2, False),
+           "the browser offline, a red ring")
+        c2.set_offline(False)
+        ok(until(p2, "() => document.documentElement.dataset.net === 'on'") and disc(p2, True)
+           and asked_for(log, "/healthz") == h + 1, "back online, the site asked once, and green")
+        c2.close()
         ok(not errors, f"no script errors ({errors[:2]})")
         log_text = log.read_text()
         again = [ln for ln in log_text.splitlines() if "/offline/sqlite3.js" in ln]

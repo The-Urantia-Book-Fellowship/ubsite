@@ -245,6 +245,21 @@ window.ubUnit = function (where) {
   // 2026-10-30, so that which site this is can be seen at once, in an
   // installed app above all, which shows no address).
   r.style.setProperty('--host', JSON.stringify(location.host));
+  // Online or offline, data-net, which the disc after that address shows
+  // (ub.css .netdot; Tigran, GitHub issue 11, 2026-12-05): a page's state,
+  // not a setting.  Here, before first paint, the site's own last word, as
+  // the worker's check or /healthz last said it, if it said it within
+  // ubNetFresh (localStorage ub_net, "on <ms>" or "off <ms>", a key of its
+  // own); else the browser's.  So a page opened while the site is down is
+  // offline from the first, and does not wait for the check to fail.  ub.js
+  // keeps it after (netIs), and offline.js asks the site again where it was
+  // last heard longer ago than that.
+  window.ubNetFresh = 5 * 60 * 1000;
+  var nw = [], na;
+  try { nw = (localStorage.getItem('ub_net') || '').split(' '); } catch (e) {}
+  na = Date.now() - nw[1];
+  r.dataset.net = /^(on|off)$/.test(nw[0]) && na >= 0 && na < window.ubNetFresh ? nw[0]
+                : navigator.onLine === false ? 'off' : 'on';
   // The offer to install the site as an app, a line over the home page's
   // header (Tigran's design, 2026-11-17; .appban below, ub.js): in a
   // browser's tab only, never in the installed app, and never again once
@@ -323,8 +338,13 @@ window.ubUnit = function (where) {
 </div>
 <header class="top">
   {#- The name, and under it the site's address, which the head script hands
-      CSS (--host); with scripts off, the name alone. #}
-  <a class="brand" href="/" aria-keyshortcuts="Home">{{ mark }}<span class="nm">{{ t('The Urantia Book') }}<span class="host"></span></span></a>
+      CSS (--host); with scripts off, the name alone.  After the address a
+      disc, green while the site is reached and a red ring while it is not
+      (Tigran, GitHub issue 11, 2026-12-05: "Something noticeable immediately,
+      but without taking much space"), drawn by ub.css from the head script's
+      data-net and named by ub.js (netIs).  A sign, not a control: a tap on it
+      goes Home, as the name does. #}
+  <a class="brand" href="/" aria-keyshortcuts="Home">{{ mark }}<span class="nm">{{ t('The Urantia Book') }}<span class="host"><span class="netdot"></span></span></span></a>
   <form class="find" action="/search" role="search">
     <input name="q" value="{{ q|default('') }}" {{ ta('aria-label', 'Search') }}
     {{ ta('title', 'Search (Ctrl+X, with any words selected)') }} aria-keyshortcuts="Control+X"
@@ -380,7 +400,9 @@ window.ubUnit = function (where) {
         said whether this page was online and whether a copy was kept, and
         opened Settings at its Offline tab (a menu of its own until
         2026-10-30).  What it held of the page's state, data-net, data-have and
-        offline.js's address, is on that tab's panel now. #}
+        offline.js's address, is on that tab's panel now; and online or
+        offline is said again by the disc after the address (above, since
+        2026-12-05). #}
     {#- Full screen (Tigran, 2026-11-21: "especially useful on the phone in
         our webapk"): the page fills the screen, the browser's bars gone and
         on a phone the system's.  One name in both states, as the half-disc

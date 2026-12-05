@@ -4879,17 +4879,51 @@
     window.ubNewsDue = true;
     offScript();
   });
+  // Online or offline: data-net on <html>, which the disc after the site's
+  // address in the header shows (ub.css .netdot; Tigran, GitHub issue 11,
+  // 2026-12-05: "Something noticeable immediately, but without taking much
+  // space"), and on Settings' Offline panel, which its first line says and
+  // offline.js reads.  Offline is the site out of reach, not the browser's
+  // word alone (2026-10-16), and a site that answers is online whatever the
+  // browser says (2026-10-27).  The head script set it before first paint,
+  // from the site's own last word where that is fresh (ub_net, ubNetFresh),
+  // else the browser's; netIs keeps it after, and keeps the site's word,
+  // `heard`, for the next page and every other tab.  offline.js calls it
+  // with the worker's check (window.ubNet).
+  var netRoot = document.documentElement, netDot = document.querySelector('.top .brand .netdot'), netLabel = null;
+  var netIs = function (on, heard) {
+    var v = on ? 'on' : 'off';
+    netRoot.dataset.net = v;
+    if (offpanel) offpanel.dataset.net = v;
+    if (netLabel) netLabel();
+    // The disc's name, its tooltip and what a screen reader says with the
+    // name's link, in the page's language and turned with it.
+    if (netDot) {
+      netDot.setAttribute('role', 'img');
+      T.attr(netDot, 'aria-label', on ? T.k('Online') : T.k('Offline'));
+      T.attr(netDot, 'title', on ? T.k('Online') : T.k('Offline'));
+    }
+    if (heard) try { localStorage.setItem('ub_net', v + ' ' + Date.now()); } catch (e) {}
+  };
+  window.ubNet = netIs;
+  // The site's word, heard in another tab.
+  addEventListener('storage', function (ev) {
+    var m = ev.key === 'ub_net' && /^(on|off) /.exec(ev.newValue || '');
+    if (m) netIs(m[1] === 'on');
+  });
   if (newsCan && 'serviceWorker' in navigator && window.isSecureContext) {
     // Settings' tab for it: the tab and its panel.
     document.querySelectorAll('dialog.settings .offline').forEach(function (el) { el.hidden = false; });
-    // Offline (data-net) is the site out of reach: the browser says so, or the
-    // worker answered for this page from its copy because the network did not,
-    // which sw.js writes on the footer (a page it answers first, online, is
-    // the server's as it is, unmarked); after that, as the browser says, and as the worker's check of
-    // the site says, which offline.js writes on the panel.  Each time the
-    // browser speaks, offline.js asks at once whether the site is there, and
-    // where the page starts offline: the site's answer is the last word, as
-    // Chrome can say offline with the network working (2026-10-27).
+    // Offline as the page starts: as the head script found it, or the worker
+    // answered for this page from its copy because the network did not, which
+    // sw.js writes on the footer (a page it answers first, online, is the
+    // server's as it is, unmarked); after that, as the browser says, and as
+    // the worker's check of the site says.  Each time the browser speaks,
+    // offline.js asks at once whether the site is there, and where the page
+    // starts offline, or the site was last heard longer ago than ubNetFresh:
+    // the site's answer is the last word, as Chrome can say offline with the
+    // network working (2026-10-27).  A page from the copy is not the site's
+    // word that it is gone: the copy answers a slow network too, after WAIT.
     var fromCopy = document.querySelector('footer[data-copy]');
     // Which site this is, on the tab's first line: the same build is at
     // ubsite.ddns.net and ubsite.sigmaai.au (and under the name in the header,
@@ -4903,11 +4937,11 @@
         : T('Offline · the copy of {d}', { d: { en: T.esc(fromCopy.dataset.copy),
                                                 ru: T.esc(fromCopy.dataset.copyRu || fromCopy.dataset.copy) } });
     };
-    var net = function (on) { offpanel.dataset.net = on ? 'on' : 'off'; label(); };
+    netLabel = label;
     offpanel.dataset.have = navigator.serviceWorker.controller ? 'kept' : 'none';
-    net(navigator.onLine !== false && !fromCopy);
-    window.addEventListener('online', function () { net(true); });
-    window.addEventListener('offline', function () { net(false); });
+    netIs(netRoot.dataset.net !== 'off' && !fromCopy);
+    window.addEventListener('online', function () { netIs(true); });
+    window.addEventListener('offline', function () { netIs(false); });
     document.addEventListener('ub:offline', label);
     var atRest = function () {
       if (window.requestIdleCallback) window.requestIdleCallback(offScript, { timeout: 4000 });
@@ -4922,6 +4956,20 @@
     // loads, and when a worker takes it over.
     shownTo(load());
     navigator.serviceWorker.addEventListener('controllerchange', function () { shownTo(load()); });
+  } else {
+    // Where no worker can run (no secure context, a private window, an old
+    // browser), every page is the server's: online, the site's own word.
+    // When the browser says otherwise, or back, the site is asked once
+    // (/healthz, which nothing caches and the worker never answers), and its
+    // answer is the last word here too.
+    netIs(true, true);
+    var netAsk = function () {
+      if (!window.fetch) return netIs(navigator.onLine !== false);
+      fetch('/healthz', { cache: 'no-store' }).then(function (r) { netIs(r.status < 500, true); },
+                                                    function () { netIs(false, true); });
+    };
+    window.addEventListener('online', netAsk);
+    window.addEventListener('offline', function () { netIs(false); netAsk(); });
   }
 
   // Help, and the tour (static/help.js; Tigran, 2026-11-06).  Help, What's

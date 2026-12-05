@@ -331,9 +331,12 @@ class Counter:
             tr, _, ref = path[len("/speech/"):].rpartition("/")
             kind, rest = "listen", ("browser:" + tr if tr else "browser", ref)
         elif path == "/offline/manifest.json":
-            # The worker asking whether its copy is the site's, at most once
-            # an hour (sw.js check()), or a page about to fetch one
-            # (offline.js): a browser, as the stylesheet's fetch says one.
+            # The worker asking whether its copy is the site's (sw.js
+            # check()): at most once an hour, and as a page opens or comes
+            # into view where the site was last heard more than five minutes
+            # ago (offline.js heardLately; GitHub issue 11, 2026-12-05); or a
+            # page about to fetch one (offline.js): a browser, as the
+            # stylesheet's fetch says one.
             # Since 2026-11-10 every browser keeps the copy and reads the
             # pages and the stylesheet from it, so what still reaches here, a
             # recording played, a search the copy leaves to the server, a page

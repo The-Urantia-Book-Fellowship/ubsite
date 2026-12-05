@@ -236,9 +236,13 @@
   // offline, its buttons would do nothing (Tigran, 2026-10-16).  And a site
   // that answers is online, whatever the browser says: Chrome can say offline
   // with the network working, until it is restarted (2026-10-27).
+  // ub.js keeps it (window.ubNet: on <html> too, for the disc after the
+  // site's address in the header, and the site's word kept for the next
+  // page, localStorage ub_net).
   function online() { return panel.dataset.net === 'on'; }
   function reach(on) {
-    panel.dataset.net = on ? 'on' : 'off';
+    if (window.ubNet) window.ubNet(on, true);
+    else panel.dataset.net = on ? 'on' : 'off';
     barState(last);
     document.dispatchEvent(new Event('ub:offline'));
   }
@@ -951,12 +955,23 @@
   installed();
 
   // A page load asks at most once an hour, and at once where the page starts
-  // offline, the browser saying so or the page from the copy: a 304 of a few
-  // hundred bytes says whether the site is there.
+  // offline, the browser saying so or the page from the copy, or where the
+  // site was last heard longer ago than ubNetFresh, five minutes (Tigran,
+  // GitHub issue 11, 2026-12-05: the disc in the header is to say offline
+  // within five minutes of the site going, where the copy answers every page
+  // and nothing else would ask): a 304 of a few hundred bytes says whether
+  // the site is there.  The worker's own hour counts from its last check that
+  // reached the site, so while the site is down every page asks.
+  function heardLately() {
+    var w = [];
+    try { w = (localStorage.getItem('ub_net') || '').split(' '); } catch (e) {}
+    var ago = Date.now() - w[1];
+    return /^(on|off)$/.test(w[0]) && ago >= 0 && ago < (window.ubNetFresh || 300000);
+  }
   sw.getRegistration('/').then(function (reg) {
     if (!reg) return show(null);
     kept = true;
-    return ask('check', { force: !online() }).then(heard);
+    return ask('check', { force: !online() || !heardLately() }).then(heard);
   });
   // Opening the tab asks the site afresh, and so do the browser's online and
   // offline: whatever it says, so that a page from the copy learns that the
@@ -972,7 +987,7 @@
   // does not load again: asked as a page load asks, so that the copy is kept
   // up to date by itself there too (keepUp).
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden && kept) ask('check', { force: !online() }).then(heard);
+    if (!document.hidden && kept) ask('check', { force: !online() || !heardLately() }).then(heard);
   });
   window.addEventListener('offline', function () { if (last) show(last); fresh(); });
   // What's new, asked for from Settings' foot before this had loaded (ub.js).

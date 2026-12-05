@@ -65,6 +65,9 @@ math { font-family: "Garamond Math", math; }
   /* The install banner's ground and what stands on it (.appban). */
   --gold: oklch(0.52 0.11 76); --on-gold: oklch(0.985 0.008 85);
   --wrong: oklch(0.52 0.13 40);
+  /* Online and offline, the disc after the site's address in the header
+     (.netdot): a green disc, a red ring. */
+  --net-on: oklch(0.62 0.16 148); --net-off: oklch(0.57 0.19 29);
   /* The player's screen on a phone (.tleft), a watch's LCD: a pale olive
      glass, its segments lit near black and unlit faint, set into the bar by
      a bezel dark above and light below; in the dark a backlit one, aqua. */
@@ -132,6 +135,7 @@ math { font-family: "Garamond Math", math; }
     --field: oklch(0.255 0.016 250); --field-edge: oklch(0.47 0.045 250);
     --card: oklch(0.235 0.010 70);  --shade: oklch(0 0 0 / .45);
     --right: oklch(0.76 0.11 150);  --wrong: oklch(0.74 0.11 45);
+    --net-on: oklch(0.74 0.16 148); --net-off: oklch(0.68 0.18 29);
     --gold: oklch(0.47 0.10 76); --on-gold: oklch(0.97 0.010 85);
     --lcd: oklch(0.22 0.03 200); --lcd-on: oklch(0.87 0.12 185); --lcd-off: oklch(0.87 0.12 185 / .07);
     --lcd-hi: oklch(0.36 0.012 70); --lcd-lo: oklch(0.08 0.01 70); --lcd-in: oklch(0 0 0 / .7);
@@ -147,6 +151,7 @@ math { font-family: "Garamond Math", math; }
   --field: oklch(0.255 0.016 250); --field-edge: oklch(0.47 0.045 250);
   --card: oklch(0.235 0.010 70);  --shade: oklch(0 0 0 / .45);
   --right: oklch(0.76 0.11 150);  --wrong: oklch(0.74 0.11 45);
+  --net-on: oklch(0.74 0.16 148); --net-off: oklch(0.68 0.18 29);
     --gold: oklch(0.47 0.10 76); --on-gold: oklch(0.97 0.010 85);
   --lcd: oklch(0.22 0.03 200); --lcd-on: oklch(0.87 0.12 185); --lcd-off: oklch(0.87 0.12 185 / .07);
   --lcd-hi: oklch(0.36 0.012 70); --lcd-lo: oklch(0.08 0.01 70); --lcd-in: oklch(0 0 0 / .7);
@@ -193,6 +198,21 @@ a:hover { text-decoration-thickness: 2px; }
 .brand .host { font-size: .66rem; letter-spacing: .07em; color: var(--faint); margin-top: .15em;
                white-space: nowrap; }
 .brand .host::before { content: var(--host, ""); }
+/* Online or offline, after the address (Tigran, GitHub issue 11, 2026-12-05:
+   "a green/red little disk ... Something noticeable immediately, but without
+   taking much space"): a green disc while the site is reached, a red ring
+   while it is not, so that the shape tells them apart where the colour does
+   not.  From data-net, which the head script sets before first paint and
+   ub.js keeps (netIs); with scripts off there is none, and no address
+   either.  Centred on the address's lowercase: middle, and lifted a little,
+   Goudy's x-height being small (looked at on both addresses, 2026-12-05);
+   .5em across, about 6 px at Standard (Tigran, the same day: "about 30%
+   smaller" than the .7em first shown). */
+.brand .host .netdot { display: inline-block; width: .5em; height: .5em; margin-left: .5em;
+                       border-radius: 50%; background: var(--net-on); vertical-align: middle;
+                       position: relative; top: -.08em; }
+:root[data-net="off"] .brand .host .netdot { background: none; border: .12em solid var(--net-off); }
+:root:not([data-net]) .brand .host .netdot { display: none; }
 /* Install as an app (base.html .appban; Tigran's design, 2026-11-17): a line
    of gold over the header, on the home page alone and where the head script
    or ub.js has said that the offer stands (data-install): a browser's tab,

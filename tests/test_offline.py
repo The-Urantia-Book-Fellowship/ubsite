@@ -182,8 +182,29 @@ class Pages(unittest.TestCase):
         # (base.html's head script, --host): never written by the server, since
         # the offline copy's shell is one for both hosts.
         self.assertIn('<a class="brand" href="/" aria-keyshortcuts="Home">', body)
-        self.assertIn('<span class="host"></span></span></a>', body)
         self.assertIn("r.style.setProperty('--host', JSON.stringify(location.host))", body)
+        # After it a disc, online or offline (Tigran, GitHub issue 11,
+        # 2026-12-05), from data-net, which the head script sets before first
+        # paint: the site's own last word where it is under five minutes old
+        # (localStorage ub_net), else the browser's.  The same markup for every
+        # reader, named by ub.js; ub.css draws it, a ring when offline, in
+        # each theme's colours.
+        self.assertIn('<span class="host"><span class="netdot"></span></span></span></a>', body)
+        self.assertIn("window.ubNetFresh = 5 * 60 * 1000;", body)
+        self.assertIn("localStorage.getItem('ub_net')", body)
+        self.assertIn(": navigator.onLine === false ? 'off' : 'on';", body)
+        css = (ROOT / "ubsite" / "static" / "ub.css").read_text(encoding="utf-8")
+        for block in (css[css.index(":root {"):], css[css.index('  :root:not([data-theme="light"]) {'):],
+                      css[css.index(':root[data-theme="dark"] {'):]):
+            block = block[:block.index("}")]
+            self.assertRegex(block, r"--net-on: oklch\([^)]+\); --net-off: oklch\([^)]+\);")
+        self.assertIn(':root[data-net="off"] .brand .host .netdot { background: none; border:', css)
+        self.assertIn(":root:not([data-net]) .brand .host .netdot { display: none; }", css)
+        # offline.js asks the site again where it was last heard more than
+        # five minutes ago, as a page loads and as it comes into view.
+        js = (ROOT / "ubsite" / "static" / "offline.js").read_text(encoding="utf-8")
+        self.assertEqual(js.count("ask('check', { force: !online() || !heardLately() })"), 2)
+        self.assertIn("if (window.ubNet) window.ubNet(on, true);", js)
         # The Offline tab holds no setting: the copy's tick and the
         # translations' are what the worker keeps, not a reader's choice to
         # store (2026-10-30; until then one switch, `autoupdate`).  Tab and
