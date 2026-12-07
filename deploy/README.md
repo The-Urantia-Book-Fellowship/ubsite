@@ -161,9 +161,9 @@ ulib.sigmaai.au    ->  127.0.0.1:8000   urantia-library
 van, at home, behind the router, which forwards 80 and 443 to it since 2026-11-29 (to pi5 before). nginx there serves two names on 443, told apart by name (TLS SNI):
 
 ```
-ulib.ddns.net, urantia.zapto.org  ->  127.0.0.1:8000   urantia-library
-ubsite.ddns.net                   ->  127.0.0.1:8130   ubsite
-_  (no-sni-default)               ->  444
+ulib.ddns.net        ->  127.0.0.1:8000   urantia-library
+ubsite.ddns.net      ->  127.0.0.1:8130   ubsite
+_  (no-sni-default)  ->  444
 ```
 
 Each is one `server` block. The browser sends the hostname in the TLS ClientHello before any certificate is chosen, so nginx picks the block and presents that block's certificate. Two things that will break it silently if ignored:
