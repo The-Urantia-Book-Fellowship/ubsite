@@ -145,7 +145,25 @@ TABLE: dict[str, Spec] = {
     "write":         Spec(STRIP, args=1, note="\\write@mark in p122:69 — internal label emission; strip"),
     "makeatletter":  Spec(STRIP, note="catcode change"),
     "makeatother":   Spec(STRIP, note="catcode change"),
+
+    # ---- The two editions (urantia-uversa-press.sty: \ifuf) ----
+    "uvuf":          Spec(EMIT_ARG, args=2, which=1, note="\\uvuf{Uversa}{UF}: the reading of the edition being checked -- arg 1 (Uversa Press) unless set_edition('uf') picks arg 2"),
+    "ufsqueezepar":  Spec(EMIT_ARG, opt=2, args=1, note="\\ufsqueezepar[f][L]{text}: a UF-edition-only \\squeezepar + \\looseness (bare text in the Uversa edition); same transparency"),
 }
+
+# Which edition's text the extractors produce: 'uversa' (the default) or 'uf'.  Set it
+# with set_edition() before extracting; extract_tex.extract_paper(edition=...) does.
+EDITIONS = ("uversa", "uf")
+EDITION = "uversa"
+
+
+def set_edition(edition: str) -> None:
+    """Make \\uvuf expand to the given edition's reading (see TABLE['uvuf'])."""
+    global EDITION
+    if edition not in EDITIONS:
+        raise ValueError(f"edition {edition!r}: one of {EDITIONS}")
+    EDITION = edition
+    TABLE["uvuf"].which = 2 if edition == "uf" else 1
 
 
 # Vspace* / hspace* — TeX accepts `\vspace*{...}` as a starred form. Our

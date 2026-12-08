@@ -55,7 +55,7 @@ The rest are needed only by the tool named:
 | Google Chrome (`/usr/bin/google-chrome`) | 155 | `make e2e` (Playwright, in `.venv`), `tools/make_icons.py` |
 | ImageMagick 7 (`magick`) | 7.1 | `tools/make_icons.py` |
 | `cwebp` (libwebp, the package `webp`) | 1.5.0 | `tools/make_art.py` |
-| `pdftotext` (poppler-utils) | 26.01 | `tools/hyphen_print.py` |
+| `pdftotext`, `pdfinfo` (poppler-utils) | 26.01 | `tools/hyphen_print.py` |
 | `ffprobe` (ffmpeg) | 8.0 | `tools/audio/manifest.py` |
 
 Nothing else a tool uses lives outside the tree, but the environments in `~/Software/ml`: the audio work's ([Listening](#listening)), and `venv-embed`, the 3090's build of the runtime that embeds the whole book for Search by meaning (`make embed-venv`; `make embed GPU=1`). The model itself, 2.3 GB, is named in `sources.toml` `[embed]` by revision and digest and placed in `var/embed/bge-m3/` by `make embed-fetch`, from Hugging Face's cache in `~/Software/ml/hf` where it is there. SQLite's WebAssembly release is fetched by URL and held to a digest, into `vendor/` by `make vendor-sync`. The hosts need none of this but uv: `deploy.sh` ships what was built here.
@@ -122,7 +122,7 @@ This is deliberate. Adopting upstream code is a reviewed commit, never a side ef
 | a `note=` or a comment only | adopt; nothing in `build/` reads `Spec.note` |
 | a new `STRIP`, `EMIT_TEXT`, `EMIT_ARG`, `EMIT_SUP`, `EMIT_ARG_ITALIC` or `STRUCTURAL` macro | adopt; `build/press_macros.py` translates these automatically |
 | a new action name | adopt, then `make data` fails with "has no translation": add it to `_TRANSLATE` in `build/press_macros.py` |
-| a change to a macro named in `OVERRIDES` (`textcolor`, `fnc`, `pc`, `ublistelem`, `bibdf`, `-`) | think: our override hides upstream's change, which may be what is wanted, or may not |
+| a change to a macro named in `OVERRIDES` (`textcolor`, `fnc`, `pc`, `pcman`, `ublistelem`, `bibdf`, `-`, `uvuf`) | think: our override hides upstream's change, which may be what is wanted, or may not. `uvuf`'s is meant to hide one change, `set_edition()`'s choice of reading, and no other: a change to its arguments must be followed here |
 | anything in `cite.py` or `xref.py` | adopt, and expect `make check`'s citation and cross-reference counts to move; explain any change |
 
 To adopt:
@@ -162,7 +162,7 @@ make paranoid     # optional: fingerprint the three trees, build, prove nothing 
 
 When a gate fails because a source *legitimately* changed a number:
 
-- **Hard counts** are in `QUERIES` in `build/checks/check_db.py`: papers, sections, paragraphs, red-letter and em spans, 1955 notes, chronology events, and the entries of each of Appendices B–F (the index's own `check_tex.py` asserts the same). Also the source's `\-` and the soft hyphens: these move whenever press edits `tex/urantia-hyphen-en.tex` or adds a `\-`. Before changing them, run `tools/hyphen_print.py` against a fresh build of the book: every printed break must still be offered. Change the number, and add a comment naming the source commit and the reason. The `436` there is the model: index `6cd4d19` dropped one chronology event by ruling.
+- **Hard counts** are in `QUERIES` in `build/checks/check_db.py`: papers, sections, paragraphs, red-letter and em spans, 1955 notes, chronology events, and the entries of each of Appendices B–F (the index's own `check_tex.py` asserts the same). Also the source's `\-` and the soft hyphens: these move whenever press edits `tex/urantia-hyphen-en.tex` or adds a `\-`. Before changing them, run `tools/hyphen_print.py` against a fresh build of the book, the Uversa Press's (`make` there, not `make EDITION=uf`, which it refuses): every printed break must still be offered. Change the number, and add a comment naming the source commit and the reason. The `436` there is the model: index `6cd4d19` dropped one chronology event by ruling.
 - **Index counts** (entries, citations, targets) are reported, not asserted, because the index is under daily editorial work.
 - **The `tests/known-*-deltas.tsv` files** list the places where an oracle is wrong and we are right, and must match *exactly*. A new disagreement, or one that silently disappears, fails the gate. Decide it against the SRT HTML before changing the list.
 

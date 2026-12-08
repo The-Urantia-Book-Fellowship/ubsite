@@ -54,6 +54,20 @@ RE_HEADING  = re.compile(r"\{\\hspace\*\{[\d.]+\\columnwidth\}")
 # reader skipped it as layout, and the site showed none of the eleven.
 RE_SEPARATOR = re.compile(r"\\separator(short|line)(?:\[[^\]]*\])?")
 STARS = {"short": "* * *", "line": "* * * * *"}
+# `\uvuf{<Uversa>}{<UF>}` (since 2026-12-07) gives each edition its reading, and
+# the table takes the first (press_macros.py).  But this reader finds a paper's
+# structure in its lines before anything is expanded: a `\vs` or a mark in either
+# reading would be read as the Uversa Press's, a `\\` in a title split it, and an
+# argument not in braces leave the token TeX would take for it in the text.  So
+# a `\uvuf` must hold both readings in braces on its line, and neither of them
+# any of the book's structure: a paragraph's address or mark, a separator, a
+# group mark, a line's end (`\\`, a verse line's `\par`), a heading's indent.
+# The paper's tokenizer ends a control word at the first character that is not a
+# letter, `@` among them, and so do these.
+RE_UVUF = re.compile(r"\\uvuf(?![A-Za-z])")
+RE_STRUCTURE = re.compile(r"\\\\|\\hspace\*\{[\d.]+\\columnwidth\}"
+                          r"|\\(?:vs|vsmark|printvssuper|separator[A-Za-z]*|pc|pcman|par"
+                          r"|usection[A-Za-z]*|upaper|author|begin|end|hsetoff)(?![A-Za-z])")
 # Verse is set in a quoting block, one line to a paragraph: the press indents the
 # block and hangs each line's wrapped part.  The first line of each block is kept
 # (verse_start), and so is a line the press sets in further with a leading
@@ -141,6 +155,12 @@ def read_paper(path: pathlib.Path, report) -> Paper:
 
     def place(q: Paragraph) -> None:
         nonlocal sep, block
+        # None is empty in the book.  One that is would be a line whose words are
+        # one edition's alone (`\uvuf{}{...}`), and a line of verse would renumber
+        # those after it.
+        if not q.ex.text.strip():
+            report.hard("paragraph-empty", f"{where}:{q.line}",
+                        f"{q.paper}:{q.section}.{q.n} has no text")
         paras.append(q)
         if sep:
             q.sep_before, sep = sep[0], None
@@ -180,6 +200,18 @@ def read_paper(path: pathlib.Path, report) -> Paper:
             else:
                 sep = (STARS[m.group(1)], lineno)
             continue
+
+        code = _uncommented(line)
+        for u in RE_UVUF.finditer(code):
+            uversa = _group(code, u.end())
+            uf = uversa and _group(code, uversa[1])
+            if not uf:
+                report.hard("uvuf-unbraced", f"{where}:{lineno}",
+                            "a \\uvuf without both its readings in braces on its line")
+            elif RE_STRUCTURE.search(uversa[0]) or RE_STRUCTURE.search(uf[0]):
+                report.hard("uvuf-structure", f"{where}:{lineno}",
+                            "a \\uvuf reading holds the book's structure, which this reader "
+                            "takes from the line whatever the edition")
 
         m = RE_UPAPER.match(line)
         if m:
@@ -309,18 +341,197 @@ def read_paper(path: pathlib.Path, report) -> Paper:
 #   \def\partimix{The Central and Superuniverses}   \def\partisub{Sponsored by ...}
 # txt and up are what its divider page prints (\part{i}), with sub beneath;
 # mix is the title on one line, as the book's page of Parts sets it.
+#
+# Since 2026-12-07 the style sets the Urantia Foundation's edition too, and
+# defines Parts I-III's sub a second time for it, inside `\ifuf ... \fi`
+# (`\AtBeginDocument{\ifuf`, its lines ending in `%`).  This site carries the
+# Uversa Press edition alone (Tigran, 2026-12-07: "ubsite should follow only
+# Uversa Press variant, everywhere, including the Part pages"), so the style is
+# read as TeX reads it for the Uversa Press's edition, where `\ifuf` is false:
+#   - the Foundation's branch of an `\ifuf` (its first, or its `\else` after
+#     `\unless\ifuf`) is skipped as TeX skips it: nothing in it is read, but every
+#     `\if...`, `\else` and `\fi` in it is counted, in a definition's words too;
+#   - an `\ifuf` must end in the brace group it began in, and none may stand in
+#     another's Uversa Press branch;
+#   - a definition in the other branch, or outside any `\ifuf`, is the Uversa
+#     Press's: `\def` and its kin (`\gdef`, `\edef`, `\xdef`), on one line, its
+#     words skipped for tokens, as TeX stores them unread;
+#   - a field the Uversa Press defines twice fails: TeX takes the later, and that
+#     may not be the one meant;
+#   - a part's name anywhere else must be one this reader knows for a use: the
+#     name as a control word with no command just before it, or just after a
+#     command in USES, which only reads it or sets it in type; or the name built
+#     at run time (`part#1sub`) where the style reads it, by `\csname` after
+#     no command or one in USES, or as the source of expl3's `\tl_set_eq:Nc`.
+#     Just after any other command, and written out (in braces, a `\csname`, a
+#     hook's name), it fails: it may define the part another way
+#     (`\renewcommand`, `\let`, `\patchcmd`, `\@namedef`, expl3's setters ...),
+#     and an earlier `\def` would stand in for it unseen;
+#   - a comment is no definition, and a control symbol (`\\`, `\%`) no word.
+# Outside the Foundation's branch a conditional that is only an operand
+# (`\ifdefined\ifuf`, `\let\x\ifuf`, `\ifx\a\ifuf`) opens nothing.  Every other
+# `\if...` inside an `\ifuf` is taken for TeX's; one that is not (`\ifthenelse`,
+# etoolbox's `\ifdef`) leaves the `\ifuf` open past its group, and that fails.
+# A name goes on past `_` and `:`, as expl3's do (`\l_ub_partisub_tl` is another
+# name).
+#
+# A reader of TeX that is not TeX cannot be complete, and this one fails on the
+# forms it knows, not on every one.  "Just before" is across spaces, `{`, `*`
+# and `=` alone (RE_BEFORE), so a part's name after a command's optional
+# argument (`\patchcmd[\long]{\partisub}...`), as a later argument
+# (`\foo{x}{\partisub}`) or after an expl3 function's other arguments
+# (`\regex_replace_once:nnN {..} {..} \partisub`) is taken for a use, and a
+# redefinition made that way would go unread (review of 2026-12-08: found, and
+# left so).  The style has none.  What is built is held to the Uversa Press's
+# words where they differ most, tests/test_editions.py Built.
+# Until 2026-12-07 the reader took the last definition on a line of its own, and
+# the Foundation's three were left out only because their lines end in `%`.
 STYLE = "urantia-uversa-press.sty"
 ROMAN = ("i", "ii", "iii", "iv")
-RE_PARTDEF = re.compile(r"\\def\\part(i|ii|iii|iv)(txt|up|mix|sub)\{(.*)\}$")
+_PARTNAME = r"part(?P<roman>i|ii|iii|iv)(?P<field>txt|up|mix|sub)(?![A-Za-z@_:])"
+_ANYPART = _PARTNAME.replace("?P<roman>", "?:").replace("?P<field>", "?:")
+# The commands a part's name may follow as a use: the style's own (its Part
+# pages, \titlefont\partheaderfontsize\partitxt, \subfont\csname part#1sub...),
+# and those that only read a macro or set its words in type.
+USES = {"partheaderfontsize", "parttextfontsize", "subfont", "ifdefined", "ifx", "show", "meaning",
+        "string", "noexpand", "relax", "uppercase", "MakeUppercase", "textbf", "textit", "textsc", "emph"}
+RE_PARTTOKEN = re.compile(
+    r"(?P<symbol>\\[^A-Za-z@])"                                   # \\ \% \{ ...: no word
+    r"|(?P<open>\{)|(?P<close>\})"
+    r"|(?P<newif>\\newif\s*\\if[A-Za-z@]+)"                       # declares a conditional
+    r"|(?P<define>\\[gex]?def\s*\\" + _PARTNAME + r")"
+    r"|(?P<named>\\" + _ANYPART + r")"
+    r"|(?P<written>(?<![\\A-Za-z@_:])" + _ANYPART + r")"
+    r"|(?P<built>(?<![\\A-Za-z@_:])part(?=[#\\]))"
+    r"|(?P<unless>\\unless\s*)?\\(?P<word>ifuf|if[A-Za-z@]*|else|fi)(?![A-Za-z@])")
+# What a conditional, \else or \fi is only an operand of, just before it: the
+# one-operand primitives, or the two-operand ones and their first operand.
+RE_OPERAND = re.compile(r"(?:\\(?:ifdefined|show|meaning|noexpand|string)"
+                        r"|\\(?:ifx|[gx]?let)(?![A-Za-z@])\s*"
+                        r"(?:(?:\\[A-Za-z@]+|\\[^A-Za-z@]|[^\s\\{}])\s*=?)?)\s*$")
+# The command just before: a backslash that is not the second of a `\\`.
+RE_BEFORE = re.compile(r"(?<!\\)(?:\\\\)*\\([A-Za-z@_:]+)[\s{*=]*$")
+RE_READ_BUILT = re.compile(r"(?<!\\)(?:\\\\)*\\(?:csname|tl_set_eq:Nc\s*\\[A-Za-z@_:]+\s*\{)\s*$")
+
+
+def _group(s: str, at: int) -> tuple[str, int] | None:
+    """The group opening at s[at], spaces before it passed over: (its text, the
+    index after it), or None if no group opens there or closes on the line."""
+    while at < len(s) and s[at] in " \t":
+        at += 1
+    if s[at:at + 1] != "{":
+        return None
+    try:
+        return _brace_arg(s, at)
+    except ValueError:
+        return None
+
+
+def _uncommented(line: str) -> str:
+    """The line up to its first `%` that is not `\\%`."""
+    i = 0
+    while i < len(line):
+        if line[i] == "\\":
+            i += 2
+            continue
+        if line[i] == "%":
+            return line[:i]
+        i += 1
+    return line
+
+
+def _a_read(code: str, at: int) -> bool:
+    """Whether a part's name built at code[at] is one the style reads: in a
+    \\csname, or as expl3's \\tl_set_eq:Nc source, after nothing or a command in USES."""
+    m = RE_READ_BUILT.search(code, 0, at)
+    if m is None:
+        return False
+    before = RE_BEFORE.search(code, 0, m.start())
+    return before is None or before.group(1) in USES
 
 
 def read_parts(repo: pathlib.Path, report) -> dict[int, dict]:
-    """{n: {label, title, title_lines, sponsor}} for the four parts."""
+    """{n: {label, title, title_lines, sponsor}} for the four parts, as the Uversa Press sets them."""
     found: dict[tuple[int, str], tuple[str, int]] = {}
+    uf = None        # inside an \ifuf: [conditionals opened in it since, in the Foundation's branch, its group]
+    opened = 0
+    braces = 0       # groups open
     for lineno, line in enumerate(read_text(pathlib.Path(repo) / STYLE).splitlines(), 1):
-        m = RE_PARTDEF.match(line.strip())
-        if m:
-            found[(ROMAN.index(m.group(1)) + 1, m.group(2))] = (m.group(3), lineno)
+        code = _uncommented(line)
+        pos = 0
+        while m := RE_PARTTOKEN.search(code, pos):
+            pos = m.end()
+            word = m.group("word")
+            foundations = uf is not None and uf[1]
+            if m.group("symbol") or m.group("newif"):
+                continue
+            if m.group("open"):
+                braces += 1
+                continue
+            if m.group("close"):
+                braces -= 1
+                if uf is not None and braces < uf[2]:
+                    report.hard("ifuf-across-groups", f"{STYLE}:{lineno}",
+                                f"the \\ifuf of line {opened} is still open where its group ends")
+                    uf = None
+                continue
+            if word is not None:
+                if not foundations and RE_OPERAND.search(code, 0, m.start()):
+                    continue                                   # \ifdefined\ifuf: asks, opens nothing
+                if word == "ifuf" and uf is None:
+                    # \unless\ifuf: its first branch is the Uversa Press's
+                    uf, opened = [0, not m.group("unless"), braces], lineno
+                elif word in ("else", "fi") and uf is not None and uf[0] == 0:
+                    if braces != uf[2]:
+                        report.hard("ifuf-across-groups", f"{STYLE}:{lineno}",
+                                    f"an \\{word} for the \\ifuf of line {opened} in another group")
+                    if word == "else":
+                        uf[1] = not uf[1]
+                    else:
+                        uf = None
+                elif word == "fi" and uf is not None:
+                    uf[0] -= 1
+                elif word not in ("else", "fi") and uf is not None:
+                    if word == "ifuf" and not foundations:
+                        report.hard("ifuf-nested", f"{STYLE}:{lineno}",
+                                    f"an \\ifuf in the Uversa Press's branch of the \\ifuf of line {opened}")
+                    uf[0] += 1                                 # a conditional inside the \ifuf
+                continue
+            if foundations:
+                continue                                       # skipped, as TeX skips it
+            if m.group("define"):
+                name = f"\\part{m.group('roman')}{m.group('field')}"
+                key = (ROMAN.index(m.group("roman")) + 1, m.group("field"))
+                group = _group(code, m.end())
+                if group is None:
+                    report.hard("part-markup", f"{STYLE}:{lineno}",
+                                f"{name} not defined by one group on one line")
+                    continue
+                pos = group[1]                                 # its words are no tokens
+                if key in found:
+                    report.hard("part-defined-twice", f"{STYLE}:{lineno}",
+                                f"{name} defined for the Uversa Press edition on line "
+                                f"{found[key][1]} too")
+                else:
+                    found[key] = (group[0], lineno)
+                continue
+            if m.group("built"):
+                if not _a_read(code, m.start()):
+                    report.hard("part-defined-otherwise", f"{STYLE}:{lineno}",
+                                "a part's name built where the style does not read one: "
+                                "this reader cannot tell it from a definition")
+                continue
+            before = RE_BEFORE.search(code, 0, m.start())
+            if m.group("named") and (before is None or before.group(1) in USES):
+                continue                                       # a use
+            report.hard("part-defined-otherwise", f"{STYLE}:{lineno}",
+                        f"{m.group(0).strip()}"
+                        + (f" after \\{before.group(1)}" if m.group("named") and before else "")
+                        + ": this reader cannot tell it from a definition, and reads one from \\def alone")
+    if uf is not None:
+        report.hard("ifuf-unclosed", f"{STYLE}:{opened}",
+                    "an \\ifuf whose \\fi this reader cannot find: no \\fi, or an \\if... inside "
+                    "it that takes none (\\ifthenelse, etoolbox's \\ifdef), counted as one that does")
     parts = {}
     for n, r in enumerate(ROMAN, 1):
         lines = {}

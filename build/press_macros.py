@@ -1,7 +1,9 @@
 """The macro table for the Uversa Press edition.
 
 Derived mechanically from the press project's own exhaustive inventory, then
-overridden only where this project needs a distinction that theirs discards.
+overridden where this project needs a distinction that theirs discards, and
+where the edition must be fixed: the press sets the Urantia Foundation's too
+since 2026-12-07, and upstream's set_edition() switches `\\uvuf`'s reading.
 
 The derivation is the point: the table is upstream's keys, so the day a new
 macro appears in the book and in upstream's table, it is in ours, and one in
@@ -32,9 +34,10 @@ _TRANSLATE = {
     "STRUCTURAL": lambda s: Spec(STRUCTURAL, s.opt, s.args, s.which, note=s.note),
 }
 
-# The overrides.  Each one recovers information the text-equality extractor
-# deliberately throws away.  Plain-text output is unchanged by every one of
-# them -- that is asserted separately (Phase 2 gate: text byte-identical).
+# The overrides.  Each but `uvuf` recovers information the text-equality
+# extractor deliberately throws away; `uvuf` fixes the edition, the Uversa
+# Press's.  Plain-text output is unchanged by every one of them -- that is
+# asserted separately (Phase 2 gate: text byte-identical).
 OVERRIDES: dict[str, Spec] = {
     "textcolor": Spec(SPAN, args=2, which=2, kind="redletter",
                       note="THE WORDS OF JESUS. ubdarkred is defined {gray}{0.0} -- "
@@ -59,6 +62,13 @@ OVERRIDES: dict[str, Spec] = {
                   note="dot leader in a pseudo-table row. Emits the single space "
                        "that LaTeX's control-word scan swallows, and marks the "
                        "point so the row can be set as label/leader/value."),
+    "uvuf": Spec(EMIT_ARG, args=2, which=1,
+                 note="\\uvuf{Uversa}{UF}: the Uversa Press reading, always.  The press sets the "
+                      "Urantia Foundation's text from the same sources too (make EDITION=uf, "
+                      "2026-12-07), and its table gives the second argument once set_edition('uf') "
+                      "has run; this site carries the Uversa Press text as printed and never the "
+                      "Foundation's (Tigran, 2026-12-07), so the first is chosen here and not "
+                      "left to upstream's default."),
     "-": Spec(MARK, kind="shy", text="",
               note="discretionary hyphen: where the press lets this one occurrence "
                    "break, and nowhere else in the word (to pre\\-sent against the "

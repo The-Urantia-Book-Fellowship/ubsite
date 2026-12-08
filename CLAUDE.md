@@ -22,7 +22,7 @@ Paths live in `sources.toml` and **nowhere else**; `build/config.py` is the only
 
 | key | repo | what it supplies |
 |---|---|---|
-| `press` | `../urantia-uversa-press-claude` | the authoritative text |
+| `press` | `../urantia-uversa-press-claude` | the authoritative text, the Uversa Press edition's: since 2026-12-07 the press sets the Urantia Foundation's from the same sources too (`\uvuf{Uversa}{UF}`, `make EDITION=uf` there), and the site carries the Uversa Press reading, with its latest corrections, never the Foundation's, the Part pages too (Tigran, 2026-12-07; `press_macros.py` and `readers/press.py` pin it, `tests/test_editions.py` holds it) |
 | `study` | `../urantia-study-edition` | apparatus: footnotes, human sources, KJV, quiz, images. No longer maintained since 2026-11-22: Tigran gave it up, its essence to migrate into ubsite. Its notes reach the site one reviewed paper at a time (`ARCHITECTURE.md`, Study notes); its KJV was converted once into `data/kjv/` (2026-11-21) and its quiz into `data/quiz/` (2026-11-22), and neither is read again; the rest is not yet imported |
 | `index` | `../index` | the Uversa Press index, revised for the third edition |
 | `block` | `../block-sources` | Matthew Block's parallel charts of the human sources, one PDF per paper, and `MANIFEST.tsv` naming each chart's address, its version. No git; kept by `../explore-tools/block_fetch.py`. The build reads the manifest and `originals/LIBRARY.tsv`, `tools/study/` the PDFs. Its `originals/`, kept by hand, holds the works themselves where a note was checked against one, each with its official address in `originals/MANIFEST.tsv`, and in `originals/LIBRARY.tsv` the works checked in Tigran's own copies in `/Books`, by path, SHA-256 and their page in his library at ulib.sigmaai.au (sigmaai.au/library until 2026-10-25), with whether a reader who has not logged in can open it (`public`) |
@@ -109,7 +109,7 @@ The ML environments (`venv-align`, `venv-tts`, `venv-vllm`, and since 2026-11-24
 
 - `build/` — LaTeX → `var/ub.db`, stdlib only
   - `expand.py` — the span-emitting expander. Plain text plus code-point spans.
-  - `press_macros.py` — derived from press's own table, with 7 overrides (`\pcman` the seventh, 2026-11-09), each of which must name a macro upstream has; a macro in the book that upstream's table lacks fails the expander as unknown
+  - `press_macros.py` — derived from press's own table, with 8 overrides (`\pcman` the seventh, 2026-11-09; `\uvuf` the eighth, 2026-12-07, its first argument, the Uversa Press reading, whatever upstream's `set_edition` says), each of which must name a macro upstream has; a macro in the book that upstream's table lacks fails the expander as unknown
   - `index_macros.py` — the index's closed 25-macro set, plain and HTML renderers
   - `readers/` — pure file → dataclasses; `_io.py` is the only module allowed to open a source path, always mode `'r'`
   - `render.py` — `(text, spans) → HTML`. **The only renderer.**
@@ -352,7 +352,7 @@ Each is told in full in `TRAPS.md`, under the same number: here is its headline 
 
 **The groups**, and what each decides; each is told in full in `DECISIONS.md`, with who chose what and when:
 
-- **The text on the page**: justified, with the book's hyphenation; dot leaders; a paper's head; the dropped capital; verse; separators; pilcrows; a paragraph's reference, ▶ and 1955 page; the small indent; a list's label; UB Goudy; the colours of the text and its links.
+- **The text on the page**: the Uversa Press's text, never the Foundation's; justified, with the book's hyphenation; dot leaders; a paper's head; the dropped capital; verse; separators; pilcrows; a paragraph's reference, ▶ and 1955 page; the small indent; a list's label; UB Goudy; the colours of the text and its links.
 - **Moving about the book**: `/101` the whole paper or its first section; paragraph addresses and the tint; the left rail and its fold; the Foreword in Part I; Back and a reload coming back to the line; the transport bar; keys, and no tap that turns a page; the running head; `/lists`; the appendices; slugs.
 - **The index beside the text**: chips; ordinals; what a paper or section cites, once; a range at its first paragraph; *See* links; a concept page; the Chronology; entries of one headword run on; reading paths in two orders; the index's fold and its switch.
 - **Search**: an exact headword wins; Ctrl+X; the magnifier searches; the index's lists among the results, by their own switch.
