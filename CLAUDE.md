@@ -95,6 +95,7 @@ make tts-assemble       one MP3 per section from what has been made -> data/audi
 .venv/bin/python -m tools.kjv.compare [--fetch] data/kjv/ beside the 1769 witness -> var/kjv/compare.txt; merge [--check] -> data/kjv/witness.tsv
 .venv/bin/python -m tools.rsb.convert --check   data/rsb/ is Tigran's Synodal edition, its corrections, and nothing else (reads ../russian-synodal-bible: by hand, when the copy is corrected; no gate runs it)
 .venv/bin/python -m tools.rsb.versify [--fetch|--check|--write]   SIL's versification composed against both copies -> var/rsb/review.md; --write -> data/rsb/versification.tsv
+.venv/bin/python -m tools.uf.slips [--tsv]   what the Foundation's Russian release has wrong, as a report for the Foundation, printed: kept by hand in var/uf/ (a new release's candidates not yet read, and entries since mended, on stderr)
 ```
 
 The ML environments (`venv-align`, `venv-tts`, `venv-vllm`, and since 2026-11-24 `venv-embed`, the 3090's build of the runtime that embeds the book, by his OK of 2026-11-23) and their caches live in **`~/Software/ml`**, on the NVMe home, never in `requirements.txt` and never on `/Audio`. They are for the work on the GPU, the audio's and the embedding's, **and nothing else** (Tigran, 2026-10-16): a general tool's dependencies go in `.venv`, or are fetched into the tree by URL and digest (the SQLite release). TeX Live 2026 and Node 24 stay system installs; README, "What this machine needs besides". Playwright was in a `venv-browser` there until that day; it is now in `requirements-dev.in`.

@@ -6,4 +6,6 @@ One zip per translation, as the Foundation publishes it in HTML on urantia.org a
 
 Until 2026-11-04 the Russian one stood beside the old TeX of that translation in `../urantia-rus`, which is never read (`DECISIONS.md`, Russian, and the translations). Tigran moved it here when more of the Foundation's translations were about to follow (2026-11-04).
 
+**What a release has wrong** is the Foundation's to mend, and `tools/uf/slips.py` lists it for the Foundation, by the release's own references: `.venv/bin/python -m tools.uf.slips > var/uf/<text id>-slips.html`, and `--tsv` for one finding to a line. The zip is never changed here, and the site shows it as released; the two things the build reads otherwise on the way to a page, its stress marks written as Latin letters and one word of a part's divider, are declared in `build/tr_html.py` and `build/translation.py` and are in the report with the rest.
+
 A new translation is: its zip here, its line in `MANIFEST.tsv`, its section in `sources.toml`, its entry in `data/translations.toml`, a `speak_*` function for its language in `build/speech.py` (the build fails without one), and a reviewed build.
