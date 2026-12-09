@@ -166,6 +166,7 @@ numbered_otherwise   = 106       # as the Foundation's English numbers them (uf_
 separators           = 10        # ours but 119:8.9, as the Foundation's English
 labels_differ        = 0
 normalised           = 651       # stress marks written as Latin letters, read as Cyrillic: 650 in the text, 1 in a note
+substituted          = 17        # its slips mended: 16 in 14 paragraphs (PARA_SUBSTITUTE, 2026-12-09), and «Увeрсским» on Part I's divider
 
 [index]
 # Read at HEAD; these drift legitimately as the index is edited, so they are

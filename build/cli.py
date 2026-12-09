@@ -179,7 +179,8 @@ def main(argv: list[str]) -> int:
             print(f"  {len(b.paras):,} paragraphs, {sum(len(p.notes) for p in b.paras)} notes,"
                   f" {len(b.headings)} titles"
                   + (f", {b.normalised} stress marks written as Latin letters read as Cyrillic"
-                     if b.normalised else ""))
+                     if b.normalised else "")
+                  + (f", {b.mended} paragraphs with a slip of its own mended" if b.mended else ""))
         translation.store(con, tr_built, ours)
         translation.roundtrip(con, report)
         print("the SRT Committee's reasons ...")

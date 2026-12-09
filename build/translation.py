@@ -117,6 +117,32 @@ NOTE_SUBSTITUTE = {"ud": {"Галена ΙΙ века": "Галена II век�
 # 2026-11-07).  One declared and found in no divider fails, so that its line
 # goes when a release mends it.
 PART_SUBSTITUTE = {"uf-ru": {"Увeрсским": "Уверсским"}}
+# The same in a paragraph, at its place as the translation numbers it, by its
+# words as written, its markup with them: what a release has wrong and no one
+# here can mend in it, a word set twice, a mark too many, a stop left out, a
+# space where none belongs, each shown mended and named by the build (Tigran,
+# 2026-12-09: a known error is mended, whoever made it).  The Foundation's are
+# told to it place by place (tools/uf/slips.py REVIEWED, which each entry here
+# is one of).  The words must stand once in the paragraph, or, where the mend
+# only adds to them, be the whole of it: an entry the text no longer has
+# fails, so that its line goes when a release mends it (_mend).
+PARA_SUBSTITUTE = {"uf-ru": {
+    "0:12.2": [("вечный вечный союз", "вечный союз")],
+    "8:4.8": [("праведными»» и", "праведными» и")],
+    "19:0.2": [("1. Троичные Сыны-Учителя", "1. Троичные Сыны-Учителя.")],
+    "40:6.2": [("нежели «сыны»;", "нежели „сыны“;")],
+    "42:2.9": [("энергии</em> . На", "энергии</em>. На")],
+    "96:7.7": [("говорит: „ Отпусти", "говорит: „Отпусти"), ("выкуп “.", "выкуп“."),
+               ("кто: „ Я грешил", "кто: „Я грешил")],
+    "105:6.2": [("вселенной,а также", "вселенной, а также")],
+    "131:2.10": [("“‘Придите", "„Придите")],
+    "137:6.2": [("Господь: „ Небеса", "Господь: „Небеса")],
+    "145:3.9": [("и... » –", "и...» –")],
+    "146:5.2": [("после после своего", "после своего")],
+    "149:5.3": [("гонится“. „ Нечестивцы", "гонится“. „Нечестивцы")],
+    "156:1.5": [("ты - язычница", "ты – язычница")],
+    "185:1.3": [("место:бросать", "место: бросать")],
+}}
 # A divider's word and number: ЧАСТЬ I, Часть IV.
 RE_PART_LABEL = re.compile(r"\S+ (I|II|III|IV)")
 RE_CYRILLIC = re.compile(r"[Ѐ-ӿ]")
@@ -158,6 +184,7 @@ class Built:
     normalised: int = 0          # characters read as others (STYLE normalise)
     toc: list[tuple] = dataclasses.field(default_factory=list)   # its own contents (_toc)
     parts: list[tuple] = dataclasses.field(default_factory=list)   # its four dividers (_parts)
+    mended: int = 0              # paragraphs shown with a slip of the source's mended (PARA_SUBSTITUTE)
 
 
 def meta() -> dict[str, dict]:
@@ -275,6 +302,20 @@ def _uf(key: str) -> bool:
     return STYLE[key].get("format") == "uf-html"
 
 
+def _mend(key: str, src: str, body: str, report, where: str) -> str:
+    """A paragraph as written with its declared slips mended (PARA_SUBSTITUTE),
+    each named.  `src` is its place as the translation numbers it."""
+    for was, to in PARA_SUBSTITUTE.get(key, {}).get(src, ()):
+        # A mend that only adds would add again to a release that has mended it.
+        if body != was if was in to else body.count(was) != 1:
+            report.hard("tr-substitute-gone", where, f"{src}: {was!r} is declared (PARA_SUBSTITUTE) and"
+                        f" {'is not the paragraph' if was in to else 'does not stand there once'}: take it out")
+            continue
+        report.warn("tr-substituted", where, f"{src}: {was!r} set as {to!r}: the source's own slip")
+        body = body.replace(was, to)
+    return body
+
+
 def _expand(key: str, body: str, report, where: str, tally: collections.Counter | None = None):
     if _uf(key):
         body, n = tr_html.normalise(body, STYLE[key].get("normalise", {}))
@@ -322,6 +363,7 @@ def build(key: str, repo: dict, ours: dict[Key, dict], report) -> Built:
     hyph = Hyphenator(hyphenation(key, repo, report), RUSSIAN)
     used: set[Key] = set()
     used_titles: set[tuple[int, int]] = set()
+    mended: set[str] = set()                     # each paragraph met, as the translation numbers it
 
     paras: list[TPara] = []
     headings = []
@@ -353,7 +395,10 @@ def build(key: str, repo: dict, ours: dict[Key, dict], report) -> Built:
                 before_sep = False
             if o not in ours:
                 continue                         # reported below, with the rest
-            text, spans, notes = _expand(key, q.body, report, f"{where}:{q.line}", tally)
+            mended.add(src)
+            body = _mend(key, src, q.body, report, f"{where}:{q.line}")
+            tally["mended"] += body != q.body
+            text, spans, notes = _expand(key, body, report, f"{where}:{q.line}", tally)
             if not text or text in PLACEHOLDERS:
                 continue
             if notes and _uf(key):               # each `*` takes its paper's next note
@@ -423,6 +468,8 @@ def build(key: str, repo: dict, ours: dict[Key, dict], report) -> Built:
     for p, s in sorted(set(titles) - used_titles):
         report.hard("tr-numbering-gone", f"{p}:{s}", f"{KNOWN.name} declares a title inside {key}'s"
                     f" {p}:{s}, which has none")
+    for src in sorted(set(PARA_SUBSTITUTE.get(key, {})) - mended):
+        report.hard("tr-substitute-gone", key, f"{src} is declared (PARA_SUBSTITUTE), and it has no such paragraph")
     known = {tuple(r) for k, *r in _rows(KNOWN_LABELS) if k == key}
     for x in sorted(set(labels_differ) - known):
         report.hard("tr-label-differs", f"{key} {x[0]}",
@@ -445,7 +492,7 @@ def build(key: str, repo: dict, ours: dict[Key, dict], report) -> Built:
     toc = _toc(key, info, paras, headings, part_heads, contents, report)
     parts = _parts(key, parts_src, part_heads, report)
     return Built(key, info, repo["commit"], paras, headings, len(theirs_seps), sources,
-                 date, tally["normalised"], toc, parts)
+                 date, tally["normalised"], toc, parts, tally["mended"])
 
 
 def slips(b: Built, report) -> None:

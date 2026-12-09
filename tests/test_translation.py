@@ -7,6 +7,7 @@ OUR paragraph, the press's numbering, wherever it numbers otherwise.
 """
 
 import pathlib
+import re
 import sqlite3
 import sys
 import unittest
@@ -349,6 +350,61 @@ class Parts(unittest.TestCase):
         self.assertEqual(uf_html.release(data), ({"UF-RUS-001-1997-1.5"}, {"UF-202412132348"}))
 
 
+class Mends(unittest.TestCase):
+    """A release's slip in a paragraph, shown mended and declared
+    (build/translation.py PARA_SUBSTITUTE, _mend)."""
+
+    def mend(self, src, body):
+        report = Report()
+        out = translation._mend("uf-ru", src, body, report, "test")
+        return out, [(p.severity, p.code) for p in report.problems]
+
+    def test_a_declared_slip_is_set_mended_and_named(self):
+        out, problems = self.mend("0:12.2", "<em>Райская Троица</em> – вечный вечный союз Божеств")
+        self.assertEqual(out, "<em>Райская Троица</em> – вечный союз Божеств")
+        self.assertEqual(problems, [("warn", "tr-substituted")])
+
+    def test_each_of_a_paragraph_s_is_mended(self):
+        out, problems = self.mend("96:7.7", "говорит: „ Отпусти его; я нашел выкуп “. И кто: „ Я грешил“")
+        self.assertEqual(out, "говорит: „Отпусти его; я нашел выкуп“. И кто: „Я грешил“")
+        self.assertEqual(problems, [("warn", "tr-substituted")] * 3)
+
+    def test_a_paragraph_with_none_declared_is_as_written(self):
+        body = "вечный вечный союз"
+        self.assertEqual(self.mend("0:12.3", body), (body, []))
+        report = Report()
+        self.assertEqual(translation._mend("urantia-ru", "0:12.2", body, report, "test"), body)
+
+    def test_a_release_that_mends_it_fails(self):
+        out, problems = self.mend("0:12.2", "Райская Троица – вечный союз Божеств")
+        self.assertEqual(problems, [("hard", "tr-substitute-gone")])
+        _, problems = self.mend("0:12.2", "вечный вечный союз и вечный вечный союз")
+        self.assertEqual(problems, [("hard", "tr-substitute-gone")])
+
+    def test_a_mend_that_only_adds_is_of_the_whole_paragraph(self):
+        # 19:0.2 wants its full stop: a release that has it must not be given a second.
+        self.assertEqual(self.mend("19:0.2", "1. Троичные Сыны-Учителя"),
+                         ("1. Троичные Сыны-Учителя.", [("warn", "tr-substituted")]))
+        out, problems = self.mend("19:0.2", "1. Троичные Сыны-Учителя.")
+        self.assertEqual((out, problems), ("1. Троичные Сыны-Учителя.", [("hard", "tr-substitute-gone")]))
+
+    def test_a_mend_changes_its_words(self):
+        for key, by_ref in translation.PARA_SUBSTITUTE.items():
+            for src, pairs in by_ref.items():
+                for was, to in pairs:
+                    self.assertTrue(was and to and was != to, (key, src))
+
+    def test_the_foundation_is_told_of_each(self):
+        # What the site mends in a release of the Foundation's, the report for
+        # the Foundation lists, at the same place and by the same words.
+        from tools.uf import slips
+        words = lambda s: slips.RE_TAG.sub("", s)            # a mend is of the HTML as written
+        told = {(ref, words(find)) for _, ref, find, *_ in slips.REVIEWED}
+        for src, pairs in translation.PARA_SUBSTITUTE["uf-ru"].items():
+            for was, _ in pairs:
+                self.assertIn((src, words(was)), told)
+
+
 class Numbering(unittest.TestCase):
     def test_the_runs_are_of_one_length_and_section(self):
         for key, rows in translation.load_known().items():
@@ -398,6 +454,20 @@ class Database(unittest.TestCase):
         self.assertEqual(got[0][3], "Английское primates означает «первенствующие». (Прим. ред.)")
         self.assertNotIn("{{", self.text("uf-ru", "62:7.8"))
         self.assertNotIn("*", self.text("uf-ru", "62:4.2"))
+
+    def test_the_foundation_s_slips_are_mended(self):
+        # Each declared mend is in the text, and its slip is not (PARA_SUBSTITUTE).
+        # The Foundation's reference of each is ours: none is where it numbers otherwise.
+        words = lambda s: re.sub(r"<[^>]+>", "", s)          # a mend is of the HTML as written
+        for src, pairs in translation.PARA_SUBSTITUTE["uf-ru"].items():
+            text = self.text("uf-ru", src)
+            self.assertIsNone(self.src("uf-ru", src), src)
+            for was, to in pairs:
+                self.assertIn(words(to), text, src)
+                if was not in to:
+                    self.assertNotIn(words(was), text, src)
+        self.assertIn("– вечный союз Божеств", self.text("uf-ru", "0:12.2"))
+        self.assertEqual(self.text("uf-ru", "19:0.2"), "1. Троичные Сыны-Учителя.")
 
     def test_urantia_ru_has_the_whole_book(self):
         self.assertEqual(self.con.execute("SELECT COUNT(*) FROM tr_paragraph WHERE translation = 'urantia-ru'"

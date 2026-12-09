@@ -7,7 +7,8 @@ for the Foundation.
 Reads the zip the build reads (sources.toml, `[uf-ru]`), by the build's own
 reader, and writes nothing: the report is printed.  The site shows the release
 as the Foundation made it, and what the build reads otherwise on the way to a
-page (build/tr_html.py LATIN_STRESS, build/translation.py PART_SUBSTITUTE) is
+page (build/tr_html.py LATIN_STRESS, build/translation.py PART_SUBSTITUTE and
+PARA_SUBSTITUTE, the slips it shows mended, each an entry of REVIEWED) is
 here place by place, with what else a reading of every character finds.
 
 Two kinds of finding.  What a scan finds and no one need judge is listed as
@@ -62,11 +63,6 @@ REVIEWED = [
     ("quotes", "131:2.10", "“‘Придите", "“‘",
      "The quotation opens with “‘ (U+201C, U+2018), the English marks, and closes with “ after"
      " «шерсть»: „ (U+201E) is meant, as at 131:2.9 and 131:2.11."),
-    ("quotes", "155:1.1", "говоря: „Разобьем", "„",
-     "The mark „ opens twice in this paragraph («: „Почему» and here) and “ closes once, at its end."),
-    ("quotes", "169:1.8", "скажу: „Отец!", "„",
-     "The mark „ opens twice in this paragraph («сказал: „Сколько» and here) and “ closes once,"
-     " after «слугой»."),
     ("doubled", "0:12.2", "вечный вечный союз", "вечный вечный", "The word stands twice."),
     ("doubled", "146:5.2", "после после своего", "после после", "The word stands twice."),
     ("spacing", "19:0.2", "1. Троичные Сыны-Учителя", "Сыны-Учителя",
@@ -93,6 +89,11 @@ REVIEWED = [
 LEGIT = {
     ("doubled", "101:7.4"),     # «от добра добра не ищут», the proverb
     ("quotes", "147:8.4"),      # „Я здесь“ inside „ “: a third quotation, closed
+    # „ opens twice and “ closes once: a third quotation that ends with the
+    # second, their closing marks of one design and so set once, as Russian
+    # typesetting has it (Tigran, 2026-12-09).
+    ("quotes", "155:1.1"),      # «…: „Почему … говоря: „Разобьем … путы любви“.»
+    ("quotes", "169:1.8"),      # «… сказал: „Сколько … скажу: „Отец! … твоим слугой“.»
     ("quotes", "174:4.6"),      # « » inside „ “ inside « »: a third quotation, closed
 }
 SECTIONS = {"quotes": "Quotation marks", "doubled": "Words repeated",
@@ -460,6 +461,10 @@ def report(g, info: dict, notes: list[str]) -> str:
     ]
     for what, k in summary:
         add(f"<tr><td>{what}</td><td class=\"n\">{k:,}</td></tr>")
+    total = sum(k for _, k in summary)
+    if total != len(rows(g)):
+        raise SystemExit(f"slips: the summary counts {total:,} places and the list has {len(rows(g)):,}")
+    add(f"<tr><th>Total</th><th class=\"n\">{total:,}</th></tr>")
     add("</table>")
 
     add("<h2>1. Letters of the other alphabet in Russian words</h2>")
