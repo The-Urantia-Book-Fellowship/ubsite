@@ -12,8 +12,8 @@
 # 15:14.8 with his question answered from 49:0.3 and his conjecture kept as
 # one.  Block's chart of November 6, 2017 covers sections 3 and 4 only, from
 # Barnes, Baker and Swann: his parallels are added as ten notes of their
-# own, credited to him, each checked in the original (Baker in
-# ../block-sources/originals/, Barnes and Swann in Tigran's copies).  The
+# own, credited to him, each checked in the original (Baker, Barnes and Swann
+# in Tigran's copies).  The
 # rest was found in review, with no credit line: Swann's "glasses of water"
 # on the page Block cites for Andromeda; Eddington's Nature of the Physical
 # World behind the long life of the suns, the dead suns that collide and the
@@ -44,8 +44,8 @@ chart_date = 2017-11-06          # as Block dates it on its first page
 # it where it has one.
 
 # The edition's p015Baker1, carried under Paper 12's key and words.  Checked in
-# the Internet Archive's PDF of its lending copy (originals/): pp. 18, 32,
-# 101-103, 105-108, 113-116, 118, 130-131.
+# Tigran's copy (originals/LIBRARY.tsv): pp. 18, 32, 101-103, 105-108, 113-116,
+# 118, 130-131.
 [[source]]
 key = "Baker1932"
 origin = "126fb8476874ad00"

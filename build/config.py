@@ -309,18 +309,21 @@ def embed() -> dict:
 
 def block() -> dict:
     """Return {path, manifest, sha256, charts, library, library_sha256} for
-    Matthew Block's parallel charts and the originals beside them.
+    Matthew Block's parallel charts and the works the notes were checked
+    against: data/block/, whose two lists the build reads, both committed
+    (since 2026-12-09, GitHub issue 12; data/block/README.md).
 
-    A directory of PDFs, one per paper, kept by ../explore-tools/block_fetch.py,
-    and no repository.  What the build reads is its MANIFEST.tsv: `charts` maps
-    a paper's number to its row (url, uploaded, sha256, ...).  A chart is
-    revised under a new address, so the url is the chart's version, and a paper
-    without a chart has no row.  None for each if the directory is absent.
+    MANIFEST.tsv: `charts` maps a paper's number to its row (url, uploaded,
+    sha256, ...).  A chart is revised under a new address, so the url is the
+    chart's version, and a paper without a chart has no row.  The charts
+    themselves, one PDF per paper beside the list, are not committed, and the
+    build opens none.  None for each if the list is absent.
 
-    And originals/LIBRARY.tsv, kept by hand: the works the notes were checked
-    against in Tigran's copies, each with its page in his library and whether an
-    anonymous reader can open it.  `library` is its rows as written, which
-    build/study.py holds to their form; None if the file is absent.
+    LIBRARY.tsv: the works checked in Tigran's own copies that a reader who has
+    not logged in to his library can open, each with its page there.  `library`
+    is its rows as written, which build/study.py holds to their form; None if
+    the file is absent.  It is the public lines of originals/LIBRARY.tsv, the
+    full record, kept by hand and not committed (tools/block/library.py).
     """
     import csv
     import hashlib
@@ -331,7 +334,7 @@ def block() -> dict:
         cfg = tomllib.load(fh)["block"]
     path = (ROOT / cfg["path"]).resolve()
     manifest = path / "MANIFEST.tsv"
-    library = path / "originals" / "LIBRARY.tsv"
+    library = path / "LIBRARY.tsv"
     out = {"key": "block", "path": path, "manifest": None, "sha256": None, "charts": None,
            "library": None, "library_sha256": None}
     if library.is_file():

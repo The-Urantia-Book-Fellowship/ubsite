@@ -5,14 +5,14 @@
 # Block has no chart for it.  Every other note
 # was found in review, with no credit line, checked against the press text,
 # the edition's own KJV, the SBL Greek New Testament, and the originals:
-# Arnold's Song Celestial, the 1885 Trübner printing (../block-sources/
+# Arnold's Song Celestial, the 1885 Trübner printing (data/block/
 # originals/, pp. 61 and 71 in the page images); Eddington's The Expanding
 # Universe, 1933, in Tigran's copy (originals/LIBRARY.tsv, p. 20 in the djvu
 # page image); Masson's Milton, vol. II, 1896 (originals/, p. 88 in the page
 # image and the text layer); White's Great Controversy, 1911 (originals/,
 # pp. 412-415, p. 414 in the page image); Sadler's Analytic Study of Part I,
 # pp. 278-294 (originals/, pp. 279 and 290 in the page images; its page
-# numbers are footers); and Baker's Universe Unfolding, p. 139 (originals/,
+# numbers are footers); and Baker's Universe Unfolding, p. 139 (Tigran's copy,
 # PDF page 163, the page Block's chart of Paper 12 gives for 12:4.14).  The
 # review, numbered F1-F26 in the order of the text, is var/study/review-011.md.
 # All 26 ruled Yes by Tigran on 2026-11-06, F3 kept (question 1), F6 kept

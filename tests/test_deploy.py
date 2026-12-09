@@ -205,6 +205,16 @@ class Deploy(unittest.TestCase):
         self.assertIn("--exclude '.claude/'", excludes)
         self.assertIn("--exclude 'var/'", excludes)
 
+    def test_what_the_repository_ignores_in_data_is_not_shipped(self):
+        """rsync sends what git ignores, and the list of untracked files names
+        none of it: the Foundation's zips, the home page's masters, and
+        data/block/, where the charts and the works lie beside the lists
+        (tests/test_block.py)."""
+        sh = text("deploy.sh")
+        excludes = sh[sh.index("EXCLUDES=("):sh.index('NEXT="$DEST.next"')]
+        for rule in ("data/uf/*.zip", "data/art/*.jpeg", "data/block/"):
+            self.assertIn(f"--exclude '{rule}'", excludes)
+
     def test_the_readme_gives_root_the_same_user_and_tree(self):
         readme = text("README.md")
         for line in (

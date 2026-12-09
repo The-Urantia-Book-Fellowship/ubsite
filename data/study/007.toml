@@ -5,7 +5,7 @@
 # Rufus Jones's The World Within and Sadler's Physiology of Faith and Fear in
 # Tigran's copies (originals/LIBRARY.tsv), and Matthews's God in Christian
 # Thought and Experience and Hendrix's The Religion of the Incarnation
-# (../block-sources/originals/).  The review, numbered F1-F17 in the order of
+# (data/block/originals/).  The review, numbered F1-F17 in the order of
 # the text, each added note after the one before it (F2a), is
 # var/study/review-007.md.  All 17 ruled by Tigran on 2026-10-21 and carried
 # as proposed, with no credit line: the ten Bible notes kept (question 1),

@@ -1,6 +1,6 @@
 # Paper 54, Problems of the Lucifer Rebellion: the British Study Edition has
 # no note and no source in it (d6c3206), and Block has no chart for it
-# (../block-sources/MANIFEST.tsv).  One note, with no credit line, written at
+# (data/block/MANIFEST.tsv).  One note, with no credit line, written at
 # Tigran's asking on 2026-11-15, out of the order of the book: the index's
 # reading of Paper 54 had just taken out `superuniverses, the seven >
 # derivation of age of s. (54:5.13)', an inference the paragraph does not

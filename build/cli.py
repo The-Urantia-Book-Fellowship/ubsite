@@ -49,6 +49,8 @@ def main(argv: list[str]) -> int:
 
         trees = [r["path"] for r in repos.values()]
         trees += [a["path"] for a in config.audio().values() if a["present"]]
+        # Block's charts and the works beside them: inside this project since
+        # 2026-12-09, data/block/, and masters still.
         if config.block()["charts"] is not None:
             trees.append(config.block()["path"])
         # And the chart of the personalities' repository, which the build
@@ -283,7 +285,9 @@ def main(argv: list[str]) -> int:
         if study_built.papers:
             con.execute("INSERT INTO build_source VALUES ('block', ?, 0, 'manifest', NULL, NULL)",
                         (block["sha256"],))
-            # And the library's pages the Bibliography links, by LIBRARY.tsv's SHA-256.
+            # And the library's pages the Bibliography links, by the SHA-256 of
+            # data/block/LIBRARY.tsv, the committed map (the full record's,
+            # in originals/, until 2026-12-09).
             if block["library_sha256"]:
                 con.execute("INSERT INTO build_source VALUES ('library', ?, 0, 'LIBRARY.tsv', NULL, NULL)",
                             (block["library_sha256"],))

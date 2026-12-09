@@ -1,14 +1,15 @@
 """Read Matthew Block's parallel chart for a paper: what he sets beside each
 paragraph, and the sources he names on its first page.
 
-The method is ../explore-tools/blockcol.py's, copied here rather than imported,
-as a sibling's code is never put on sys.path: pdftotext's word boxes, the page
-split at x = 262 into his column (left) and the paper's (right), and each left
-line filed under the last paragraph marker seen on the right.  The endnotes at
-the end run the full width, so they come out as one column at the end.
+The method was first a tool of the exploration notebook's, copied here rather
+than imported, as a sibling's code is never put on sys.path: pdftotext's word
+boxes, the page split at x = 262 into his column (left) and the paper's
+(right), and each left line filed under the last paragraph marker seen on the
+right.  The endnotes at the end run the full width, so they come out as one
+column at the end.
 
 Only ever `pdftotext ... -`: without the dash pdftotext writes NNN.txt beside
-the PDF, into ../block-sources, which is a master.
+the PDF, into data/block, where the charts are masters.
 """
 
 from __future__ import annotations

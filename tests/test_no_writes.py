@@ -22,6 +22,7 @@ ALLOWED = {
     "build/fonts.py": "ubsite/static/fonts/",      # the UB Goudy subset (fontTools)
     "offline/pack.py": "var/offline/",             # the offline copy, by way of a .tmp
     "tools/study/draft.py": "var/study/",          # a paper's notes drafted for review; the list of the edition's origins
+    "tools/block/library.py": "data/block/LIBRARY.tsv",   # the library's map the build reads, of the full record's public lines
     "tools/cosmo/snapshot.py": "data/cosmology/chart.json",   # the chart's snapshot, of its author's repository
     "tools/kjv/convert.py": "data/kjv/",           # the KJV's copy, converted once from the study edition
     "tools/kjv/compare.py": "var/kjv/",            # its witness, fetched, and the comparison with it
@@ -232,8 +233,12 @@ class NoWrites(unittest.TestCase):
             # Григорий Войнер's.
             # And the translations: ud's name is too short to search for alone;
             # the Foundation's zips are inside the project, in data/uf/.
+            # Block's charts and the works beside them are inside the project
+            # too since 2026-12-09, data/block/, and one tool writes there, the
+            # committed map of the library (ALLOWED); tests/test_block.py holds
+            # that nothing names the directory they were in.
             for bad in ("urantia-uversa-press-claude", "../index",
-                        "urantia-study-edition", "Urantia-MH-Audio", "RUS-Voyner", "block-sources",
+                        "urantia-study-edition", "Urantia-MH-Audio", "RUS-Voyner",
                         "../ud", "urantia-ru", "data/uf", "UniverseGenealogy", "russian-synodal-bible"):
                 for m in [*WRITE_OPEN.finditer(src), *WRITERS.finditer(src)]:
                     seg = src[max(0, m.start() - 200):m.end() + 200]

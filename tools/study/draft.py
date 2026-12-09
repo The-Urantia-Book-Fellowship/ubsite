@@ -207,9 +207,13 @@ def main(argv: list[str]) -> int:
     chart, col, front, date = "none", {}, "", None
     if row:
         pdf = b["path"] / f"{n:03d}.pdf"
+        if not pdf.is_file():
+            # The charts are Block's and are not committed (data/block/README.md).
+            raise SystemExit(f"data/block/{pdf.name} is not on this machine: download Paper {n}'s chart from\n"
+                             f"  {row['url']}\nto that name; it is then held to the SHA-256 data/block/MANIFEST.tsv gives")
         bad = block.verify(pdf, row)
         if bad:
-            print(f"warning: {bad}; refresh ../block-sources", file=sys.stderr)
+            print(f"warning: {bad}; data/block/MANIFEST.tsv lists another file for this address", file=sys.stderr)
         chart, col, front = row["url"], block.column(pdf, n), block.sources_page(pdf)
         date = block.dated(pdf)
 

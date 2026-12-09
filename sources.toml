@@ -124,20 +124,21 @@ url  = "https://github.com/alyuev/UniverseGenealogy_UrantiaBook_2D"
 snapshot = "data/cosmology/chart.json"
 
 # Matthew Block's parallel charts of the human sources, one PDF per paper, as
-# urantiabooksources.com publishes them, kept by ../explore-tools/block_fetch.py
-# with a MANIFEST.tsv naming each chart's address, which is its version.  Not a
-# repository, and a MASTER like those above.  The build reads the manifest
-# alone: a paper's study notes are reviewed against its chart, data/study/NNN.toml
-# names the chart reviewed, and a chart revised since fails the build until the
-# notes are reviewed against it (build/study.py).  tools/study/ reads the PDFs.
-# Its originals/ holds, by hand, the works themselves where a note was checked
-# against one (Ellen G. White's, for Paper 1), with a MANIFEST.tsv of where
-# each was downloaded from, and a LIBRARY.tsv of the works checked in Tigran's
-# own copies, each with its page in his library and whether a reader who has
-# not logged in can open it: the build reads LIBRARY.tsv, and the Bibliography
-# links the page of each work that is public (build/study.py).
+# urantiabooksources.com publishes them.  No repository of their own: since
+# 2026-12-09 the directory is in this one, and what the build reads of it is
+# committed (GitHub issue 12; data/block/README.md).  That is two lists.
+# MANIFEST.tsv names each chart's address, which is its version: a paper's
+# study notes are reviewed against its chart, data/study/NNN.toml names the
+# chart reviewed, and a chart revised since fails the build until the notes
+# are reviewed against it (build/study.py).  LIBRARY.tsv names the works
+# checked in Tigran's own copies that a reader who has not logged in to his
+# library can open, each with its page there, which the Bibliography links.
+# The charts themselves, which tools/study/ reads, and originals/, the works
+# where a note was checked against one, are beside the lists and not
+# committed, MASTERS like the repositories above; originals/MANIFEST.tsv, of
+# where each work was downloaded from, is.
 [block]
-path = "../block-sources"
+path = "data/block"
 
 # TeX Live, for one file: Knuth's hyphen.tex, the patterns the press sets the
 # book with (polyglossia `english` loads them, not hyph-en-us).  Not a

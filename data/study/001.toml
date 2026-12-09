@@ -6,7 +6,7 @@
 # the source, as he asked, the rest as proposed.  Re-read the same day for
 # Block's findings that no note gives, by the rule Paper 2 began: eleven added,
 # F9a-F34a, checked in the originals (Illingworth in his first edition of 1894,
-# ../block-sources/originals/), all ruled by Tigran and carried as proposed.
+# data/block/originals/), all ruled by Tigran and carried as proposed.
 
 paper = 1
 chart = "https://urantiabooksources.com/wp-content/uploads/2023/07/001.pdf"
@@ -18,7 +18,7 @@ chart_date = 2023-03-14          # as Block dates it on its first page
 # paper is to use for them (one key, one work: build/study.py one_work_one_key).
 
 # Knudson's publisher as the 1930 title page names it, "The Abingdon Press,
-# New York, Cincinnati, Chicago" (Tigran's DjVu, ../block-sources/originals/
+# New York, Cincinnati, Chicago" (Tigran's DjVu, data/block/originals/
 # LIBRARY.tsv), where Block's list and the edition have "Abingdon-Cokesbury
 # Press", the name of a later printing (Tigran, 2026-10-19).
 [[source]]
@@ -32,7 +32,7 @@ origin = "f7800c54fb22a6c7"
 tex = '''W.~R. Matthews, \emph{God in Christian Thought and Experience} (London: Nisbet \& Co. Ltd., 1930).'''
 
 # Illingworth's publisher as the 1894 title page names it, "London: Macmillan
-# and Co. and New York" (../block-sources/originals/MANIFEST.tsv), where
+# and Co. and New York" (data/block/originals/MANIFEST.tsv), where
 # Block's list and the edition have "The Macmillan Company", the New York
 # firm's later name (Tigran, 2026-10-19).
 [[source]]
@@ -48,7 +48,7 @@ tex = '''Orville J. Nave, \emph{Nave's Topical Bible: A Digest of the Holy Scrip
 # Ellen G. White's two works, which the edition does not list and Block's chart
 # names only in brackets, beside 1:0.5 and 1:1.2.  Tigran, 2026-10-19: "Block
 # says 'compare', but I say it is an obvious source."  Each checked in the
-# original, kept in ../block-sources/originals/ (its MANIFEST.tsv says where
+# original, kept in data/block/originals/ (its MANIFEST.tsv says where
 # from): the Review's issue of April 12, 1892, and the 1911 printing.
 
 [[source]]

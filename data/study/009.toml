@@ -4,7 +4,7 @@
 # press text, the edition's own KJV, the Revised Version (1881) and the
 # Revised Standard Version (1946) where a note names them, the SBL Greek New
 # Testament, and the originals: Smyth's Loeb Aeschylus, vol. II (1926), the
-# University of Toronto's copy (../block-sources/originals/), Heath's Works of
+# University of Toronto's copy (data/block/originals/), Heath's Works of
 # Archimedes (1897) in Tigran's own library (originals/LIBRARY.tsv), and
 # Sadler's Analytic Study of Part I (originals/).  The review, numbered F1-F19
 # in the order of the text, is var/study/review-009.md.  All 19 ruled Yes by

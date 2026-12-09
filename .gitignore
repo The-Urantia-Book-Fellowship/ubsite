@@ -15,3 +15,18 @@ data/uf/*.zip
 # What the site serves, made from them by tools/make_art.py, is committed, in
 # ubsite/static/art/.
 data/art/*.jpeg
+
+# Matthew Block's charts and the works the study notes were checked against
+# (data/block/README.md).  The lists are committed, and the build reads two of
+# them; what they name is not: the charts are his and are published at the
+# addresses MANIFEST.tsv gives, the works are at theirs, and the full record of
+# the library's map names what the library keeps behind a login.  Whatever else
+# is put there is ignored with them.
+data/block/*
+!data/block/README.md
+!data/block/MANIFEST.tsv
+!data/block/LIBRARY.tsv
+!data/block/originals/
+data/block/originals/*
+!data/block/originals/README.md
+!data/block/originals/MANIFEST.tsv

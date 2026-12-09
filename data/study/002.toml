@@ -3,7 +3,7 @@
 # July 1, 2026, read whole, its seven endnotes too), the edition's own KJV, and
 # the originals where the chart and the notes disagree: Hume's Treasure-House,
 # the Review and Herald issues of 1899 and 1900, The Desire of Ages of 1898,
-# Nave's printing of 1901 (../block-sources/originals/), and Overstreet and
+# Nave's printing of 1901 (data/block/originals/), and Overstreet and
 # Knudson in Tigran's DjVus (originals/LIBRARY.tsv).  Twelve of Block's
 # findings that no note of the edition gives are added, F1a and, at Tigran's
 # word once the chart had been read for them, F3a-F17a (2026-10-19).  The
@@ -19,7 +19,7 @@ chart_date = 2026-07-01          # as Block dates it on its first page
 # keys Paper 1 gave those it shares (one key, one work).
 
 # Knudson's publisher as the 1930 title page names it, "The Abingdon Press,
-# New York, Cincinnati, Chicago" (Tigran's DjVu, ../block-sources/originals/
+# New York, Cincinnati, Chicago" (Tigran's DjVu, data/block/originals/
 # LIBRARY.tsv), where Block's list and the edition have "Abingdon-Cokesbury
 # Press", the name of a later printing (Tigran, 2026-10-19).
 [[source]]

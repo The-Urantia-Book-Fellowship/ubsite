@@ -80,7 +80,7 @@ class Study(unittest.TestCase):
         self.at = git(self.repo, "rev-parse", "HEAD")
         self.data = pathlib.Path(self.tmp.name) / "data"
         self.data.mkdir()
-        self.block = {"path": self.data, "charts": {0: {"url": CHART}}}
+        self.block = {"path": self.data, "charts": {0: {"url": CHART}}, "library": []}
         report = Report()
         self.orig = reader.read(self.tex, self.at, [0], report)[0]
         self.assertEqual(report.problems, [])
@@ -305,9 +305,12 @@ class Study(unittest.TestCase):
         self.assertIn("study-unaccounted", codes(self.attach()[2]))
 
     def test_a_work_that_can_be_read_freely_has_its_page(self):
-        """originals/LIBRARY.tsv gives a work its page in Tigran's library when
-        `public` is yes, and only then; a line out of form fails: `public`
-        other than yes or no, a key twice, or a page that is not its file's."""
+        """data/block/LIBRARY.tsv gives a work its page in Tigran's library.
+        The list is committed and holds only works a reader who has not
+        logged in can open, so a line whose `public` is no fails, as one out
+        of form does: `public` other than yes or no, a key twice, or a page
+        that is not its file's.  And the list's absence fails, where it built
+        a Bibliography with no page until 2026-12-09."""
         self.toml()
         page = "https://ulib.example/#/item/Science/Philosophy/Hart/Man's Vision.pdf"
         line = {"key": "Hart", "file": "/Books/Science/Philosophy/Hart/Man's Vision.pdf",
@@ -315,9 +318,11 @@ class Study(unittest.TestCase):
                 "public": "yes"}
         other = {"key": "Other", "file": "/Books/Other.pdf",
                  "url": "https://ulib.example/#/item/Other.pdf", "public": "no"}
-        for rows, url, want in [(None, None, []),
-                                ([line, other], line["url"], []),
-                                ([{**line, "public": "no"}], None, []),
+        for rows, url, want in [(None, None, ["library-missing"]),
+                                ([], None, []),
+                                ([line], line["url"], []),
+                                ([line, other], line["url"], ["library-private"]),
+                                ([{**line, "public": "no"}], None, ["library-private"]),
                                 ([{**line, "public": "Yes"}], None, ["library-public"]),
                                 ([line, line], line["url"], ["library-key-twice"]),
                                 ([{**line, "url": page}], None, ["library-url"]),
@@ -332,6 +337,13 @@ class Study(unittest.TestCase):
                 _, built, report = self.attach()
                 self.assertEqual(codes(report), want)
                 self.assertEqual([s["url"] for s in built.sources], [url])
+        # The full record, originals/LIBRARY.tsv, is held to the same form
+        # (tests/test_block.py), and there a line that is not public is in place.
+        report = Report()
+        self.assertEqual(study.library_form([line, other], "the record", report), [line, other])
+        self.assertEqual(report.problems, [])
+        self.assertEqual(study.library_form([line, {**other, "public": "No"}], "the record", report), [line])
+        self.assertEqual(codes(report), ["library-public"])
 
     def test_a_key_names_one_work_in_every_paper(self):
         """The Bibliography lists a work once, by its key, whichever paper
@@ -419,16 +431,23 @@ class Study(unittest.TestCase):
         f.write_text(text, encoding="utf-8")
         want = pathlib.Path(self.tmp.name) / "expectations.toml"
 
-        def run(**over):
+        lists = {"charts": {0: {"url": CHART}}, "sha256": "c" * 64, "library": [], "library_sha256": "d" * 64}
+
+        def run(block=lists, **over):
             v = {"study_footnotes": 2, "papers_with_notes": 1, "human_sources": 1, "papers_with_sources": 1,
                  "origins_sha256": f'"{study.origins_sha256(f)}"'} | over
             want.write_text("[study]\n" + "".join(f"{k} = {x}\n" for k, x in v.items()), encoding="utf-8")
             out = io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-                rc = study.check({"charts": None}, f, want)
+                rc = study.check(block, f, want)
             return rc, out.getvalue()
 
         self.assertEqual(run()[0], 0)
+        # Block's list and the library's map are committed (data/block/): either gone fails
+        for gone in ("charts", "library"):
+            rc, said = run(lists | {gone: None})
+            self.assertEqual(rc, 1, gone)
+            self.assertIn("which is committed", said)
         rc, said = run(study_footnotes=3)
         self.assertEqual(rc, 1)
         self.assertIn("EXPECTED 3", said)
@@ -475,7 +494,7 @@ class Study(unittest.TestCase):
         one claiming an origin is refused."""
         self.toml(notes=[("0:0.1", "mortals of Urantia", "none", "The review's own.", None)],
                   sources=[], dropped=[], chart="none", dated=None)
-        self.block = {"path": self.data, "charts": {}}
+        self.block = {"path": self.data, "charts": {}, "library": []}
         report = Report()
         cur = study.load_curated(report, self.data)
         study.attach(press(), cur, {}, self.block, report)
@@ -492,7 +511,7 @@ class Study(unittest.TestCase):
         self.toml(chart="none", dated=None, notes=[("0:0.1", "mortals of Urantia", self.orig.notes[0].origin,
                                                     r"See \cite{Hart}.", None)])
         self.assertEqual(codes(self.attach()[2]), ["block-chart-new"])
-        self.block = {"path": self.data, "charts": {}}
+        self.block = {"path": self.data, "charts": {}, "library": []}
         self.assertEqual(codes(self.attach()[2]), [])
 
     def test_a_chart_is_named_with_blocks_date(self):
@@ -508,7 +527,7 @@ class Study(unittest.TestCase):
                          ({**none, "dated": "2019-12-04"}, ["study-chart-date"]),
                          ({**none, "dated": None}, [])]:
             with self.subTest(**kw):
-                self.block = {"path": self.data,
+                self.block = {"path": self.data, "library": [],
                               "charts": {} if kw.get("chart") == "none" else {0: {"url": CHART}}}
                 self.toml(**kw)
                 self.assertEqual(codes(self.attach()[2]), want)

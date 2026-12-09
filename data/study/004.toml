@@ -6,7 +6,7 @@
 # 1912, its pages confirmed in the first printing (Cornell's scan, archive.org
 # cu31924029077836), Knudson in Tigran's DjVu (originals/LIBRARY.tsv), Nave's
 # printing of 1901 and Sadler's Analytic Study of Part I
-# (../block-sources/originals/).  Three of Block's findings that no note gives
+# (data/block/originals/).  Three of Block's findings that no note gives
 # are added (F9a, F11a, F11b), and six found in review that neither Block nor
 # the edition gives (F0a, F1a, F5a, F6a, F7a, F18a).  The review, numbered
 # F1-F18 in the order of the text, each added note after the one before it

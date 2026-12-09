@@ -24,7 +24,6 @@ The source repositories must be at the paths `sources.toml` gives, relative to t
 |---|---|---|
 | `press` | `../urantia-uversa-press-claude` | from the working tree |
 | `index` | `../index` | **at HEAD**, never the working tree |
-| `block` | `../block-sources` | Matthew Block's charts, no git: `make data` reads its `MANIFEST.tsv` alone, which counts once a paper's notes are reviewed |
 
 **The press's directory may be called anything.** Here it is `urantia-uversa-press-claude`; the repository on GitHub is `urantia-uversa-press`, and a clone under that name, or any other, needs one line changed, the `path` of `[press]` in `sources.toml`, and nothing else (since 2026-12-09). The one place that depended on the name was the oracle of the plain text: the index's `build_srt.py` reads the press at `../urantia-uversa-press-claude/tex`, a constant of its own, and `build/oracle.py` now links the press into its sandbox under the name that constant gives, read from the script, wherever the press is and whatever it is called.
 
@@ -45,6 +44,19 @@ hide make offline
 ```
 
 The Bible needs none of them: `var/bible.db` is built from `data/kjv/`, `data/rsb/` and `data/bible.toml` alone (`make bible`, which `make data` runs where they have moved), the study edition's KJV and Tigran's Russian Synodal edition each converted once on 2026-11-21 (`data/kjv/README.md`, `data/rsb/README.md`). `./deploy/deploy.sh` ships it beside `var/ub.db`, only where a host's is another.
+
+**Matthew Block's charts are not needed either** (since 2026-12-09, GitHub issue 12). What the build reads of them is in this repository, `data/block/`: the list of his charts by address and SHA-256, which the reviewed papers' notes are held to, and the map of the works that can be read in Tigran's library, whose pages the Bibliography links. The charts and the works themselves lie beside the lists on the machine where the notes are reviewed, ignored by git, and no build, gate or test needs them: `data/block/README.md` says where each is published. To prove it, run the four targets with that directory holding its committed files alone (`tests/test_block.py` then says which of its tests it skipped for want of a file):
+
+```
+rm -rf var/as-cloned
+mkdir -p var/as-cloned
+git ls-files -z data/block | xargs -0 cp --parents -t var/as-cloned
+clone() { bwrap --dev-bind / / --bind "$PWD/var/as-cloned/data/block" "$PWD/data/block" -- "$@"; }
+clone make data
+clone make check
+clone make test
+clone make offline
+```
 
 Then:
 

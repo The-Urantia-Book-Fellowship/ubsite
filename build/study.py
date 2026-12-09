@@ -34,7 +34,7 @@ a machine can:
     Everything else holds, an origin unknown or claimed twice above all.  The
     review of the paper takes the key out.
   * The copy names the chart of Matthew Block's it was checked against, the
-    address `../block-sources/MANIFEST.tsv` gives the paper's chart, or "none".
+    address `data/block/MANIFEST.tsv` gives the paper's chart, or "none".
     A chart revised since, or a chart where there was none, fails the build:
     a note on a human source is never older than the chart it relies on.  It
     names the chart's date too, `chart_date`, as Block dates it on its first
@@ -47,10 +47,16 @@ a machine can:
     what it gives for his, `corrects`, and the card's credit says so (Tigran,
     2026-10-19): at 2:7.6, p. 788 for his 610.  Only such a note may.
   * A work that can be read freely in Tigran's library has its page there, the
-    `url` of its line in `../block-sources/originals/LIBRARY.tsv` with `public`
-    yes, which the Bibliography and a card link (Tigran, 2026-10-25).  An
-    anonymous request answered that, which the build cannot ask: it holds the
-    line to its form, its page to its file, and the column to yes or no.
+    `url` of its line in `data/block/LIBRARY.tsv`, which the Bibliography and
+    a card link (Tigran, 2026-10-25).  An anonymous request answered that,
+    which the build cannot ask: it holds the line to its form and its page to
+    its file.  That list is committed and holds only such works, `public` yes:
+    it is the public lines of the full record, `data/block/originals/
+    LIBRARY.tsv`, which is kept by hand beside the works and is not committed,
+    the rest of its lines naming what the library keeps behind a login (Tigran,
+    2026-12-07).  A line that is not public fails the build, and so does the
+    list's absence, which until 2026-12-09 built a Bibliography with no page
+    linked and said nothing.
   * A note stands in the press text after the words its `after` gives, which
     occur once in the paragraph and end a word.  The study text is British
     and metricated (23:3.2 "299,789 kilometres" for "186,280 miles"), so an
@@ -298,9 +304,16 @@ def check(block: dict, path: pathlib.Path = ORIGINS, expect: pathlib.Path = EXPE
     if ahead:
         print(f"  with notes written ahead of their review: {', '.join(map(str, ahead))}")
     if block["charts"] is None:
-        print("  Block's charts: no MANIFEST.tsv")
+        print("  Block's charts: no MANIFEST.tsv   EXPECTED data/block/MANIFEST.tsv, which is committed")
+        rc = 1
     else:
         print(f"  Block's charts: {len(block['charts'])} papers, manifest {block['sha256'][:12]}")
+    if block["library"] is None:
+        print("  the library's map: no LIBRARY.tsv   EXPECTED data/block/LIBRARY.tsv, which is committed")
+        rc = 1
+    else:
+        print(f"  the library's map: {len(block['library'])} works a reader can open there,"
+              f" {block['library_sha256'][:12]}")
     return rc
 
 
@@ -462,8 +475,8 @@ def _account(cur: Curated, orig: Originals, where: str, report) -> None:
 def _chart(cur: Curated, block: dict, where: str, report) -> str | None:
     """The date of the chart the notes were checked against, 'YYYY-MM-DD', or None."""
     if block["charts"] is None:
-        report.hard("block-manifest-missing", str(block["path"]),
-                    "no MANIFEST.tsv: refresh with ../explore-tools/block_fetch.py")
+        report.hard("block-manifest-missing", _listed(block, "MANIFEST.tsv"),
+                    "the list of Block's charts is not here: it is committed, restore it")
         return None
     row = block["charts"].get(cur.paper)
     if cur.chart == "none":
@@ -493,20 +506,23 @@ LIBRARY_COLUMNS = ("key", "file", "url", "public")
 LIBRARY_ROOT = "/Books/"            # the library's root: a file's page is #/item/ and its path under it
 
 
-def _library(block: dict, report) -> dict[str, str]:
-    """{key: page} for the works of originals/LIBRARY.tsv an anonymous reader
-    can open.  Each line is held to its form: its key once, `public` yes or no,
-    and its page the library's for its file, `#/item/` and the file's path under
-    /Books, so that the two columns cannot drift apart.  The host is the
-    file's to name: no address is written here."""
-    rows = block.get("library")
-    if rows is None:
-        return {}
-    where = f"{block['path']}/originals/LIBRARY.tsv"
+def _listed(block: dict, name: str) -> str:
+    """One of data/block/'s lists, as a message names it."""
+    path = block["path"] / name
+    return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else str(path)
+
+
+def library_form(rows: list[dict], where: str, report) -> list[dict]:
+    """The lines of a map of the library that hold to their form, the others
+    reported: its key once, `public` yes or no, and its page the library's for
+    its file, `#/item/` and the file's path under /Books, so that the two
+    columns cannot drift apart.  The host is the file's to name: no address is
+    written here.  For the committed map, and for the full record where it is
+    (tests/test_block.py)."""
     if rows and not set(LIBRARY_COLUMNS) <= set(rows[0]):
         report.hard("library-columns", where, f"needs the columns {', '.join(LIBRARY_COLUMNS)}")
-        return {}
-    out: dict[str, str] = {}
+        return []
+    good: list[dict] = []
     seen: set[str] = set()
     for r in rows:
         at = f"{where} {r['key']}"
@@ -521,8 +537,27 @@ def _library(block: dict, report) -> dict[str, str]:
                 or not r["url"].endswith(page):
             report.hard("library-url", at, f"{r['url']} is not the page of {r['file']}, https://…/{page}")
             continue
-        if r["public"] == "yes":
-            out[r["key"]] = r["url"]
+        good.append(r)
+    return good
+
+
+def _library(block: dict, report) -> dict[str, str]:
+    """{key: page} for the works of data/block/LIBRARY.tsv, each of which an
+    anonymous reader can open: the list is committed, and holds no other."""
+    where = _listed(block, "LIBRARY.tsv")
+    rows = block.get("library")
+    if rows is None:
+        report.hard("library-missing", where,
+                    "the map of the works that can be read in the library is not here: it is committed, restore it")
+        return {}
+    out: dict[str, str] = {}
+    for r in library_form(rows, where, report):
+        if r["public"] != "yes":
+            report.hard("library-private", f"{where} {r['key']}",
+                        "public = no: this list is committed and holds only what a reader who has not logged in"
+                        " can open; the line belongs to originals/LIBRARY.tsv alone")
+            continue
+        out[r["key"]] = r["url"]
     return out
 
 

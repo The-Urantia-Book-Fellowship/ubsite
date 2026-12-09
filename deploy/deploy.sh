@@ -173,6 +173,17 @@ if [ -n "$(git status --porcelain -- data/kjv data/rsb data/bible.toml)" ]; then
     exit 1
 fi
 
+# Matthew Block's lists (data/block/, build/study.py): the charts the reviewed
+# papers' notes are held to, and the map of the works that can be read in the
+# library, whose pages the Bibliography links.  A list not committed is on no
+# record: the database would name, by its SHA-256, a file no checkout has.
+if [ -n "$(git status --porcelain -- data/block)" ]; then
+    echo "refusing: data/block/ holds a list that is not committed." >&2
+    echo "          Review the diff and commit it, then deploy." >&2
+    git status --short -- data/block >&2
+    exit 1
+fi
+
 # The home page's passages of the moment (build/passage.py): a list Tigran
 # rules, a line at a time or a part whole.  One made for a look at the page before he has ruled
 # says so in its first lines (tools/passages/apply.py rule --accept), and one
@@ -190,9 +201,12 @@ fi
 # of the user's and not the repository's, so that the list of untracked files
 # below does not name them: the plans the work is done from (.claude/, in the
 # project since 2026-11-28) and an editor's settings.  Neither is the site's.
+# And data/block/ whole: a host reads nothing there, and beside its lists are
+# 900 MB that the repository ignores (.gitignore), which the list of untracked
+# files does not name either.
 EXCLUDES=(--exclude '.git/' --exclude '.venv/' --exclude '__pycache__/' --exclude 'var/'
           --exclude 'export/' --exclude 'data/uf/*.zip' --exclude 'data/art/*.jpeg'
-          --exclude '.claude/' --exclude '.obsidian/')
+          --exclude 'data/block/' --exclude '.claude/' --exclude '.obsidian/')
 NEXT="$DEST.next"
 
 # The venv, synced to the requirements staged in $NEXT before any of it is

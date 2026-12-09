@@ -10,9 +10,9 @@
 # at 32:3.10.  Checked against the press text, the edition's own KJV, the
 # Revised Version where a note gives it, ESA's Gaia pages, Shapley's part of
 # The Scale of the Universe (1921) in NASA's transcript, Baker's The Universe
-# Unfolding (1932) in the Internet Archive's PDF of its lending copy and
-# Holland's Marble Prophecy (1872) in Princeton's scan, both in
-# ../block-sources/originals/ and read in the page images, Geoffrey of
+# Unfolding (1932) in Tigran's copy (originals/LIBRARY.tsv) and Holland's
+# Marble Prophecy (1872) in Princeton's scan (data/block/originals/), both
+# read in the page images, Geoffrey of
 # Monmouth's Historia and Vita Merlini, and Rhys's Studies in the Arthurian
 # Legend (Oxford, 1891), the Internet Archive's copy, pp. 331-336
 # and 362.  The review, numbered F1-F4 and F1a-F1c, F4a-F4e in the order of
@@ -28,10 +28,9 @@ paper = 32
 chart = "none"
 
 # Added: F3 quotes it, pp. 32 and 113 (Block's chart of Paper 15, which
-# identifies it as a source of 15:3, quotes both passages).  The Archive only
-# lends it (universeunfoldin0000robe); checked in the Archive's own PDF of its
-# lending copy, which Tigran put in originals/ (MANIFEST.tsv): the title and
-# copyright pages and pp. 32 and 113, in the page images.
+# identifies it as a source of 15:3, quotes both passages).  Checked in
+# Tigran's copy (originals/LIBRARY.tsv): the title and copyright pages and
+# pp. 32 and 113, in the page images.
 [[source]]
 key = "Baker1932"
 origin = "none"
