@@ -8,6 +8,9 @@
 
 [press]
 # The authoritative text.  Uversa Press 3rd edition.
+# Its directory may be called anything: a clone under the repository's own
+# name, urantia-uversa-press, needs this one line changed and nothing else
+# (since 2026-12-09; build/oracle.py press_as, README.md, Setup).
 path = "../urantia-uversa-press-claude"
 tex  = "tex"
 rev  = "worktree"          # or a git revision

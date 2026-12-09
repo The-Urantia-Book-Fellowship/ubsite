@@ -127,5 +127,95 @@ class WhatABuildReads(unittest.TestCase):
             self.assertFalse((ROOT / gone).exists(), gone)
 
 
+SCRIPT = """\
+import glob, os
+TEXDIR = "../as-the-index-knows-it/tex"
+OUT = "data/srt.jsonl"
+files = sorted(glob.glob(os.path.join(TEXDIR, "p[0-9][0-9][0-9].tex")))
+with open(OUT, "w", encoding="utf-8") as f:
+    f.write("".join(open(x, encoding="utf-8").read() for x in files))
+"""
+
+
+class ThePressUnderAnyName(unittest.TestCase):
+    """build/oracle.py build_srt: the index's build_srt.py reads the press at
+    "../<a name>/tex", a constant of its own, and the press's directory need
+    not have that name on the machine that builds: on GitHub the repository is
+    urantia-uversa-press.  The link the script reads through is made under the
+    name the script gives (2026-12-09)."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.tmp.name) / "ubsite"
+        self.index = pathlib.Path(self.tmp.name) / "index"
+        self.press = pathlib.Path(self.tmp.name) / "cloned-under-another-name"
+        (self.root / "var").mkdir(parents=True)
+        self.index.mkdir()
+        (self.press / "tex").mkdir(parents=True)
+        (self.press / "tex" / "p000.tex").write_text("the Foreword\n", encoding="utf-8")
+        self.script = self.index / "build_srt.py"
+        self.script.write_text(SCRIPT, encoding="utf-8")
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def build(self):
+        from unittest import mock
+        from build import oracle
+        from build.problems import Report
+        report = Report()
+        with mock.patch.object(oracle, "ROOT", self.root):
+            made = oracle.build_srt({"index": {"path": self.index}, "press": {"path": self.press}}, report)
+        return made, sorted({p.code for p in report.problems})
+
+    def test_the_script_finds_the_press_whatever_its_directory_is_called(self):
+        made, codes = self.build()
+        self.assertEqual(codes, [])
+        self.assertEqual(made, self.root / "var" / "oracle" / "data" / "srt.jsonl")
+        self.assertEqual(made.read_text(encoding="utf-8"), "the Foreword\n")
+        link = self.root / "var" / "as-the-index-knows-it"
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(link.resolve(), self.press.resolve())
+        self.assertFalse((self.root / "var" / self.press.name).exists(), "no link under the directory's own name")
+        # and again, over the link of the run before
+        self.assertEqual(self.build()[1], [])
+
+    def test_a_script_whose_texdir_is_not_understood_is_refused(self):
+        for bad in (SCRIPT.replace('TEXDIR = "../as-the-index-knows-it/tex"', "TEXDIR = find_the_press()"),
+                    SCRIPT.replace("../as-the-index-knows-it/tex", "../../elsewhere/press/tex"),
+                    SCRIPT.replace("../as-the-index-knows-it/tex", "../as-the-index-knows-it/src"),
+                    SCRIPT.replace("../as-the-index-knows-it/tex", "/an/absolute/path/tex"),
+                    SCRIPT.replace("../as-the-index-knows-it/tex", "../../tex"),
+                    SCRIPT + 'TEXDIR = "../a-second/tex"\n',
+                    SCRIPT.replace("TEXDIR", "TEX_DIR")):
+            with self.subTest(bad=bad[:60]):
+                self.script.write_text(bad, encoding="utf-8")
+                made, codes = self.build()
+                self.assertEqual((made, codes), (None, ["oracle-texdir"]))
+                self.assertEqual(sorted(p.name for p in (self.root / "var").iterdir()), [], "nothing made, nothing linked")
+
+    def test_what_is_in_the_way_is_left_alone(self):
+        """A file or a directory of that name under var/ is no link of ours:
+        it is not removed, and the oracle fails saying so."""
+        kept = self.root / "var" / "as-the-index-knows-it"
+        kept.mkdir()
+        (kept / "something.db").write_text("kept", encoding="utf-8")
+        made, codes = self.build()
+        self.assertEqual((made, codes), (None, ["oracle-build-failed"]))
+        self.assertEqual((kept / "something.db").read_text(encoding="utf-8"), "kept")
+
+    def test_the_real_script_is_understood(self):
+        """The index's own build_srt.py, where it is on this machine."""
+        from build import oracle
+        from build.problems import Report
+        script = config.load()["index"]["path"] / "build_srt.py"
+        if not script.exists():
+            self.skipTest("no index here")
+        report = Report()
+        self.assertTrue(oracle.press_as(script, report))
+        self.assertEqual(report.problems, [])
+
+
 if __name__ == "__main__":
     unittest.main()
