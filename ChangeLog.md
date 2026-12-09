@@ -10,6 +10,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Added
 
+- E-ink screen, a switch in Settings, Reading, for an e-ink tablet: the page is black on white with nothing pale and nothing that moves by itself, and a finger drawn up the page turns one whole screen at once, drawn down one back, where dragging the page was too slow to read; a tap still names its paragraph. It is kept on that device alone.
 - A small disc after the site's address, under its name at the top of every page, says whether the site can be reached: green when online, a red ring when offline. Opening a page asks the site again if it has not been heard from for five minutes, so a new version of the site also reaches your offline copy within minutes rather than an hour.
 - In an answer of Search by meaning the words of your question are marked wherever its passages, your translations of them, the index's entries, the study notes and the King James Version have them, in any of their forms, death and deaths, молитва and молитвы, as the ordinary search marks the words it found.
 - An account is now the same at both of the site's addresses, ubsite.sigmaai.au and ubsite.ddns.net: sign in at either, with no second account to make, and your settings, your bookmarks and the place you last read are at the other within five minutes, and at once when you open your account's menu there. Privacy says what the two servers pass to each other, and how an account is deleted from both.
@@ -234,6 +235,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Fixed
 
+- With translations in parallel columns, turning the page by Page Down, Space or an arrow key no longer leaves the line you were to read next hidden under the columns' names.
 - The Urantia Foundation's Russian translation is shown with sixteen misprints of its 2024 release mended, in fourteen paragraphs: a word printed twice at 0:12.2, «вечный вечный союз», and at 146:5.2, «после после», a quotation mark too many or of the wrong kind at 8:4.8, 40:6.2 and 131:2.10, and a space, a stop or a dash amiss in nine more.
 - On a phone the account's mark at the header's corner is no longer left out where the controls do not fit beside the name: it stays at every Interface text size, and the half-disc of light or dark, the language and full screen give way instead, in that order. At Larger it had been missing from a phone 412 px wide, and at Standard from one 360 px wide.
 - In an answer of Search by meaning the line that opens a paragraph's translations, and on a phone its index entries, no longer stands too close under the last paragraph of a passage: it is as far below the text there as under any other paragraph.

@@ -47,6 +47,25 @@ READING = [
      [("system", "System", "as this device is set", ""),
       ("light", "Light", "", ""),
       ("dark", "Dark", "", "")], ""),
+    # An e-ink screen (Tigran, GitHub issue 14, 2026-12-09, of his Viwoods
+    # AiPaper, a 10.6" e-ink tablet running Chrome: the paper not white, "so
+    # the contrast is not maximum", and the scrolling "too slow to be
+    # useable"; asked whether one switch or a fourth theme with a switch for
+    # the scrolling beside it, "one 'e-Ink screen' switch in Settings will
+    # do").  One switch for all that such a panel needs, since no reader wants
+    # one part of it without the rest: black on white with nothing pale, and
+    # nothing that moves by itself (ub.css :root[data-eink="true"], ub.js
+    # ubCalm).  No browser says that its screen is e-ink (Chrome there
+    # answers `update: fast` and `monochrome: 0`), so it is the reader's to
+    # turn on.  The device's own (DEVICE): it is chosen for a screen, as the
+    # text's size is, and must not follow the account to a phone, which is
+    # why it is no fourth Theme, a setting that does.  While it is on Theme
+    # means nothing here and is greyed (NEEDS), and the header's half-disc,
+    # its shortcut, is not shown; and so is Words of Jesus in red (Show), at
+    # his word the same day, once he had it on the panel: "should be disabled
+    # and greyed out if E-ink is selected".  Red there is a greyer black.
+    ("eink", "switch", "E-ink screen", False, [],
+     "black on white, with nothing pale; a finger drawn up or down turns one screen"),
     # The interface, 100% to 125% of the root size: everything set in rem
     # follows, the header, the Contents, the margin, Settings, the player, as
     # with the browser's zoom.  It was Text size until 2026-11-10, when Tigran
@@ -409,8 +428,9 @@ SPARED = ["lang"]
 # day: "if I was reading with translations unfolded on the phone I expect to
 # see them unfolded on the computer or tablet also, as long as I am logged in
 # to the same Google account"; the tab asked of him, and "follows too").  The
-# browser sends none of these, and the server takes none (followed()).
-DEVICE = ["uisize", "size", "lead", "width", "bvoice", "trvoices", "rail", "margin", "toc"]
+# browser sends none of these, and the server takes none (followed()).  And
+# since 2026-12-09 E-ink screen, which says what this device's screen is.
+DEVICE = ["uisize", "size", "lead", "width", "bvoice", "trvoices", "rail", "margin", "toc", "eink"]
 
 # The settings that came to follow the account after the first exchange was
 # written, each by the version of the exchange that first knows it
@@ -479,9 +499,12 @@ SITE_VERIFICATION: dict[str, str] = {"ubsite.ddns.net": "googleac12221f9529c294.
 # not met greys those that need it too.  An empty list is unmet too
 # (`translations` being '' with none ticked), which the switch for the
 # translations in columns needed until 2026-11-16, and nothing does now.
+# Theme is a pair again since 2026-12-09: it means something only while E-ink
+# screen is off, which has its own black on white whatever the theme; and so
+# is Words of Jesus in red, which that screen draws black with the rest.
 NEEDS = {"voice": "listen", "rate": "listen",
          "follow": "listen", "onward": "listen", "notesearch": "notes",
-         "studysearch": "studynotes"}
+         "studysearch": "studynotes", "theme": ("eink", "false"), "redletter": ("eink", "false")}
 
 
 def _item(key, kind, label, default, choices, hint) -> dict:

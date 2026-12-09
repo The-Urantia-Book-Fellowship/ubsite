@@ -115,11 +115,14 @@
   }
 
   // Nothing is to move by itself: the device asks for reduced motion (GitHub
-  // issue 14, 2026-12-09; ub.css, "Reduced motion").  What a script would
-  // scroll smoothly then goes at once: Follow along (listen.js), the chart's
-  // arrows and its entries (cosmo.js), a figure's row (units.js).  Asked each
-  // time, since a reader may change it with the page open.
-  window.ubCalm = function () { return matchMedia('(prefers-reduced-motion: reduce)').matches; };
+  // issue 14, 2026-12-09; ub.css, "Reduced motion"), or Settings' E-ink
+  // screen is on.  What a script would scroll smoothly then goes at once:
+  // Follow along (listen.js), the chart's arrows and its entries (cosmo.js),
+  // a figure's row (units.js).  Asked each time, since a reader may change
+  // either with the page open.
+  window.ubCalm = function () {
+    return document.documentElement.dataset.eink === 'true' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  };
 
   window.ubSettings = {
     voices: voices,
@@ -3603,13 +3606,31 @@
     }
     return null;
   }
+  // E-ink screen (Settings; GitHub issue 14, 2026-12-09) is on.
+  function einkOn() { return document.documentElement.dataset.eink === 'true'; }
+  // Where the text begins under what is stuck at the window's top: the
+  // columns' names (article.cmp .cmpnames, the Bible's .bnames), which stand
+  // there from the first turn on.  Until 2026-12-09 a turn took no account of
+  // them, and in columns the line to pick up at came to rest under the names,
+  // the next one cut by them (found for the issue, on the tablet, which reads
+  // in columns).  Not the running head, which goes as the page moves.
+  function turnTop() {
+    var n = document.querySelector('main article.cmp .cmpnames, main article.bcmp .bnames'), h;
+    h = n && getComputedStyle(n).position === 'sticky' ? n.getBoundingClientRect().height : 0;
+    return h ? h + 2 : EDGE;
+  }
   function turn(dir) {
     var col = document.querySelector('main :is(p.t, p.kv)[id]'), pl = document.querySelector('.player'),
-        lo = EDGE, hi = innerHeight - EDGE, x, L, d;
-    if (!col) return false;
-    // Not under the player, while it is open.
+        fb = document.querySelector('.fbar'), lo = turnTop(), hi = innerHeight - EDGE, x, L, d;
+    // Where the book's text is; and on an e-ink screen every page, which a
+    // finger cannot drag there (the stroke, below), but the chart, which
+    // has its own keys.
+    if (!col && (!einkOn() || document.documentElement.classList.contains('cchart'))) return false;
+    // Not under the player, while it is open; nor, on a page that is not the
+    // text's, under the bar at the foot, which stays there.
     if (pl && pl.offsetParent) hi = Math.min(hi, pl.getBoundingClientRect().top - EDGE);
-    x = col.getBoundingClientRect();
+    if (!col && fb && fb.getClientRects().length) hi = Math.min(hi, fb.getBoundingClientRect().top - EDGE);
+    x = (col || document.querySelector('main') || document.body).getBoundingClientRect();
     x = x.left + x.width / 2;
     L = dir > 0 ? whole(x, hi, -4, lo, hi) : whole(x, lo, 4, lo, hi);
     d = L ? (dir > 0 ? L.top - lo : L.bottom - hi) : 0;
@@ -3757,6 +3778,66 @@
   }, { passive: true });
   document.addEventListener('touchcancel', gestGone, { passive: true });
   document.addEventListener('ub:swap', gestGone);
+  // The stroke, on an e-ink screen (Settings' E-ink screen; Tigran, GitHub
+  // issue 14, 2026-12-09: "The scrolling is too slow to be useable").  Such
+  // a panel redraws itself whole at every step of a page dragged under a
+  // finger.  So there the browser does not drag the page (ub.css touch-action
+  // on the root), and a finger drawn up the page turns one screen, drawn down
+  // one back, at once and whole lines kept (turn, above): one redraw.  His
+  // choice, tried by finger on the tablet that day ("works perfectly"), over
+  // two buttons laid over the text and over a tap that turns, gone since
+  // 2026-11-17: a stroke is no tap, and no click follows one, so a tap still
+  // names its paragraph.  At least 30 px, and more down than across, which a
+  // swipe to the next section never is (twice as far across as down, above).
+  // Not with a second finger, which pinches; nor on a page pinched larger,
+  // which a finger pans as ever (.zoomed, kept here from the visual
+  // viewport, lifts the rule); nor while words are selected or a dialog is
+  // open; nor begun on a field, a card, the player or a bar; nor on the
+  // chart, which is drawn across as well as down.  And a box that scrolls by
+  // itself turns as the page does, by nine tenths of its own height, where
+  // the stroke begins in it: the Contents, a card's words, a panel of
+  // Settings, What's new, the bookmarks, the player's voices (INK_BOXES,
+  // which ub.css holds still under the finger by the same rule).  Any other
+  // such box is left to the browser.
+  var INK_STROKE = 30, inkAt = null, inkVV = window.visualViewport,
+      INK_BOXES = '.rail, .pop .body, dialog.settings .panel, .offnews, .fsheet, .player .voices';
+  function inkZoom() { document.documentElement.classList.toggle('zoomed', !!inkVV && inkVV.scale > 1.01); }
+  if (inkVV) { inkVV.addEventListener('resize', inkZoom); inkZoom(); }
+  // The box about t that scrolls up and down by itself, if any.
+  function inkBox(t) {
+    var root = document.documentElement, o;
+    for (var e = t; e && e !== root && e !== document.body; e = e.parentElement) {
+      if (e.scrollHeight > e.clientHeight + 1 &&
+          ((o = getComputedStyle(e).overflowY) === 'auto' || o === 'scroll')) return e;
+    }
+    return null;
+  }
+  // On a screen, or back: the box's own height, or the page's (turn).
+  function inkGo(box, dir) {
+    if (box) box.scrollBy({ top: dir * box.clientHeight * .9, behavior: 'instant' });
+    else turn(dir);
+  }
+  document.addEventListener('touchstart', function (ev) {
+    var p = ev.touches[0], t = ev.target, root = document.documentElement, box;
+    inkAt = null;
+    if (ev.touches.length !== 1 || !einkOn() || !t.closest) return;
+    if (root.classList.contains('zoomed') || root.classList.contains('cchart')) return;
+    if (!getSelection().isCollapsed || t.closest('input, textarea, select, [contenteditable]')) return;
+    box = inkBox(t);
+    if (box ? !box.matches(INK_BOXES)
+            : document.querySelector('dialog[open]') || t.closest('.pop, .player, .runhead, .fbar, .tour-card')) return;
+    inkAt = { x: p.clientX, y: p.clientY, id: p.identifier, box: box };
+  }, { passive: true });
+  document.addEventListener('touchend', function (ev) {
+    var s = inkAt, p = ev.changedTouches[0], dx, dy;
+    inkAt = null;
+    if (!s || ev.touches.length || !p || p.identifier !== s.id) return;
+    dx = p.clientX - s.x; dy = p.clientY - s.y;
+    if (Math.abs(dy) < INK_STROKE || Math.abs(dy) <= Math.abs(dx) || !getSelection().isCollapsed) return;
+    inkGo(s.box, dy < 0 ? 1 : -1);
+  }, { passive: true });
+  document.addEventListener('touchcancel', function () { inkAt = null; }, { passive: true });
+  document.addEventListener('ub:swap', function () { inkAt = null; });
   // Only a finger's tap, or a pen's: a mouse's click selects words.  And the
   // selection as it stood before the tap, which the browser clears before the
   // tap's click (tapHead, below).

@@ -145,6 +145,7 @@ The ML environments (`venv-align`, `venv-tts`, `venv-vllm`, and since 2026-11-24
 - **The quiz** (2026-10-28): `data/quiz/NNN.toml`, the master since 2026-11-22 (`build/quiz.py`, `data/quiz/README.md`), asked at `/quiz` and `/quiz/N` (`static/quiz.js`); and its board, a line the account's, one at both addresses (`ubsite/board.py`). `tests/test_board.py`, `tools/quiz_e2e.py`.
 - **Help and the tour** (2026-11-06): `/help` (`templates/help.html`) and the tour (`static/help.js`); Help, What's new? and About the last line of Settings (`base.html p.helpline`), Help in the footer too.
 - **Gestures** (2026-11-23): Settings' Gestures, on a touch screen, a swipe across the text clicking the transport bar (`ub.js gestOn`). `tools/swipe_e2e.py`.
+- **An e-ink screen** (2026-12-09): Settings' E-ink screen, the device's own: black on white with nothing pale (`ub.css :root[data-eink="true"]`), nothing that moves by itself, which a device asking for reduced motion has too (`ub.js ubCalm`), and a finger's stroke up or down turning one screen (`ub.js inkAt`, `turn`). `tests/test_eink.py`, `tools/eink_e2e.py`.
 - **Full screen** (2026-11-21): `base.html .fscreen`, `ub.js fsGo`, the choice kept on the device.
 - **The footer on three pages** (2026-11-14): the home page, Help and the API's page (`main:is(.front, .helppage, .api) ~ footer`).
 - **Privacy and Terms** (2026-11-18): `/privacy` and `/terms`, each statement held to the code or a host (`tests/test_legal.py`).
@@ -332,6 +333,10 @@ Each is told in full in `TRAPS.md`, under the same number: here is its headline 
 98. A test file's helper is another test file's too
 99. What is placed against a margin moves when the margin is taken off.
 100. A control left out by design is a fault to the reader who needs it.
+101. What measures from the window's top must know what is stuck there.
+102. No browser says that its screen is e-ink.
+103. Chrome on Android offers to install a site only where the launcher takes a pinned shortcut.
+104. Playwright's `wait_for_function` calls what its expression comes to, if that is a function.
 
 ---
 
@@ -362,6 +367,7 @@ Each is told in full in `TRAPS.md`, under the same number: here is its headline 
 - **Moving about the book**: `/101` the whole paper or its first section; paragraph addresses and the tint; the left rail and its fold; the Foreword in Part I; Back and a reload coming back to the line; the transport bar; keys, and no tap that turns a page; the running head; `/lists`; the appendices; slugs.
 - **The index beside the text**: chips; ordinals; what a paper or section cites, once; a range at its first paragraph; *See* links; a concept page; the Chronology; entries of one headword run on; reading paths in two orders; the index's fold and its switch.
 - **Search**: an exact headword wins; Ctrl+X; the magnifier searches; the index's lists among the results, by their own switch.
+- **An e-ink screen**: one switch, the device's own; black on white, the words of Jesus too; nothing that moves by itself, nor where a device asks for reduced motion; a stroke that turns one screen, over buttons and over a tap; installing there not the site's to mend.
 - **Settings**: one mode; the dialog, its tabs and every setting; the header's controls and the order they give way in on a phone; full screen; Help's line at the dialog's foot; Whole paper; Paragraph previews; the two text sizes; a site's own defaults.
 - **Listening**: no Listen button; a section's end; a whole paper one unit; Follow along; ⏮; the browser's voice; the translations' voices and Войнер's recording; the AI voice; Bark, rejected.
 - **The sites, their apps and their visitors**: the mark; the address under the name; each site's app; the footer; visits counted without an IP address or cookie; robots.txt; Privacy and Terms.

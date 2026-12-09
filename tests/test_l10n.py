@@ -334,7 +334,10 @@ class Pages(unittest.TestCase):
         names = {"Ctrl", "OFL", "CC", "BY", "NC", "SA", "Goudy", "Uversa", "Press", "The", "Urantia", "Book",
                  "British", "Study", "Edition", "Badanon", "English", "localhost", "Fellowship",
                  # Whose sign-in it is, on the Account tab's button (2026-11-18).
-                 "Google"}
+                 "Google",
+                 # E Ink, the maker's name for the panel, as Russian writes it
+                 # too: Settings' «Экран E-Ink» (GitHub issue 14, 2026-12-09).
+                 "Ink"}
         # And the translations' short names, which no language translates (data/translations.toml).
         with open(ROOT / "data" / "translations.toml", "rb") as fh:
             names |= {w for x in tomllib.load(fh).values() for w in re.findall(r"[A-Za-z]{2,}", x["label"])}

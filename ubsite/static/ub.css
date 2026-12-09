@@ -157,6 +157,38 @@ math { font-family: "Garamond Math", math; }
   --lcd-hi: oklch(0.36 0.012 70); --lcd-lo: oklch(0.08 0.01 70); --lcd-in: oklch(0 0 0 / .7);
   --lcd-glow: drop-shadow(0 0 1.2px oklch(0.87 0.12 185 / .55));
 }
+/* An e-ink screen (Settings' E-ink screen, the device's own; Tigran, GitHub
+   issue 14, 2026-12-09: the paper not white, "so the contrast is not
+   maximum").  Such a panel has white, black and some fourteen greys between,
+   and draws a pale colour as a grey that small type is lost in: so white
+   paper and black ink, whatever the theme and whatever the device is set to,
+   which is why this stands after both dark blocks, of their weight (trap
+   62).  What tells two things apart by colour alone already tells them by
+   shape too, the quiz's marks, the disc and the ring: all black here.  A
+   tint, which every state on a page is (a paragraph named, a hit, the one
+   being read), is mixed from --link and so comes out a light grey.  The
+   words of Jesus are black with the rest (Tigran, the same day: "'Words of
+   Jesus in red' should be disabled and greyed out if E-ink is selected"):
+   red on a panel without colour is only a greyer black, less contrast for
+   the very words it is to mark; its switch is greyed with Theme's
+   (settings.py NEEDS).  No shade under anything, a shade being a
+   blur of greys: what cast one has its border (below, "No shades").  Left as
+   they are: the home page's pictures, the chart's own colours, the flags. */
+:root[data-eink="true"] {
+  color-scheme: light;
+  --paper: #fff; --ink: #000; --text: #000;
+  --faint: #333; --rule: #777;
+  --jesus: #000; --link: #000;
+  --flame: oklch(0.65 0.13 76);
+  --field: #fff; --field-edge: #000;
+  --card: #fff; --shade: transparent;
+  --right: #000; --wrong: #000;
+  --net-on: #000; --net-off: #000;
+  --gold: #000; --on-gold: #fff;
+  --lcd: #fff; --lcd-on: #000; --lcd-off: transparent;
+  --lcd-hi: #000; --lcd-lo: #000; --lcd-in: transparent;
+  --lcd-glow: none;
+}
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -172,6 +204,21 @@ html { -webkit-text-size-adjust: 100%; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+/* And on an e-ink screen, whatever the device asks. */
+:root[data-eink="true"] :is(*, *::before, *::after) { transition: none !important; }
+/* No shades there: the eight things that cast one written outright (the rest
+   cast var(--shade), which is nothing there) stand by their borders alone,
+   drawn in ink since they lie over the text; and no veil behind a dialog or
+   about the tour's ring, which would be a grey over the whole panel. */
+:root[data-eink="true"] :is(.top .langitems, .top .acctitems, .swipe .disc, .runhead, .player,
+                            .player :is(.speeds, .voices), dialog.settings, .offnews) {
+  box-shadow: none; border-color: var(--ink); }
+:root[data-eink="true"] :is(dialog.settings, .offnews)::backdrop { background: transparent; }
+:root[data-eink="true"] .tour-shield { background: transparent; }
+/* Theme's shortcut in the header, which changes nothing while E-ink screen is
+   on (settings.py NEEDS): not shown, and the controls' line is measured
+   without it (ub.js ctlFit, at every change of a setting). */
+:root[data-eink="true"] .top .theme { display: none; }
 body {
   margin: 0; background: var(--paper); color: var(--ink);
   font-family: "UB Goudy", Georgia, "Times New Roman", serif;
@@ -627,6 +674,7 @@ main.front ~ .fbar .fprog:not([hidden]) { display: block; position: absolute; le
 /* With reduced motion asked, there at once and gone at once, for as long. */
 @keyframes lnote-still { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .lnote.lon { animation: lnote-still 1.6s step-end both; } }
+:root[data-eink="true"] .lnote.lon { animation: lnote-still 1.6s step-end both; }
 /* A bookmarked paragraph: a ribbon in the margin, level with its reference,
    drawn here on a class ub.js gives it (bmPaint), so that no page's markup
    knows of it; the shape is the drawing's (_chrome.html ribbon_svg).  An
@@ -1117,6 +1165,8 @@ p.t.head::before { content: ""; float: right; height: 1px; font-size: .78rem;
 
 /* Settings (ubsite/settings.py), set on <html> before first paint. */
 :root[data-redletter="off"] .jesus { color: inherit; }
+/* Nor on an e-ink screen, whatever the switch says (above, "An e-ink screen"). */
+:root[data-eink="true"] .jesus { color: inherit; }
 :root[data-paranum="off"] .num { display: none; }
 p.t[id] > .stk > span.num { cursor: pointer; }
 @media (hover: hover) { p.t[id] > .stk > span.num:hover { text-decoration: underline; text-underline-offset: .15em; } }
@@ -1826,6 +1876,18 @@ article.cmp .row:has(> .verse) > .rc { margin-top: .6rem; }
    system's own Back from a phone's edge, and Safari's, are not the page's
    to hold, and a stroke from the edge is never a swipe (ub.js GEDGE). */
 :root[data-gestures="true"] { overscroll-behavior-x: none; }
+/* On an e-ink screen a finger does not drag the page, which the panel would
+   redraw whole at every step: a stroke up or down turns one screen instead
+   (ub.js, "The stroke").  Sideways it pans as ever, a table or a formula
+   wider than its column, and two fingers pinch.  Not on a page pinched
+   larger (.zoomed, which ub.js keeps), which must pan every way, nor on the
+   chart, drawn across as well as down.  The rule is the root's, which is the
+   page's own scrolling: a box that scrolls by itself is not held by it. */
+:root[data-eink="true"]:not(.zoomed, .cchart) { touch-action: pan-x pinch-zoom; }
+/* And the boxes that scroll by themselves, each of which a stroke begun in it
+   turns by nine tenths of its own height (ub.js INK_BOXES, the same list). */
+:root[data-eink="true"]:not(.zoomed) :is(.rail, .pop .body, dialog.settings .panel, .offnews, .fsheet, .player .voices) {
+  touch-action: pan-x pinch-zoom; }
 /* Its switch only where the device has a touch screen (Tigran, the same
    day): a desk's mouse has nothing to swipe with. */
 @media not (any-pointer: coarse) {

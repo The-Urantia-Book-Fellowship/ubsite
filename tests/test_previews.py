@@ -80,9 +80,10 @@ class Drag(unittest.TestCase):
         self.assertIn("}, { passive: false });", f)
         self.assertEqual(JS.count("passive: false"), 1)
         # On the document only passive listeners, which no touch waits for:
-        # the swipe's (gestOn, 2026-11-23), each passive: true.
+        # the swipe's four (gestOn, 2026-11-23) and the three of an e-ink
+        # screen's stroke (inkAt, 2026-12-09), each passive: true.
         at = [m.start() for m in re.finditer(r"document\.addEventListener\('touch(?:start|move|end|cancel)'", JS)]
-        self.assertEqual(len(at), 4)
+        self.assertEqual(len(at), 7)
         for i in at:
             call = JS[i:JS.index("});", i) + 3] if "function" in JS[i:i + 60] else JS[i:JS.index(");", i) + 2]
             self.assertTrue(call.endswith("{ passive: true });"), call[:80])

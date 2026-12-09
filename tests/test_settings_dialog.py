@@ -69,7 +69,9 @@ class Tabs(unittest.TestCase):
         choice written in its own language and marked so, never translated,
         and the row hidden until ub.js finds the site draws both."""
         reading = re.split(r'<div class="panel[ "]', self.dialog)[1]
-        self.assertEqual(list(dict.fromkeys(re.findall(r'name="(\w+)"', reading)))[:4], ["lang", "theme", "uisize", "size"])
+        # E-ink screen straight after Theme, which it stands in for (GitHub issue 14, 2026-12-09).
+        self.assertEqual(list(dict.fromkeys(re.findall(r'name="(\w+)"', reading)))[:5],
+                         ["lang", "theme", "eink", "uisize", "size"])
         self.assertIn('<div class="row langrow" hidden>', reading)
         self.assertRegex(reading, r'<label lang="en"><input type="radio" name="lang" value="en"><span>English</span></label>\s*'
                                   r'<label lang="ru"><input type="radio" name="lang" value="ru"><span>Русский</span></label>')

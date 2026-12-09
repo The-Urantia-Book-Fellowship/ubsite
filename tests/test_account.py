@@ -1229,8 +1229,9 @@ class Words(unittest.TestCase):
     def test_the_devices_own_settings_are_settings_and_the_page_is_told(self):
         from ubsite import settings
         every = settings.defaults()
+        # E-ink screen says what this device's screen is (GitHub issue 14, 2026-12-09).
         self.assertEqual(settings.DEVICE, ["uisize", "size", "lead", "width", "bvoice", "trvoices",
-                                           "rail", "margin", "toc"])
+                                           "rail", "margin", "toc", "eink"])
         self.assertTrue(set(settings.DEVICE) < set(every))
         self.assertEqual(set(settings.followed()), set(every) - set(settings.DEVICE))
         for k in ("whole", "lang", "theme", "translations", "voice"):      # Whole paper follows (Tigran, 2026-11-18)
