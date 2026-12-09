@@ -97,6 +97,40 @@ class RunningHead(unittest.TestCase):
         # A new answer takes away the paragraph the head named.
         self.assertIn("document.addEventListener('ub:meaning', hideHead);", JS)
 
+    def test_full_screen_between_the_gear_and_home(self):
+        # Tigran, 2026-12-09: the way out of full screen from the middle of a
+        # paper, and the way in ("I would be able to enter it, not just leave
+        # it").  The header's own corners, clicked, wherever they are shown;
+        # tools/runhead_e2e.py goes in and out by them.
+        build = JS[JS.index("function buildHead() {"):JS.index("function headSay(")]
+        self.assertIn("if (fsBtn && !fsBtn.hidden) {", build)
+        self.assertIn("full.className = 'fscreen';", build)
+        self.assertIn("full.setAttribute('aria-pressed', String(fsNow()));", build)
+        self.assertIn("full.addEventListener('click', function () { hideHead(); fsBtn.click(); });", build)
+        self.assertLess(build.index("ctl.appendChild(btn);"), build.index("ctl.appendChild(full);"))
+        self.assertLess(build.index("ctl.appendChild(full);"), build.index("ctl.appendChild(home);"))
+        # Kept in step with the header's as the page goes in and out.
+        self.assertIn("var on = fsNow(), hb = document.querySelector('.runhead .fscreen');", JS)
+        self.assertIn("if (hb) hb.setAttribute('aria-pressed', String(on));", JS)
+        # The first tap of a page that brings full screen back is never one on the corners, here or there.
+        self.assertIn("t.closest('a[href], .fscreen')", JS)
+        # And Help's example has them where the head has.
+        eg = (ROOT / "ubsite" / "templates" / "help.html").read_text()
+        eg = eg[eg.index('<div class="runhead"'):]
+        self.assertLess(eg.index('<span class="set">'), eg.index('<span class="fscreen">'))
+        self.assertLess(eg.index('<span class="fscreen">'), eg.index('<a class="home"'))
+
+    def test_room_about_each_control_where_the_window_has_it(self):
+        # Tigran, 2026-12-09: "too close to each other and it is easy to miss
+        # them when tapping ... on wider screens, can they be made a little
+        # bit more spaced apart?"  The room is each control's own, a gap
+        # between them being the head's, where a tap hides it.
+        self.assertIn(".runhead .ctl { display: flex; align-items: start; gap: .15rem; justify-self: end; margin: -.3rem -.3rem 0 0; }", CSS)
+        self.assertIn("@media (min-width: 40rem) {\n"
+                      "  .runhead { grid-template-columns: minmax(8.1rem, auto) 1fr minmax(8.1rem, auto); }\n"
+                      "  .runhead .ctl { gap: 0; margin-right: -.7rem; }\n"
+                      "  .runhead :is(.set, .fscreen, .home) { padding-inline: .75rem; }\n}", CSS)
+
     def test_the_gear_comes_first(self):
         # As it is the first of the header's controls (Tigran, 2026-11-17).
         self.assertLess(JS.index("ctl.appendChild(btn);"), JS.index("ctl.appendChild(home);"))

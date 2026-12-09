@@ -280,8 +280,9 @@
       if (fsNow()) { fsWant(false); fsBack(); } else { fsWant(true); fsGo(); }
     });
     var fsChange = function () {
-      var on = fsNow();
+      var on = fsNow(), hb = document.querySelector('.runhead .fscreen');
       fsBtn.setAttribute('aria-pressed', String(on));
+      if (hb) hb.setAttribute('aria-pressed', String(on));
       clearTimeout(fsTimer);
       if (!on && fsWant()) fsTimer = setTimeout(function () {
         if (!fsLeaving && !document.hidden && !fsNow()) fsWant(false);
@@ -3619,9 +3620,20 @@
     h = n && getComputedStyle(n).position === 'sticky' ? n.getBoundingClientRect().height : 0;
     return h ? h + 2 : EDGE;
   }
+  // The page's own player or bar, not Help's drawing of one among its
+  // examples (.eg), which is part of that page's text and anywhere on it.
+  // Until 2026-12-09 a turn took the first .player in the page: on Help, past
+  // its example of one, that left no room to turn in and nothing moved, and
+  // with E-ink screen on, where a finger cannot drag the page, a reader far
+  // down Help could not leave it (Tigran: "I am stuck there, no way to get
+  // out at all").
+  function ownBar(sel) {
+    for (var es = document.querySelectorAll(sel), i = 0; i < es.length; i++) if (!es[i].closest('.eg')) return es[i];
+    return null;
+  }
   function turn(dir) {
-    var col = document.querySelector('main :is(p.t, p.kv)[id]'), pl = document.querySelector('.player'),
-        fb = document.querySelector('.fbar'), lo = turnTop(), hi = innerHeight - EDGE, x, L, d;
+    var col = document.querySelector('main :is(p.t, p.kv)[id]'), pl = ownBar('.player'),
+        fb = ownBar('.fbar'), lo = turnTop(), hi = innerHeight - EDGE, x, L, d;
     // Where the book's text is; and on an e-ink screen every page, which a
     // finger cannot drag there (the stroke, below), but the chart, which
     // has its own keys.
@@ -3792,8 +3804,9 @@
   // Not with a second finger, which pinches; nor on a page pinched larger,
   // which a finger pans as ever (.zoomed, kept here from the visual
   // viewport, lifts the rule); nor while words are selected or a dialog is
-  // open; nor begun on a field, a card, the player or a bar; nor on the
-  // chart, which is drawn across as well as down.  And a box that scrolls by
+  // open; nor begun on a field, a card, the player or a bar (Help's
+  // examples of them are its text, and turn the page); nor on the chart,
+  // which is drawn across as well as down.  And a box that scrolls by
   // itself turns as the page does, by nine tenths of its own height, where
   // the stroke begins in it: the Contents, a card's words, a panel of
   // Settings, What's new, the bookmarks, the player's voices (INK_BOXES,
@@ -3824,8 +3837,11 @@
     if (root.classList.contains('zoomed') || root.classList.contains('cchart')) return;
     if (!getSelection().isCollapsed || t.closest('input, textarea, select, [contenteditable]')) return;
     box = inkBox(t);
+    // A card, the player and the bars are their own; Help's drawings of
+    // them (.eg) are that page's text, and turn it as its words do.
     if (box ? !box.matches(INK_BOXES)
-            : document.querySelector('dialog[open]') || t.closest('.pop, .player, .runhead, .fbar, .tour-card')) return;
+            : document.querySelector('dialog[open]') ||
+              (!t.closest('.eg') && t.closest('.pop, .player, .runhead, .fbar, .tour-card'))) return;
     inkAt = { x: p.clientX, y: p.clientY, id: p.identifier, box: box };
   }, { passive: true });
   document.addEventListener('touchend', function (ev) {
@@ -3838,6 +3854,70 @@
   }, { passive: true });
   document.addEventListener('touchcancel', function () { inkAt = null; }, { passive: true });
   document.addEventListener('ub:swap', function () { inkAt = null; });
+  // Two fingers go the whole way (Tigran, 2026-12-09: "can we add a way (to
+  // Gestures in general, not just E-ink) to jump quickly to the top or the
+  // bottom of the chapter"; asked which gesture, two fingers, over a double
+  // tap and over buttons in the bars).  With Gestures on, two fingers drawn
+  // down the page together go to its top, and drawn up to its end: what one
+  // finger does a screen at a time, or as far as it drags, two do to the
+  // end.  Each 60 px or more, the same way, more down than across.  With
+  // Settings' Pinch to zoom off that is all, however the two wander (Tigran,
+  // having tried it: "I have to consciously keep their trajectories
+  // parallel", of a rule that held them to a quarter of their distance).
+  // With it on, the browser's own pinch is the judge: not if the page has
+  // been made larger by the stroke, nor if the two came nearer or went
+  // further apart by more than half.  Not on a page zoomed in, which two
+  // fingers pan, nor on the chart, which they scale; nor with words
+  // selected, a dialog open or the tour's card shown; nor in a card or a
+  // field.  On every page, Help's too, over its examples as over its words.
+  // Passive, as every listener here: where the browser drags the page under
+  // two fingers it does, and the page then goes on to the end.
+  var JUMP = 60, jmp = null;
+  // To the page's top, or to its end.
+  function jmpGo(top) {
+    scrollTo({ top: top ? 0 : document.documentElement.scrollHeight, behavior: 'instant' });
+  }
+  // Where each of the two fingers is now, the one just lifted too.
+  function jmpNote(s, list) {
+    for (var i = 0, t; i < list.length; i++) {
+      t = list[i];
+      if (s.now[t.identifier]) s.now[t.identifier] = { x: t.clientX, y: t.clientY };
+    }
+  }
+  document.addEventListener('touchstart', function (ev) {
+    var a = ev.touches[0], b = ev.touches[1], t = ev.target, root = document.documentElement;
+    jmp = null;
+    if (ev.touches.length !== 2 || !gestOn() || !t.closest) return;
+    if (root.classList.contains('zoomed') || root.classList.contains('cchart')) return;
+    if (!getSelection().isCollapsed || document.querySelector('dialog[open]')) return;
+    if ((!t.closest('.eg') && t.closest('.pop')) || t.closest('input, textarea, select, [contenteditable]')) return;
+    if (Array.prototype.some.call(document.querySelectorAll('.tour-card'),
+                                  function (c) { return c.getClientRects().length; })) return;
+    jmp = { from: {}, now: {}, wide: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) };
+    jmp.from[a.identifier] = jmp.now[a.identifier] = { x: a.clientX, y: a.clientY };
+    jmp.from[b.identifier] = jmp.now[b.identifier] = { x: b.clientX, y: b.clientY };
+  }, { passive: true });
+  document.addEventListener('touchmove', function (ev) {
+    if (jmp && ev.touches.length !== 2) jmp = null;
+    if (jmp) jmpNote(jmp, ev.touches);
+  }, { passive: true });
+  document.addEventListener('touchend', function (ev) {
+    var s = jmp, ids, p, q, dy, ey, wide;
+    jmp = null;
+    if (!s || !getSelection().isCollapsed) return;
+    jmpNote(s, ev.touches);
+    jmpNote(s, ev.changedTouches);
+    ids = Object.keys(s.from);
+    p = s.now[ids[0]]; q = s.now[ids[1]];
+    dy = p.y - s.from[ids[0]].y; ey = q.y - s.from[ids[1]].y;
+    wide = Math.hypot(p.x - q.x, p.y - q.y);
+    if (dy * ey <= 0 || Math.min(Math.abs(dy), Math.abs(ey)) < JUMP) return;
+    if (Math.abs(dy) <= Math.abs(p.x - s.from[ids[0]].x) || Math.abs(ey) <= Math.abs(q.x - s.from[ids[1]].x)) return;
+    if (document.documentElement.dataset.pinch !== 'off' &&
+        ((inkVV && inkVV.scale > 1.01) || Math.abs(wide - s.wide) > Math.max(60, s.wide / 2))) return;
+    jmpGo(dy > 0);
+  }, { passive: true });
+  document.addEventListener('touchcancel', function () { jmp = null; }, { passive: true });
   // Only a finger's tap, or a pen's: a mouse's click selects words.  And the
   // selection as it stood before the tap, which the browser clears before the
   // tap's click (tapHead, below).
@@ -3993,7 +4073,7 @@
              title: at.dataset.pt, author: at.dataset.pa || '' };
   }
   function buildHead() {
-    var ref, ctl, home, btn, logo = document.querySelector('.brand .logo'),
+    var ref, ctl, home, btn, full, logo = document.querySelector('.brand .logo'),
         hf = document.querySelector('header.top form.find'), find, box;
     head = document.createElement('div');
     head.className = 'runhead';
@@ -4032,6 +4112,25 @@
     T.attr(btn, 'title', 'Settings');
     if (gear && gear.querySelector('svg')) btn.appendChild(gear.querySelector('svg').cloneNode(true));
     ctl.appendChild(btn);
+    // Full screen after the gear, as in the header (Tigran, 2026-12-09,
+    // reading in full screen on a tablet, far from both ends of a paper:
+    // "there is no easy way to get out of Fullscreen, other than scrolling
+    // all the way to the top, one screen at a time"; and, of the corners
+    // here: "even when I am not in Fullscreen mode, i.e. I would be able to
+    // enter it, not just leave it").  The header's own corners, clicked, so
+    // that there is one way in and out (fsBtn, above); here wherever they are
+    // shown there, which is wherever the browser can fill the screen.
+    if (fsBtn && !fsBtn.hidden) {
+      full = document.createElement('button');
+      full.type = 'button';
+      full.className = 'fscreen';
+      full.setAttribute('aria-pressed', String(fsNow()));
+      T.attr(full, 'aria-label', 'Full screen');
+      T.attr(full, 'title', 'Full screen');
+      if (fsBtn.querySelector('svg')) full.appendChild(fsBtn.querySelector('svg').cloneNode(true));
+      full.addEventListener('click', function () { hideHead(); fsBtn.click(); });
+      ctl.appendChild(full);
+    }
     home = document.createElement('a');
     home.className = 'home';
     home.href = '/';

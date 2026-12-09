@@ -116,6 +116,7 @@ def run() -> int:
         ok("cloud" not in steps and "gear" in steps and "listen" in steps and "notes" in steps,
            f"the gear, the ▶ and a note among them, and no cloud: {steps}")
         ok(steps[-1] == "help", "and ends at Help's step")
+        ok("touch" not in steps, "with no touch screen, no step about gestures")
         ok(step(pg) is None and not pg.query_selector(".tour-card"), "Done ends it and lets the step go")
         pg.reload()
         pg.wait_for_timeout(1200)
@@ -309,6 +310,19 @@ def run() -> int:
         inside = pg.evaluate("""() => { const r = document.querySelector('.tour-card').getBoundingClientRect();
             return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }""")
         ok(inside, "the card is inside the window")
+        # On a touch screen a step says what Gestures and E-ink screen give
+        # (2026-12-09), lighting the gear, where they are turned on.
+        pg.evaluate("ubTour.start('touch')")
+        card(pg)
+        ok(step(pg) == "touch" and title(pg) == "On a touch screen", f"a step about gestures on a touch screen: {step(pg)}, {title(pg)}")
+        lit = pg.evaluate("""() => { const r = document.querySelector('.tour-ring').getBoundingClientRect();
+            const el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+            return el && el.closest('.gear') ? 'gear' : (el ? el.className : ''); }""")
+        said = pg.evaluate("document.querySelector('.tour-card').textContent")
+        inside = pg.evaluate("""() => { const r = document.querySelector('.tour-card').getBoundingClientRect();
+            return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; }""")
+        ok(lit == "gear" and "Gestures" in said and "E-ink screen" in said and inside,
+           f"it lights the gear, names both switches, and its card is inside the window: {lit}")
         pg.evaluate("ubTour.start('contents')")
         card(pg)
         pg.tap(".rail .railfold")

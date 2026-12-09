@@ -101,8 +101,12 @@ class Static(unittest.TestCase):
 
     def test_steps_are_keyed_by_name_and_the_page_shows_them(self):
         steps = re.findall(r"\{ k: '(\w+)'", HELP_JS)
+        # "touch", on a touch screen alone, since 2026-12-09: what Gestures and
+        # E-ink screen give, which no reader could guess (Tigran: "How would
+        # a user know without reading the source code?").
         self.assertEqual(steps, ["welcome", "chips", "cited", "search", "contents", "transport", "runhead",
-                                 "listen", "notes", "gear", "help"])
+                                 "listen", "notes", "gear", "touch", "help"])
+        self.assertIn("return matchMedia('(any-pointer: coarse)').matches ? lit('.top .gear') : null; } },", HELP_JS)
         page = (TEMPLATES / "help.html").read_text(encoding="utf-8")
         for k in re.findall(r"showme\('(\w+)'\)", page):
             self.assertIn(k, steps)

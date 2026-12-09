@@ -25,7 +25,8 @@ from __future__ import annotations
 
 from markupsafe import Markup
 
-# (key, kind, label, default, choices, hint).  kind: 'switch' (a checkbox),
+# (key, kind, label, default, choices, hint).  A switch's hint may be a pair,
+# what it does on and what it does off, shown by its state.  kind: 'switch' (a checkbox),
 # 'segmented' (a row of radio buttons), 'radio' (a list of them), 'select',
 # 'translations' (the list of them, ordered, below), 'language' (a segmented
 # row whose choices are each written in its own language, never translated).
@@ -186,7 +187,25 @@ READING = [
     # the one rule hides the row where the device has no touch screen (his
     # choice the same day), and it follows the account (LATE).
     ("gestures", "switch", "Gestures", False, [],
-     "on a touch screen, a swipe to the left goes on a section, or a paper with Whole paper on, and to the right back"),
+     "on a touch screen, a swipe to the left goes on a section, or a paper with Whole paper on, and to the right back; two fingers drawn down or up go to the top of the page or its end"),
+    # The browser's own pinch, which a reader may turn off (Tigran, 2026-12-09,
+    # of the two fingers that go to a page's top or its end, tried on his
+    # tablet: "that two-finger swipe is often misinterpreted as a pinch which
+    # zooms in. So, is there a way to block zoom in and zoom out? But don't
+    # put it into E-ink setting, we would need a separate toggle for that").
+    # On as every browser has it; off, the root's touch-action leaves the
+    # pinch out (ub.css), on every page, but one already made larger, which
+    # can still be pinched back.  The device's own (DEVICE), mine: a reader
+    # who needs to make the text larger on one screen must not lose that by
+    # what they chose on another.  Its row only where there is a touch screen,
+    # as Gestures' is.  Its hint is a pair, what it does on and what off,
+    # of which the dialog shows the one in effect (base.html, ub.css .ifon,
+    # .ifoff; Tigran, the same evening: "Is it expensive to make that
+    # explanation dynamic? I.e. follow the actual setting. Otherwise it is
+    # not obvious whether ticking the box turns it ON or OFF").
+    ("pinch", "switch", "Pinch to zoom", True, [],
+     ("two fingers make the page larger or smaller, as in any browser",
+      "two fingers never make the page larger or smaller, so a stroke of two fingers is not taken for a pinch")),
 ]
 SHOW = [
     # Off, the margin, the box of what a whole section or paper cites, the
@@ -429,8 +448,9 @@ SPARED = ["lang"]
 # see them unfolded on the computer or tablet also, as long as I am logged in
 # to the same Google account"; the tab asked of him, and "follows too").  The
 # browser sends none of these, and the server takes none (followed()).  And
-# since 2026-12-09 E-ink screen, which says what this device's screen is.
-DEVICE = ["uisize", "size", "lead", "width", "bvoice", "trvoices", "rail", "margin", "toc", "eink"]
+# since 2026-12-09 E-ink screen, which says what this device's screen is, and
+# Pinch to zoom, which is how its screen is touched.
+DEVICE = ["uisize", "size", "lead", "width", "bvoice", "trvoices", "rail", "margin", "toc", "eink", "pinch"]
 
 # The settings that came to follow the account after the first exchange was
 # written, each by the version of the exchange that first knows it

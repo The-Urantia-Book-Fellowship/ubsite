@@ -139,12 +139,12 @@ The ML environments (`venv-align`, `venv-tts`, `venv-vllm`, and since 2026-11-24
 - **The interface in Russian** (2026-10-25): `ubsite/ru.toml`, `ubsite/l10n.py`, `/l10n.js`.
 - **Translations beside the text** (2026-10-26): ud, urantia-ru and the Foundation's uf-ru under our numbering, with their notes, offline and in search (`build/translation.py`, `readers/uf_html.py`, `tr_html.py`, `tests/known-tr-*.tsv`); the English one of the texts, in the reader's order (Settings' Texts); in parallel columns where the window has room, else in folds under each paragraph that open and shut as one (`ub.js cmpFits`, `trAll`). `tools/compare_e2e.py`, `tools/trfold_e2e.py`.
 - **Whole paper** (2026-10-30): a paper on one page at `/N`, chosen in Settings, decided in the browser before paint (`base.html ubUnit`, `paper.html`, `templates/_text.html`).
-- **The running head** (2026-10-31): a tap on the text brings the paragraph's reference, which opens the Contents, on a reading path and an answer of Search by meaning marking its paper and section (`railAt`), the paper and its author, Settings and Home, the search box on its second line since 2026-12-03, on the search's results too, and the bar at the foot with it (`ub.js tapHead`, `showHead`, `buildHead`, `toContents`). `tests/test_runhead.py`, `tools/runhead_e2e.py`.
+- **The running head** (2026-10-31): a tap on the text brings the paragraph's reference, which opens the Contents, on a reading path and an answer of Search by meaning marking its paper and section (`railAt`), the paper and its author, Settings, Full screen since 2026-12-09 and Home, the search box on its second line since 2026-12-03, on the search's results too, and the bar at the foot with it (`ub.js tapHead`, `showHead`, `buildHead`, `toContents`). `tests/test_runhead.py`, `tools/runhead_e2e.py`.
 - **Paragraph previews**: off by default, the paragraph a reference points to in a card (`ub.js pvLink`). `tools/preview_e2e.py`.
 - **The Foreword in Part I** (2026-11-04): Settings' `foreword`; every list carries it both ways and the CSS shows one (`.fwin`, `.fwout`).
 - **The quiz** (2026-10-28): `data/quiz/NNN.toml`, the master since 2026-11-22 (`build/quiz.py`, `data/quiz/README.md`), asked at `/quiz` and `/quiz/N` (`static/quiz.js`); and its board, a line the account's, one at both addresses (`ubsite/board.py`). `tests/test_board.py`, `tools/quiz_e2e.py`.
 - **Help and the tour** (2026-11-06): `/help` (`templates/help.html`) and the tour (`static/help.js`); Help, What's new? and About the last line of Settings (`base.html p.helpline`), Help in the footer too.
-- **Gestures** (2026-11-23): Settings' Gestures, on a touch screen, a swipe across the text clicking the transport bar (`ub.js gestOn`). `tools/swipe_e2e.py`.
+- **Gestures** (2026-11-23): Settings' Gestures, on a touch screen, a swipe across the text clicking the transport bar (`ub.js gestOn`), and since 2026-12-09 two fingers drawn down or up going to the page's top or its end (`ub.js jmp`), with Pinch to zoom, the device's own, to turn the browser's pinch off. `tests/test_gestures.py`, `tools/swipe_e2e.py`.
 - **An e-ink screen** (2026-12-09): Settings' E-ink screen, the device's own: black on white with nothing pale (`ub.css :root[data-eink="true"]`), nothing that moves by itself, which a device asking for reduced motion has too (`ub.js ubCalm`), and a finger's stroke up or down turning one screen (`ub.js inkAt`, `turn`). `tests/test_eink.py`, `tools/eink_e2e.py`.
 - **Full screen** (2026-11-21): `base.html .fscreen`, `ub.js fsGo`, the choice kept on the device.
 - **The footer on three pages** (2026-11-14): the home page, Help and the API's page (`main:is(.front, .helppage, .api) ~ footer`).
@@ -337,6 +337,7 @@ Each is told in full in `TRAPS.md`, under the same number: here is its headline 
 102. No browser says that its screen is e-ink.
 103. Chrome on Android offers to install a site only where the launcher takes a pinned shortcut.
 104. Playwright's `wait_for_function` calls what its expression comes to, if that is a function.
+105. A selector for a control finds Help's drawing of it.
 
 ---
 

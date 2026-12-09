@@ -10,6 +10,10 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Added
 
+- On a phone or a tablet the tour of a first visit has a step on what Gestures and E-ink screen give, since both are off until you turn them on; the tour can be taken again from Help.
+- Pinch to zoom, a switch in Settings, Reading, on a touch screen: turned off, two fingers never make the page larger or smaller, so that a stroke of two fingers is not taken for a pinch. It is kept on that device alone.
+- With Gestures on, two fingers drawn down the page go to its top, and drawn up to its end, on any page, where one finger goes a screen or as far as it drags.
+- Full screen can be entered and left from anywhere in a paper: the four corners are in the running head too, which a tap on the text brings, between Settings and Home, so that you need not go back to the top of the page to leave it.
 - E-ink screen, a switch in Settings, Reading, for an e-ink tablet: the page is black on white with nothing pale and nothing that moves by itself, and a finger drawn up the page turns one whole screen at once, drawn down one back, where dragging the page was too slow to read; a tap still names its paragraph. It is kept on that device alone.
 - A small disc after the site's address, under its name at the top of every page, says whether the site can be reached: green when online, a red ring when offline. Opening a page asks the site again if it has not been heard from for five minutes, so a new version of the site also reaches your offline copy within minutes rather than an hour.
 - In an answer of Search by meaning the words of your question are marked wherever its passages, your translations of them, the index's entries, the study notes and the King James Version have them, in any of their forms, death and deaths, молитва and молитвы, as the ordinary search marks the words it found.
@@ -103,6 +107,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Changed
 
+- On a tablet or a desk the running head's controls, Settings, Full screen and Home, each have more room about them, so that a tap beside one is still a tap on it.
 - Where your device is set to reduce motion (Remove animations on Android, Reduce motion on an iPhone or a Mac; an e-ink tablet usually is), nothing on the site fades or glides any more: what used to scroll smoothly to its place, as Follow along does while you listen, now goes there at once.
 - On a wide screen the search box at the top of the page is wider, up to nearly twice what it was, where the line has room, so that a question by meaning can be read whole as you type it.
 - The running head, which a tap on the text brings, has the search box on its second line, so that you can search again, or put another question by meaning, without going back to the top of the page; on a page of search results a tap away from the links brings it too.

@@ -176,7 +176,7 @@ class TheStroke(unittest.TestCase):
         self.assertIn("if (box) box.scrollBy({ top: dir * box.clientHeight * .9, behavior: 'instant' });\n"
                       "    else turn(dir);", JS)
         # Its listeners take nothing from the browser, as Gestures' do not.
-        stroke = JS[JS.index("var INK_STROKE"):JS.index("// Only a finger's tap, or a pen's")]
+        stroke = JS[JS.index("var INK_STROKE"):JS.index("// Two fingers go the whole way")]
         self.assertEqual(len(re.findall(r"addEventListener\('touch\w+'", stroke)),
                          len(re.findall(r"\{ passive: true \}", stroke)))
         self.assertNotIn("preventDefault", stroke)
@@ -198,6 +198,16 @@ class TheStroke(unittest.TestCase):
         # rest under the names, which stick at the window's top in columns.
         self.assertIn("var n = document.querySelector('main article.cmp .cmpnames, main article.bcmp .bnames'), h;", JS)
         self.assertIn("lo = turnTop(), hi = innerHeight - EDGE,", JS)
+
+    def test_a_turn_heeds_the_pages_own_player_never_helps_drawing_of_one(self):
+        # Tigran, 2026-12-09, far down Help with E-ink screen on: "I am stuck
+        # there, no way to get out at all".  Help draws the player among its
+        # examples; taken for the page's own, far above the window, it left a
+        # turn no room, and no stroke moved the page.  tools/eink_e2e.py turns
+        # Help through.
+        self.assertIn("for (var es = document.querySelectorAll(sel), i = 0; i < es.length; i++) if (!es[i].closest('.eg')) return es[i];", JS)
+        self.assertIn("pl = ownBar('.player'),\n        fb = ownBar('.fbar'), lo = turnTop()", JS)
+        self.assertIn("(!t.closest('.eg') && t.closest('.pop, .player, .runhead, .fbar, .tour-card'))) return;", JS)
         for names in ("article.cmp .cmpnames", "article.bcmp .bnames"):
             self.assertIn(names + " { position: sticky; top: 0;", CSS)
 

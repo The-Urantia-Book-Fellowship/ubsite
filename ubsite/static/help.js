@@ -58,6 +58,13 @@
     { k: 'listen', ch: 'listening', title: 'tour:listen:title', text: 'tour:listen', at: 'main p.t[id] .playp' },
     { k: 'notes', ch: 'notes', title: 'tour:notes:title', text: 'tour:notes', at: 'main a.fn' },
     { k: 'gear', ch: 'settings', title: 'tour:gear:title', text: 'tour:gear', at: '.top .gear' },
+    // On a touch screen alone (Tigran, 2026-12-09, of the swipe, the two
+    // fingers and an e-ink screen's stroke, none of which a reader could
+    // guess: "How would a user know without reading the source code?"): what
+    // Settings' Gestures and E-ink screen give, both off until turned on,
+    // lighting the gear again, which is where they are.
+    { k: 'touch', ch: 'moving', title: 'tour:touch:title', text: 'tour:touch', at: function () {
+        return matchMedia('(any-pointer: coarse)').matches ? lit('.top .gear') : null; } },
     // The last, lighting the gear again: Help is at Settings' foot since
     // 2026-12-03 (Tigran, GitHub issue 8), and was the ? at the header's
     // corner, which this step lit; its key is kept.
@@ -75,6 +82,7 @@
     'tour:listen:title': T.k('tour:listen:title'), 'tour:listen': T.k('tour:listen'),
     'tour:notes:title': T.k('tour:notes:title'), 'tour:notes': T.k('tour:notes'),
     'tour:gear:title': T.k('tour:gear:title'), 'tour:gear': T.k('tour:gear'),
+    'tour:touch:title': T.k('tour:touch:title'), 'tour:touch': T.k('tour:touch'),
     'tour:help:title': T.k('tour:help:title'), 'tour:help': T.k('tour:help')
   };
   function target(s) {

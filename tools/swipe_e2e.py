@@ -15,6 +15,10 @@ switch in Settings on a touch screen and not on a desk; a tap still brings
 the running head; and while a recording plays the page is swapped, not
 loaded, and the reading goes on.
 
+And two fingers (2026-12-09): drawn up the page together they go to its end,
+drawn down to its top; not a pinch, a short stroke, one more across than
+down, with words selected, or with Gestures off.
+
     .venv/bin/python tools/swipe_e2e.py        (after make data)
 
 Playwright is in .venv as a dev requirement and drives the system's Chrome.
@@ -349,11 +353,118 @@ def playing(b) -> None:
     ctx.close()
 
 
+def two(cdp, pg, dy: float, spread: float = 0, across: float = 0, steps: int = 14) -> None:
+    """Two fingers down in the middle of the window, 80 px apart, each drawn
+    by dy and by `across`, coming `spread` further apart on the way (a pinch),
+    and lifted one after the other."""
+    x, y = pg.evaluate("innerWidth / 2"), pg.evaluate("innerHeight / 2") - dy / 2
+    at = lambda f: [(x - 40 - spread * f / 2 + across * f, y + dy * f), (x + 40 + spread * f / 2 + across * f, y + dy * f)]
+    touch(cdp, "touchStart", at(0)[:1])
+    pg.wait_for_timeout(16)
+    touch(cdp, "touchStart", at(0))
+    for i in range(1, steps + 1):
+        pg.wait_for_timeout(16)
+        touch(cdp, "touchMove", at(i / steps))
+    pg.wait_for_timeout(60)
+    touch(cdp, "touchEnd", at(1)[:1])
+    pg.wait_for_timeout(16)
+    touch(cdp, "touchEnd", [])
+    pg.wait_for_timeout(500)
+
+
+WHERE = "(() => ({ y: Math.round(scrollY), end: Math.round(document.documentElement.scrollHeight - innerHeight) }))()"
+
+
+def jump(b) -> None:
+    print("\nTwo fingers go the whole way")
+    ctx, pg, cdp, errors = context(b, {"gestures": True})
+    go(pg, "/1:1")
+    pg.evaluate("scrollTo(0, 1500)")
+    pg.wait_for_timeout(200)
+    two(cdp, pg, -220)
+    at = pg.evaluate(WHERE)
+    ok(abs(at["y"] - at["end"]) <= 2, f"two fingers drawn up the page go to its end: {at['y']} of {at['end']}")
+    two(cdp, pg, 220)
+    ok(pg.evaluate(WHERE)["y"] == 0, "and drawn down, to its top")
+    for say, kw in (("a pinch, the fingers coming apart", {"dy": -220, "spread": 160}),
+                    ("a stroke of 40 px", {"dy": -40}),
+                    ("one more across than down", {"dy": -120, "across": 260})):
+        pg.evaluate("scrollTo(0, 1500)")
+        pg.wait_for_timeout(200)
+        two(cdp, pg, **kw)
+        at = pg.evaluate(WHERE)
+        ok(0 < at["y"] < at["end"] - 2, f"{say} goes to neither: {at['y']}")
+    pg.evaluate("scrollTo(0, 1500)")
+    pg.evaluate("getSelection().selectAllChildren(document.querySelector('main article p.t[id]'))")
+    two(cdp, pg, -220)
+    at = pg.evaluate(WHERE)
+    ok(0 < at["y"] < at["end"] - 2, "nor with words selected")
+    pg.evaluate("getSelection().removeAllRanges()")
+    ok(pg.evaluate(AT) == "/1:1", "and the page is the same page")
+    ok(not errors, "no script error: " + "; ".join(errors))
+    ctx.close()
+    ctx, pg, cdp, errors = context(b)
+    go(pg, "/1:1")
+    pg.evaluate("scrollTo(0, 1500)")
+    pg.wait_for_timeout(200)
+    two(cdp, pg, -220)
+    at = pg.evaluate(WHERE)
+    ok(0 < at["y"] < at["end"] - 2, f"with Gestures off two fingers go to neither end: {at['y']}")
+    ctx.close()
+
+    print("\nPinch to zoom")
+    scale = "+visualViewport.scale.toFixed(2)"
+    touch_action = "getComputedStyle(document.documentElement).touchAction"
+    ctx, pg, cdp, errors = context(b, {"gestures": True})
+    go(pg, "/1:1")
+    pg.evaluate("scrollTo(0, 1500)")
+    pg.wait_for_timeout(200)
+    two(cdp, pg, -30, spread=220)
+    if pg.evaluate(scale) > 1.01:
+        ok(pg.evaluate("document.documentElement.classList.contains('zoomed')"),
+           "on, as every reader has it, a pinch makes the page larger, and the page knows it")
+        two(cdp, pg, -220)
+        at = pg.evaluate(WHERE)
+        ok(0 < at["y"] < at["end"] - 2, "and two fingers on a page made larger are the page's own")
+    else:
+        print("  --   the page could not be pinched here; not tried")
+    ctx.close()
+    for name, st, want in (("off", {"gestures": True, "pinch": False}, "pan-x pan-y"),
+                           ("off, with E-ink screen on", {"gestures": True, "pinch": False, "eink": True}, "pan-x")):
+        ctx, pg, cdp, errors = context(b, st)
+        go(pg, "/1:1")
+        pg.evaluate("scrollTo(0, 1500)")
+        pg.wait_for_timeout(200)
+        ok(pg.evaluate(touch_action) == want, f"{name}: the page allows no pinch: {pg.evaluate(touch_action)}")
+        two(cdp, pg, -30, spread=220)
+        ok(pg.evaluate(scale) == 1, f"{name}: a pinch leaves the page its size")
+        two(cdp, pg, -220, spread=200)
+        at = pg.evaluate(WHERE)
+        ok(abs(at["y"] - at["end"]) <= 2, f"{name}: two fingers drawn up go to the end, however far apart they wander")
+        ok(not errors, "no script error: " + "; ".join(errors))
+        ctx.close()
+    # The line under the switch says what is in effect, whichever way the tick is.
+    ctx, pg, cdp, errors = context(b, {"gestures": True})
+    go(pg, "/1:1")
+    pg.evaluate("document.querySelector('header .gear').click()")
+    pg.wait_for_timeout(400)
+    said = """(() => { const l = document.querySelector('dialog.settings input[name="pinch"]').closest('label');
+        return [...l.querySelectorAll('small')].filter(s => s.getClientRects().length).map(s => s.className); })()"""
+    ok(pg.evaluate(said) == ["ifon"], "ticked, the line under Pinch to zoom says what it does on: %s" % pg.evaluate(said))
+    pg.evaluate("document.querySelector('dialog.settings input[name=\"pinch\"]').click()")
+    pg.wait_for_timeout(300)
+    ok(pg.evaluate(said) == ["ifoff"] and pg.evaluate("document.documentElement.dataset.pinch") == "off",
+       "unticked, what it does off, and the page allows no pinch at once: %s" % pg.evaluate(touch_action))
+    ok(not errors, "no script error: " + "; ".join(errors))
+    ctx.close()
+
+
 def run() -> int:
     with sync_playwright() as p:
         b = p.chromium.launch(executable_path="/usr/bin/google-chrome", headless=True)
         off_by_default(b)
         sections(b)
+        jump(b)
         whole(b)
         parts_and_bible(b)
         russian(b)

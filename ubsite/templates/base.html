@@ -502,7 +502,10 @@ window.ubUnit = function (where) {
       {%- if it.kind == 'switch' %}
       <label{{ needs|safe }}><input type="checkbox" name="{{ it.key }}"> {{ t(it.label) }}
         {%- if it.key == 'pilcrow' %} <span class="pcm" aria-hidden="true"></span>{% endif %}
-        {%- if it.hint %} <small>{{ t(it.hint) }}</small>{% endif %}</label>
+        {#- A hint that is a pair says what the switch does on and what off
+            (settings.py): both are here, and ub.css shows the one in effect. #}
+        {%- if it.hint is string and it.hint %} <small>{{ t(it.hint) }}</small>
+        {%- elif it.hint %} <small class="ifon">{{ t(it.hint[0]) }}</small><small class="ifoff">{{ t(it.hint[1]) }}</small>{% endif %}</label>
       {%- elif it.kind == 'segmented' %}
       <div class="row"{{ needs|safe }}><span id="set-{{ it.key }}">{{ t(it.label) }}</span>
         <div class="seg" role="radiogroup" aria-labelledby="set-{{ it.key }}">

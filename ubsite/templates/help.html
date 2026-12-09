@@ -201,7 +201,7 @@
     <p>{{ t('help:moving:eink') }}</p>
     <p>{{ t('help:moving:5') }}</p>
     <div class="eg">
-      <div class="runhead" role="region" {{ ta('aria-label', 'Running head') }}><span class="ref">{{ eg_text.p.ref }}</span><div class="mid"><p class="pn"><b>Paper {{ eg.section.paper_n }}</b><span class="tt">{{ paper.title }}</span></p><p class="au">{{ paper.author }}</p></div><span class="ctl"><span class="set">{{ gear_svg() }}</span><a class="home" href="/" {{ ta('aria-label', 'Home') }}>{{ mark }}</a></span>
+      <div class="runhead" role="region" {{ ta('aria-label', 'Running head') }}><span class="ref">{{ eg_text.p.ref }}</span><div class="mid"><p class="pn"><b>Paper {{ eg.section.paper_n }}</b><span class="tt">{{ paper.title }}</span></p><p class="au">{{ paper.author }}</p></div><span class="ctl"><span class="set">{{ gear_svg() }}</span><span class="fscreen">{{ full_svg() }}</span><a class="home" href="/" {{ ta('aria-label', 'Home') }}>{{ mark }}</a></span>
         {#- Its second line, the header's search box as ub.js buildHead clones
             it (GitHub issue 2, item 5), and a box that searches, as the one
             above is. #}

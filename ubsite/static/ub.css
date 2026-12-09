@@ -1884,6 +1884,7 @@ article.cmp .row:has(> .verse) > .rc { margin-top: .6rem; }
    chart, drawn across as well as down.  The rule is the root's, which is the
    page's own scrolling: a box that scrolls by itself is not held by it. */
 :root[data-eink="true"]:not(.zoomed, .cchart) { touch-action: pan-x pinch-zoom; }
+:root[data-eink="true"][data-pinch="off"]:not(.zoomed, .cchart) { touch-action: pan-x; }
 /* And the boxes that scroll by themselves, each of which a stroke begun in it
    turns by nine tenths of its own height (ub.js INK_BOXES, the same list). */
 :root[data-eink="true"]:not(.zoomed) :is(.rail, .pop .body, dialog.settings .panel, .offnews, .fsheet, .player .voices) {
@@ -1892,7 +1893,17 @@ article.cmp .row:has(> .verse) > .rc { margin-top: .6rem; }
    day): a desk's mouse has nothing to swipe with. */
 @media not (any-pointer: coarse) {
   dialog.settings label:has(> input[name="gestures"]) { display: none; }
+  dialog.settings label:has(> input[name="pinch"]) { display: none; }
 }
+/* Pinch to zoom turned off (Settings; Tigran, 2026-12-09: two fingers drawn
+   down or up the page, Gestures' way to its top or its end, were "often
+   misinterpreted as a pinch which zooms in").  The root's touch-action says
+   what a finger may do to the page, and a pinch is allowed only where every
+   box from the one touched up to the root allows it: so leaving it out here
+   takes it away everywhere.  Not from a page already made larger (.zoomed,
+   which ub.js keeps), or there would be no pinching it back.  With E-ink
+   screen on as well, sideways alone is left (below). */
+:root[data-pinch="off"]:not(.zoomed) { touch-action: pan-x pan-y; }
 
 /* ---- listening (listen.js) --------------------------------------------- */
 button svg { width: 1em; height: 1em; fill: currentColor; display: block; }
@@ -2056,6 +2067,25 @@ p.t.now, .papertop :is(h1, h2).now, .rt.now, header:is(.ch, .fhd).now { backgrou
 .runhead .set svg { width: 1.2rem; height: 1.2rem; }
 .runhead .home { display: block; padding: .3rem; line-height: 0; }
 .runhead .home .logo { width: 1.2rem; height: 1.2rem; display: block; }
+/* Full screen between them, the header's corners at the gear's size here
+   (ub.js buildHead; Tigran, 2026-12-09), in and out by aria-pressed as
+   there (.fscreen, above). */
+.runhead .fscreen { padding: .3rem; align-self: start; }
+.runhead .fscreen svg { width: 1.2rem; height: 1.2rem; }
+/* Where the window has the room, more of it to each (Tigran, the same day:
+   "those icons in the page heading are too close to each other and it is
+   easy to miss them when tapping. Ok, when there is tight space, I
+   understand. But on wider screens, can they be made a little bit more
+   spaced apart?").  The room is each control's own, so that a tap beside a
+   drawing is still a tap on it: a gap between them would be the head's, and
+   a tap there hides it.  2.7rem to each, 43 px at Standard, half as far
+   again from one to the next; and the reference's side as wide as the three
+   together, so that the middle stays the middle. */
+@media (min-width: 40rem) {
+  .runhead { grid-template-columns: minmax(8.1rem, auto) 1fr minmax(8.1rem, auto); }
+  .runhead .ctl { gap: 0; margin-right: -.7rem; }
+  .runhead :is(.set, .fscreen, .home) { padding-inline: .75rem; }
+}
 /* The search box on the head's second line, wherever the head comes (ub.js
    buildHead; Tigran, GitHub issue 2, item 5, 2026-12-03): the header's own
    form, across the three tracks, centred, the whole width on a phone and on
@@ -2285,6 +2315,11 @@ dialog.settings .panel { grid-area: 1 / 1; min-width: 0; overflow-y: auto; overs
 dialog.settings .panel:not(.on) { visibility: hidden; }
 dialog.settings label { display: block; padding: .16rem 0; font-size: 1.02rem; cursor: pointer; }
 dialog.settings small { color: var(--faint); font-size: .85rem; }
+/* A switch whose hint is a pair (settings.py; Pinch to zoom's): what it does
+   ticked, or what it does unticked, whichever it is now, so that the line
+   under it says what is in effect and not which way the tick goes. */
+dialog.settings label:has(> input:not(:checked)) > small.ifon,
+dialog.settings label:has(> input:checked) > small.ifoff { display: none; }
 dialog.settings input { margin: 0 .45rem 0 0; accent-color: var(--link); }
 dialog.settings select { margin-left: .5rem; font: .9rem system-ui, sans-serif; color: inherit;
   background: var(--paper); border: 1px solid var(--rule); border-radius: 3px; }

@@ -535,7 +535,7 @@ def run() -> int:
         ok(h.get("named") == ["urantia-ru 101:4.3"] and h.get("ref") == "101:4.3", "a tap on it names it alone: %s" % h.get("named"))
         ok(h.get("pn") == "ТЕКСТ 101Подлинная сущность религии" and h.get("dash") == '" – "' and h.get("au") == "Мелхиседек"
            and h.get("lang") == "ru", "the head is the translation's own, its paper's number, title and author: %s, %s" % (h.get("pn"), h.get("au")))
-        ok(h.get("ctl") == ["set", "home"], "the gear first, then the site's mark")
+        ok(h.get("ctl") == ["set", "fscreen", "home"], "the gear first, then full screen, then the site's mark: %s" % h.get("ctl"))
         pg.tap(FOLD + " .trtabs button[data-tab='uf-ru']")
         pg.wait_for_selector(FOLD + " p.rt[data-k='uf-ru']")
         settle(pg)

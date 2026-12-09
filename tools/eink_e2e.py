@@ -11,9 +11,9 @@ have dragged the page.  In columns the first line stands clear under the
 columns' names.  Nothing for a short stroke, one more across than down, two
 fingers, words selected, Settings open, or a page zoomed in, which pans; a
 tap still brings the running head, and with Gestures on a swipe across still
-goes on a section.  Every page turns so, the home page too, which has none of
-the book's text; the chart, drawn across as well as down, is left to the
-finger.  A box that scrolls by itself turns by its own height where the stroke
+goes on a section and two fingers go to the page's end or its top.  Every page turns so, the home page too, which has none of
+the book's text, and Help, far down it and over its drawings of the player
+and the bars; the chart, drawn across as well as down, is left to the finger.  A box that scrolls by itself turns by its own height where the stroke
 begins in it, a panel of Settings in a short window and the Contents beside
 the text, and the page behind stays.  And with the switch off but reduced
 motion asked of the device, nothing has a transition either.
@@ -212,6 +212,28 @@ def on(b) -> None:
     red = pg.evaluate("(() => { const j = document.querySelector('main p.t .jesus');"
                       " return j ? [getComputedStyle(j).color, document.documentElement.dataset.redletter || 'on'] : null; })()")
     ok(red == ["rgb(0, 0, 0)", "on"], "the words of Jesus are black, their switch still on: " + json.dumps(red))
+    # Help, which draws the player and the bars among its examples: far down
+    # it, past them all, where until 2026-12-09 no stroke moved the page.
+    go(pg, "/help")
+    pg.evaluate("document.getElementById('keys').scrollIntoView()")
+    pg.wait_for_timeout(300)
+    back = down(cdp, pg)
+    ok(-SCREEN <= back < -SCREEN * .5, f"Help turns far down its page, past its drawing of the player: {back:.0f}")
+    moved = up(cdp, pg)
+    ok(SCREEN * .5 < moved <= SCREEN, f"and on again: {moved:.0f}")
+    eg = pg.evaluate("""(() => { for (const e of document.querySelectorAll('main .eg :is(.runhead .mid, .player, .pop)')) {
+        if (!e.getClientRects().length) continue;
+        e.scrollIntoView({ block: 'center' });
+        const r = e.getBoundingClientRect();
+        return { cls: e.closest('.runhead, .player, .pop').className.split(' ')[0], x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      } return null; })()""")
+    if eg:      # not on its search box: a stroke begun on a field is the field's
+        y0 = pg.evaluate("scrollY")
+        stroke(cdp, pg, eg["x"], eg["y"], 0, -300)
+        moved = pg.evaluate("scrollY") - y0
+        ok(SCREEN * .5 < moved <= SCREEN, f"a stroke begun on Help's drawing of the {eg['cls']} turns the page as its words do: {moved:.0f}")
+    else:
+        ok(False, "Help has a drawing of the running head, the player or a card to begin a stroke on")
     go(pg, "/cosmology")
     pg.wait_for_timeout(800)
     ok(pg.evaluate("getComputedStyle(document.documentElement).touchAction") == "auto",
@@ -286,6 +308,21 @@ def with_gestures(b) -> None:
     stroke(cdp, pg, WIN["width"] / 2 + 150, WIN["height"] / 2, -300, 0)
     pg.wait_for_timeout(1200)
     ok(pg.evaluate("location.pathname") == "/1:2", "a swipe across still goes on a section: " + pg.evaluate("location.pathname"))
+    pg.evaluate("scrollTo(0, 900)")
+    pg.wait_for_timeout(200)
+    stroke(cdp, pg, WIN["width"] / 2, WIN["height"] / 2 + 110, 0, -220, fingers=2)
+    end = pg.evaluate("[Math.round(scrollY), Math.round(document.documentElement.scrollHeight - innerHeight)]")
+    ok(abs(end[0] - end[1]) <= 2, f"two fingers drawn up go to the page's end: {end[0]} of {end[1]}")
+    stroke(cdp, pg, WIN["width"] / 2, WIN["height"] / 2 - 110, 0, 220, fingers=2)
+    ok(pg.evaluate("scrollY") == 0, "and drawn down, to its top")
+    go(pg, "/help")
+    pg.evaluate("document.getElementById('keys').scrollIntoView()")
+    pg.wait_for_timeout(300)
+    stroke(cdp, pg, WIN["width"] / 2, WIN["height"] / 2 - 110, 0, 220, fingers=2)
+    ok(pg.evaluate("scrollY") == 0, "on Help too, from far down it, two fingers drawn down go to its top")
+    stroke(cdp, pg, WIN["width"] / 2, WIN["height"] / 2 + 110, 0, -220, fingers=2)
+    end = pg.evaluate("[Math.round(scrollY), Math.round(document.documentElement.scrollHeight - innerHeight)]")
+    ok(abs(end[0] - end[1]) <= 2, "and drawn up, to its end")
     ok(not errors, "no script error: " + "; ".join(errors))
     ctx.close()
 
