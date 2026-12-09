@@ -10,9 +10,12 @@ mark, a KJV note's before the first letter of a word; that every verse of both s
 on a KJV verse's number; and that in every chapter the rows compare by their
 words' lengths better than the same texts shifted one verse either way, but
 for the psalms tests/known-rsb-lengths.tsv lists, read and found right.  Then
-the numbers verify/expectations.toml holds, [bible]; and that each copy is
-still its edition's with its corrections, and nothing else (tools/kjv/convert.py
-and tools/rsb/convert.py --check), where the edition is on this machine.
+the numbers verify/expectations.toml holds, [bible]; and that the table
+places every verse of both (tools/rsb/versify.py --check, which reads data/
+alone).  That each copy is still its edition's with its corrections, and
+nothing else, is not asked here since 2026-12-09: the editions are no sources
+of a build, and tools/kjv/convert.py and tools/rsb/convert.py --check say it,
+run by hand, on the machine that has them, when a copy is corrected.
 """
 
 from __future__ import annotations
@@ -155,10 +158,8 @@ def run(db: pathlib.Path = bible.OUT) -> int:
         ok = lines(path) == want[k]
         print(f"  {k:16} {lines(path):>7,}" + ("" if ok else f"   EXPECTED {want[k]:,}"))
         rc |= not ok
-    # Each copy is still its edition's, mended and merged as listed, and
-    # nothing else, where the edition is here to read; and the table places
-    # every verse of both.
-    for tool in ("tools.kjv.convert", "tools.rsb.convert", "tools.rsb.versify"):
+    # The table places every verse of both: of data/ alone, no edition read.
+    for tool in ("tools.rsb.versify",):
         r = subprocess.run([sys.executable, "-m", tool, "--check"], cwd=ROOT, capture_output=True, text=True)
         for line in (r.stdout + r.stderr).strip().split("\n"):
             print(f"  {line}")

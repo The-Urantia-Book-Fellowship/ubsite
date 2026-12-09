@@ -140,7 +140,7 @@ def clean(s: str, where: str) -> str:
 
 
 def convert() -> tuple[list[dict], dict[str, list[dict]], dict]:
-    study = config.load()["study"]
+    study = config.study()
     rev = study["at"]
     main = _io.read_tex(study["path"], MAIN, rev)
     if main is None:

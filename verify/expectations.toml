@@ -47,18 +47,27 @@ no_decision   = 2
 notes_paired  = 167       # 1955 notes given their reason, of 180
 
 [study]
-# Re-measured at 2474116 on 2026-10-18 for the notes, which build/checks/
-# check_study.py reports: the three commits since 8af25c5 touched only the notes
-# of p001-p006 ("Notes from Matthew Block's human sources"), so the counts below
-# them stand as measured at 8af25c5.
-source_commit = "2474116"
-measured_on   = "2026-10-18"
+# The British Study Edition, retired on 2026-11-22 and no source of a build
+# since 2026-12-09.  What the build reads of it is data/study/origins.tsv, the
+# list of its notes and sources made once at its last commit, and `make check`
+# asserts that list (build/study.py check): the four counts just below and the
+# file's SHA-256, so that a line lost or changed fails on any machine.
+# tools/study/draft.py --check holds the list to the edition itself, by hand.
+source_commit = "0a1f055"
+measured_on   = "2026-12-09"
+study_footnotes      = 404       # \fnst, the list's notes; 307 at 8af25c5
+papers_with_notes    = 119
+human_sources        = 60        # \bibitem, the list's sources; 54 at 8af25c5
+papers_with_sources  = 19
+origins_sha256       = "fab818188298e20e28732c9492ca9314e6a4997a7e3dcd15194e66e3bc31aed8"
+# The record of the edition as it was last measured, asserted by nothing: until
+# 2026-12-09 build/checks/check_study.py reported the notes' (at 2474116 on
+# 2026-10-18, and the same at 0a1f055) and build/checks/check_align.py held its
+# paragraphs to the press's, key for key; both went with the edition.
 papers               = 197
 paragraphs           = 14586     # realigned to press in 8af25c5,
                                  # "Match Uversa Press paragraph numbering"
 paper_section_pairs  = 1626
-study_footnotes      = 404       # \fnst, in 119 papers; 307 at 8af25c5
-human_sources        = 60        # \bibitem, across 19 papers; 54 at 8af25c5
 bibrefs              = 116       # all inside notes; 86 at 8af25c5
 study_notes_with_math = 39       # inline $...$ only, 118 of them (tests/fixtures/study-math.tsv)
 # The quiz: no longer read from here, but converted once into data/quiz/ (2026-11-22),
@@ -72,7 +81,7 @@ figures_free         = 26
 
 # The quiz (build/quiz.py), data/quiz/NNN.toml since 2026-11-22, when the study
 # edition's tex/quiz.tex, read at HEAD until then, was converted once
-# (tools/quiz/convert.py) and the edition given up.  build/checks/check_db.py
+# (tools/quiz/convert.py, deleted on 2026-12-09) and the edition given up.  build/checks/check_db.py
 # asserts these; the slips the build finds are tests/known-quiz-slips.tsv, exactly.
 [quiz]
 # The edition's quiz: 819 questions at 2474116 (2026-10-28), 3,689 answers, 966

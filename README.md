@@ -8,7 +8,7 @@ This file is the operating manual: how to bring the site up to date when its sou
 
 ## The one idea
 
-**The site shows `var/ub.db`, and nothing else.** That file is built on this machine from three sibling repositories and shipped to its hosts, the VPS behind sigmaai.au first among them. Nothing updates by itself. When the index session commits a correction, the site carries it only after someone rebuilds and deploys. Until then, a paragraph can stand with nothing beside it while the index plainly cites it.
+**The site shows `var/ub.db`, and nothing else.** That file is built on this machine from its sibling repositories and shipped to its hosts, the VPS behind sigmaai.au first among them. Nothing updates by itself. When the index session commits a correction, the site carries it only after someone rebuilds and deploys. Until then, a paragraph can stand with nothing beside it while the index plainly cites it.
 
 `/healthz` gives each commit the database was built from, and whether a source was dirty (the footer gave their dates until 2026-10-18).
 
@@ -18,14 +18,29 @@ Hover over either date for the full commit ID. Each date links to its commit on 
 
 ## Setup, once
 
-The three source repositories must be at the paths `sources.toml` gives, relative to this directory:
+The source repositories must be at the paths `sources.toml` gives, relative to this directory (the translations', `ud` and `urantia-ru`, with them):
 
 | key | path | read |
 |---|---|---|
 | `press` | `../urantia-uversa-press-claude` | from the working tree |
 | `index` | `../index` | **at HEAD**, never the working tree |
-| `study` | `../urantia-study-edition` | **at HEAD**: by `make check`, and by `make data` for each paper whose notes are reviewed in `data/study/` |
 | `block` | `../block-sources` | Matthew Block's charts, no git: `make data` reads its `MANIFEST.tsv` alone, which counts once a paper's notes are reviewed |
+
+**The British Study Edition (`../urantia-study-edition`) and the Russian Synodal Bible's edition (`../russian-synodal-bible`) are not needed** (since 2026-12-09, GitHub issue 12): no build, gate or test reads either, and a machine without them builds the site and passes `make check` and `make test`. What the build needs of the study edition's notes is in this repository, `data/study/origins.tsv`. Each is read only by research tools, run by hand on the machine that has it: `tools/study/draft.py N` drafts a paper's notes for review, and `tools/study/draft.py --check` holds that list to the edition; `python -m tools.kjv.convert --check` and `python -m tools.rsb.convert --check` hold `data/kjv/` and `data/rsb/` to their editions, to be run when a copy is corrected. To prove that nothing else reads them, run the four targets with every tree of both an empty directory to them, which writes nothing to any (bubblewrap, which takes each tree by its full path, and only a tree that is there; `tests/test_sources.py` holds the same by reading the code):
+
+```
+hide() {
+    local t=()
+    for d in ../urantia-study-edition ../urantia-study-edition-latest ../translation/urantia-study-edition ../russian-synodal-bible; do
+        [ -d "$d" ] && t+=(--tmpfs "$(realpath "$d")")
+    done
+    bwrap --dev-bind / / "${t[@]}" -- "$@"
+}
+hide make data
+hide make check
+hide make test
+hide make offline
+```
 
 The Bible needs none of them: `var/bible.db` is built from `data/kjv/`, `data/rsb/` and `data/bible.toml` alone (`make bible`, which `make data` runs where they have moved), the study edition's KJV and Tigran's Russian Synodal edition each converted once on 2026-11-21 (`data/kjv/README.md`, `data/rsb/README.md`). `./deploy/deploy.sh` ships it beside `var/ub.db`, only where a host's is another.
 
@@ -33,7 +48,7 @@ Then:
 
 ```
 make venv          # .venv on the pinned Python 3.12, from requirements-dev.txt (the site's pins, plus Playwright)
-make sources       # the three repos and the commits a build would read
+make sources       # the repositories a build reads, and the commits it would read
 ```
 
 Merritt Horn's recordings must be at `/Audio/Urantia/Urantia-MH-Audio-DVD`, here **and on both hosts**: the build lists them, and each host serves them from that path. They are the Uversa Press DVD's MP3s (128 kbps stereo), copied once with the folder names lowercased. `/Audio/Urantia/Urantia-MH-Audio` is a 32 kbps transcode of the same recordings and is not used. `sources.toml` names it under `[audio.mh]`. They are a master like the repos, and nothing writes to them.
@@ -155,7 +170,7 @@ make embed        # Search by meaning's vectors of what make data changed, on th
 make check        # every gate, about 8 s, after rebuilding the oracles from the sources
 make offline      # the copy Work offline keeps, and its gates, about 45 s (needs Node)
 make test         # unit tests, including the never-write-to-a-master guard
-make paranoid     # optional: fingerprint the three trees, build, prove nothing moved
+make paranoid     # optional: fingerprint every tree a build reads, build, prove nothing moved
 ```
 
 `make embed` embeds only the texts that are new, and writes `var/embed.db` only where a unit has changed; without it `make check` fails on "units that are not today's". Where more than 2,000 are new, which is a change to the recipe (`build/embed.py`) or to the whole text, it stops and names `make embed GPU=1`, the 3090's four minutes. `./deploy/deploy.sh` runs it itself.

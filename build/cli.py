@@ -131,20 +131,23 @@ def main(argv: list[str]) -> int:
         # references to the KJV in it, and are held to it.
         from . import bible
         bible.ensure(report)
-        # The study edition's notes, for each paper reviewed in data/study/:
-        # onto the press text before it is rendered, so one render places them.
+        # The study notes, for each paper reviewed in data/study/: onto the
+        # press text before it is rendered, so one render places them.  Each
+        # paper's file is held to the list of the edition's notes and sources
+        # there, origins.tsv; the edition itself is not read (2026-12-09).
         from . import study
         curated = study.load_curated(report)
+        origins = study.load_origins(report)
         block = config.block()
         if curated:
             print(f"study notes of {len(curated)} paper{'s' * (len(curated) > 1)},"
-                  f" the edition at {at(repos['study'])} ...")
-        study_built = study.attach(papers, curated, repos["study"], block, report, hyphenator)
+                  f" held to data/study/{study.ORIGINS.name} ...")
+        study_built = study.attach(papers, curated, origins, block, report, hyphenator)
         # The quiz (build/quiz.py), data/quiz/, read and set now; stored once
         # the text, the study notes and the search index are, which it is held to.
         from . import quiz
         print("the quiz, data/quiz/ ...")
-        quiz_built = quiz.build(report, repos["study"])
+        quiz_built = quiz.build(report, origins)
 
         con = db.create(tmp)
         print("loading ...")
@@ -264,8 +267,7 @@ def main(argv: list[str]) -> int:
                     (time.strftime("%Y-%m-%dT%H:%M:%S"),))
         # The commits this database was read from: /healthz shows them, so the
         # live site can say which index it carries (the footer did too, with a
-        # link to each, until 2026-10-18).  Only the repos the build reads;
-        # study joins when Phase 6 imports it.
+        # link to each, until 2026-10-18).  Only the repos the build reads.
         con.executemany("INSERT INTO build_source VALUES (?,?,?,?,?,?)",
                         [(k, repos[k]["commit"], int(repos[k]["dirty"]), repos[k]["rev"],
                           repos[k]["date"], repos[k]["commit_url"]) for k in ("press", "index")])
@@ -273,14 +275,11 @@ def main(argv: list[str]) -> int:
         con.executemany("INSERT INTO build_source VALUES (?,?,?,?,?,?)",
                         [(b.key, repos[b.key]["commit"], int(repos[b.key]["dirty"]), repos[b.key]["rev"],
                           b.date or repos[b.key]["date"], repos[b.key]["commit_url"]) for b in tr_built])
-        # The study edition, which a reviewed paper's notes are read from, and
-        # where a question answered by a note finds it (build/quiz.py); and
-        # Block's charts by their manifest's SHA-256,
-        # once a paper's notes are on the site: until then the build reads none.
-        if study_built.papers or quiz_built:
-            st = repos["study"]
-            con.execute("INSERT INTO build_source VALUES ('study',?,?,?,?,?)",
-                        (st["commit"], int(st["dirty"]), st["rev"], st["date"], st["commit_url"]))
+        # Block's charts by their manifest's SHA-256, once a paper's notes are
+        # on the site: until then the build reads none.  The study edition is
+        # no source of a build, and has no row, since 2026-12-09: a paper's
+        # notes and a question answered by one are held to data/study/'s list
+        # of its origins (build/study.py ORIGINS), a file of this repository.
         if study_built.papers:
             con.execute("INSERT INTO build_source VALUES ('block', ?, 0, 'manifest', NULL, NULL)",
                         (block["sha256"],))
@@ -370,7 +369,6 @@ def main(argv: list[str]) -> int:
         return 0
 
     if cmd == "check":
-        from .checks.check_align import run as align_run
         from .checks.check_text import load_deltas, load_oracle, run as text_run
         from .problems import Report
         from .readers.press import read_all
@@ -408,13 +406,13 @@ def main(argv: list[str]) -> int:
                              load_deltas(root / "tests" / "known-title-deltas.tsv"))
         else:
             rc |= absent("press misc/html")
-        print("\n== edition alignment ==")
-        # Against the oracle just built from the press as it stands, not the
-        # index's own copy of it, which was of 2026-10-13.
-        rc |= align_run(repos["study"]["tex"], srt, {}, repos["study"]["at"]) if srt else absent("the srt oracle")
+        # No gate reads the British Study Edition (Tigran, 2026-12-07): its
+        # numbering against the press's ("edition alignment") and the survey of
+        # all its papers went on 2026-12-09.  What is held is the list of its
+        # notes and sources the build reads, to its count and its digest.
         print("\n== study notes ==")
-        from .checks.check_study import run as study_run
-        rc |= study_run(repos["study"], config.block(), report)
+        from . import study
+        rc |= study.check(config.block())
         print("\n== quiz ==")
         from .checks.check_quiz import run as quiz_run
         dbf = root / "var" / "ub.db"

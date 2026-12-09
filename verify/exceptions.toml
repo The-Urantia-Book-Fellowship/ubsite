@@ -12,4 +12,7 @@
 # six in p144's prayers); those were de-numbered and their sections renumbered.
 # The Foreword's ACKNOWLEDGMENT, which study had set as an unnumbered
 # \usection, was restored to a numbered paragraph at 0:12.10 by the editor.
+# 2026-12-09: the gate that read this table, build/checks/check_align.py, went
+# with the study edition, which no build reads any more (GitHub issue 12).
+# Nothing reads the table now; the record above stays.
 [alignment]

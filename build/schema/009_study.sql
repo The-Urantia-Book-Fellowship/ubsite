@@ -2,12 +2,17 @@
 -- (build/study.py, data/study/).  Each note is a footnote of kind 'study',
 -- whose marker in the text carries its number; these tables say what the
 -- footnote row cannot: the number, where the note came from, what it cites.
+--
+-- The edition is not read by the build: a paper's file is held to
+-- data/study/origins.tsv, and `origin` below is a note's or a source's name
+-- in that list.  Until 2026-12-09 study_paper had the edition's commit
+-- (study_commit) and study_note whether a note differed from the edition's
+-- (edited); nothing read either.
 
 -- A paper whose notes are on the site, and what they were reviewed against.
 CREATE TABLE study_paper (
     paper_n      INTEGER PRIMARY KEY,
     file_sha256  TEXT NOT NULL,        -- data/study/NNN.toml, as built
-    study_commit TEXT NOT NULL,        -- the edition's commit its originals were read at
     block_url    TEXT,                 -- Block's chart, as reviewed; NULL: the paper has none
     block_date   TEXT,                 -- 'YYYY-MM-DD': the chart's date, as Block gives it
     n_notes      INTEGER NOT NULL,
@@ -38,7 +43,6 @@ CREATE TABLE study_note (
     key          TEXT NOT NULL UNIQUE, -- st<paper>_<section>_<para>_<k>: #fn<key>, #fnref<key>
     origin       TEXT,                 -- the \fnst it was made from; NULL: added in review
     after        TEXT NOT NULL,        -- the words of the press text the marker follows
-    edited       INTEGER NOT NULL,     -- 1 where the note differs from the edition's
     human_source INTEGER NOT NULL,     -- 1 where it cites a source or rests on Block's chart
     credit       TEXT,                 -- 'block', or a contributor's name
     corrects     TEXT,                 -- HTML: what the note gives for Block's chart, from the original

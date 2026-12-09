@@ -1,5 +1,7 @@
-# The three source repositories.  These paths appear here and NOWHERE else in
-# this project -- build/config.py is the only module that reads this file.
+# The sources: the repositories the build reads (the text, the index, the
+# translations), and what its tools read or fetch, each said of itself below.
+# These paths appear here and NOWHERE else in this project -- build/config.py
+# is the only module that reads this file.
 #
 # The repos are MASTERS.  ubsite reads them and never writes to them; see
 # build/readers/_io.py, tests/test_no_writes.py and `make paranoid`.
@@ -15,17 +17,25 @@ rev  = "worktree"          # or a git revision
 url  = "https://github.com/The-Urantia-Book-Fellowship/urantia-uversa-press"
 
 [study]
-# The British Study Edition.  Apparatus: footnotes, human sources, KJV, quiz,
-# images.  NOTE: `urantia-study-edition-latest` is OLDER despite its name.
-# This tree and ../translation/urantia-study-edition are independent clones of
-# the same repo; the paragraph realignment of 2026-09-21 was applied HERE, so
-# this is the one the build reads until it is committed and the other pulled.
-# Read at a commit, as the index is, since 2026-10-18: its \fnst notes reach
-# the site one paper at a time, through the reviewed copies in data/study/,
-# each holding the hash of the note it was made from (build/study.py).
+# The British Study Edition, Tigran's: the notes, the human sources, the KJV
+# and the quiz the site began from.  Retired on 2026-11-22, its essence to
+# migrate into ubsite, and NOT a source the build reads since 2026-12-09, so
+# config.load() leaves it out and no build records it: `make data`, `make
+# check` and `make test` read data/study/, data/quiz/ and data/kjv/ alone, and
+# a machine without this repository builds the site.  What the build needs of
+# its notes is written down once, data/study/origins.tsv (build/study.py).
+# Read only at the research stage, by hand-run tools, through
+# build/readers/_io: tools/study/draft.py, which drafts a paper's notes for
+# review and holds that list to the edition (--check), and
+# tools/kjv/convert.py (with merge.py, which calls it), which holds data/kjv/
+# to the edition's KJV when the copy is corrected.  Pinned to its last commit,
+# of 2026-11-18, so that they read the same text whatever is committed later.
+# NOTE: `urantia-study-edition-latest` is OLDER despite its name, and
+# ../translation/urantia-study-edition is an independent clone; this tree is
+# the one the paragraph realignment of 2026-09-21 was applied in.
 path = "../urantia-study-edition"
 tex  = "tex"
-rev  = "HEAD"
+rev  = "0a1f0555c476ad447f27c8a585b7dfe74cd77baa"
 
 [index]
 # The 2019 Uversa Press index, hand-corrected.  Read BY GIT REVISION, not the

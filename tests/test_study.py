@@ -1,8 +1,10 @@
 """The study edition's notes, reviewed one paper at a time (build/study.py).
 
 Proved on a throwaway repository and a made-up paragraph, so the study
-edition is never touched: what the reader takes from a paper, how a reviewed
-copy is held to it, where a marker stands, and how a note is set.
+edition is never read: what the reader takes from a paper, the list of its
+notes and sources made of that (data/study/origins.tsv, which the build reads
+where it read the edition until 2026-12-09), how a reviewed copy is held to
+the list, where a marker stands, and how a note is set.
 """
 
 import pathlib
@@ -108,11 +110,20 @@ class Study(unittest.TestCase):
             out += ["[[dropped]]", f'{kind} = "{what}"', f'origin = "{origin}"', f'why = "{why}"', ""]
         (self.data / "000.toml").write_text("\n".join(out), encoding="utf-8")
 
+    def origins(self, report):
+        """The list the build reads, made of the throwaway edition as it stands
+        at self.at, as tools/study/draft.py --origins makes it of the real one:
+        written out and read back, so every test goes through the file's form."""
+        f = pathlib.Path(self.tmp.name) / "origins.tsv"
+        f.write_text(study.origins_text(reader.read(self.tex, self.at, [0], report), self.at),
+                     encoding="utf-8")
+        return study.load_origins(report, f)
+
     def attach(self):
         report = Report()
         cur = study.load_curated(report, self.data)
         papers = press()
-        built = study.attach(papers, cur, {"tex": self.tex, "at": self.at}, self.block, report)
+        built = study.attach(papers, cur, self.origins(report), self.block, report)
         return papers, built, report
 
     # -- the reader -------------------------------------------------------
@@ -178,7 +189,7 @@ class Study(unittest.TestCase):
         q.ex.spans.append(Span(a, a, "fnref", {"kind": "variant-1955", "i": 0}))
         report = Report()
         study.attach(papers, study.load_curated(report, self.data),
-                     {"tex": self.tex, "at": self.at}, self.block, report)
+                     self.origins(report), self.block, report)
         self.assertEqual(report.problems, [])
         self.assertEqual([(n.offset, n.kind) for n in q.ex.notes], [(a, "variant-1955"), (a, "study")])
         html = render(q.ex.text, q.ex.spans, "0_0_1")
@@ -339,11 +350,141 @@ class Study(unittest.TestCase):
                 self.assertEqual(codes(report), want)
 
     def test_a_note_changed_upstream_fails_until_reviewed(self):
+        """The edition is retired and its list made once; were the list ever
+        made again of another commit, a note changed there would fail the
+        papers that carry it, as it did when the build read the edition."""
         self.toml()
         (self.tex / "p000.tex").write_text(PAPER.replace("Second.", "Second, revised."), encoding="utf-8")
         git(self.repo, "commit", "-qam", "v2")
         self.at = git(self.repo, "rev-parse", "HEAD")
         self.assertEqual(codes(self.attach()[2]), ["study-origin-unknown", "study-unaccounted"])
+
+    # -- the list of the edition's notes and sources ------------------------
+    def test_the_list_is_the_edition_by_origin_and_nothing_of_its_words(self):
+        report = Report()
+        text = study.origins_text(reader.read(self.tex, self.at, [0], report), self.at)
+        o = self.orig
+        rows = [x.split("\t") for x in text.split("\n") if x and not x.startswith("#")]
+        self.assertEqual(rows, [list(study.ORIGINS_COLUMNS),
+                                ["0", "note", "0:0.1", o.notes[0].origin],
+                                ["0", "note", "0:0.1", o.notes[1].origin],
+                                ["0", "source", "p000Hart1", o.sources[0].origin]])
+        self.assertIn(self.at, text)
+        for words in ("nested", "Second", "Hartshorne", "Vision"):
+            self.assertNotIn(words, text)
+        got = self.origins(report)
+        self.assertEqual(report.problems, [])
+        self.assertEqual(list(got), [0])
+        self.assertEqual([(x.ref, x.origin) for x in got[0].notes],
+                         [("0:0.1", o.notes[0].origin), ("0:0.1", o.notes[1].origin)])
+        self.assertEqual([(x.key, x.origin) for x in got[0].sources], [("p000Hart1", o.sources[0].origin)])
+
+    def test_the_list_out_of_form_is_refused(self):
+        f = pathlib.Path(self.tmp.name) / "origins.tsv"
+        head = "\t".join(study.ORIGINS_COLUMNS) + "\n"
+        good = "0\tnote\t0:0.1\t" + "a" * 16 + "\n"
+        for text, code in [(None, "study-origins-absent"),
+                           ("", "study-origins-form"),
+                           ("# only a comment\n", "study-origins-form"),
+                           (good, "study-origins-form"),                                  # no header
+                           (head + "0\tnote\t0:0.1\n", "study-origins-form"),            # a column short
+                           (head + "0\tfootnote\t0:0.1\t" + "a" * 16 + "\n", "study-origins-form"),
+                           (head + "0\tnote\t1:0.1\t" + "a" * 16 + "\n", "study-origins-form"),   # another paper's
+                           (head + "197\tnote\t197:0.1\t" + "a" * 16 + "\n", "study-origins-form"),
+                           (head + "00\tnote\t0:0.1\t" + "a" * 16 + "\n", "study-origins-form"),
+                           (head + "0\tnote\t0:0.1\t" + "A" * 16 + "\n", "study-origins-form"),
+                           (head + "0\tnote\t0:0.1\t" + "a" * 15 + "\n", "study-origins-form"),
+                           (head + "0\tsource\t\t" + "a" * 16 + "\n", "study-origins-form"),
+                           (head + good + "0\tnote\t0:0.1\tnone\n", "study-origins-form")]:
+            with self.subTest(text=text):
+                if text is None:
+                    f.unlink(missing_ok=True)
+                else:
+                    f.write_text(text, encoding="utf-8")
+                report = Report()
+                self.assertIsNone(study.load_origins(report, f))
+                self.assertEqual(codes(report), [code])
+        f.write_text("# a comment\n" + head + good + "3\tsource\tKnudson\t" + "b" * 16 + "\n", encoding="utf-8")
+        report = Report()
+        got = study.load_origins(report, f)
+        self.assertEqual((report.problems, sorted(got)), ([], [0, 3]))
+
+    def test_make_check_holds_the_list_to_its_count_and_digest(self):
+        """study.check, `make check`'s "study notes": a line lost from the list,
+        or changed, fails on any machine, with no edition to say so."""
+        import contextlib
+        import io
+        f = pathlib.Path(self.tmp.name) / "origins.tsv"
+        text = study.origins_text(reader.read(self.tex, self.at, [0], Report()), self.at)
+        f.write_text(text, encoding="utf-8")
+        want = pathlib.Path(self.tmp.name) / "expectations.toml"
+
+        def run(**over):
+            v = {"study_footnotes": 2, "papers_with_notes": 1, "human_sources": 1, "papers_with_sources": 1,
+                 "origins_sha256": f'"{study.origins_sha256(f)}"'} | over
+            want.write_text("[study]\n" + "".join(f"{k} = {x}\n" for k, x in v.items()), encoding="utf-8")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+                rc = study.check({"charts": None}, f, want)
+            return rc, out.getvalue()
+
+        self.assertEqual(run()[0], 0)
+        rc, said = run(study_footnotes=3)
+        self.assertEqual(rc, 1)
+        self.assertIn("EXPECTED 3", said)
+        self.assertEqual(run(origins_sha256='"' + "0" * 64 + '"')[0], 1)
+        # a line lost: the count and the digest both say so
+        f.write_text("".join(text.splitlines(keepends=True)[:-1]), encoding="utf-8")
+        want_sha = study.origins_sha256(f)
+        f.write_text(text, encoding="utf-8")
+        self.assertEqual(run(human_sources=0, papers_with_sources=0, origins_sha256=f'"{want_sha}"')[0], 1)
+        # and out of form, or absent, it fails before any count
+        f.write_text(text.replace("\tnote\t", "\tfootnote\t", 1), encoding="utf-8")
+        self.assertEqual(run()[0], 1)
+        f.unlink()
+        self.assertEqual(run()[0], 1)
+
+    def test_the_real_list_is_as_expected(self):
+        """data/study/origins.tsv itself: read without a problem, the counts and
+        the digest verify/expectations.toml [study] holds, and every reviewed
+        paper's file accounted for by it (the build says the same)."""
+        report = Report()
+        origins = study.load_origins(report)
+        self.assertEqual(report.problems, [])
+        with open(study.EXPECT, "rb") as fh:
+            want = tomllib.load(fh)["study"]
+        self.assertEqual((sum(len(o.notes) for o in origins.values()), sum(len(o.sources) for o in origins.values()),
+                          study.origins_sha256()),
+                         (want["study_footnotes"], want["human_sources"], want["origins_sha256"]))
+        for n, cur in sorted(study.load_curated(report).items()):
+            study._account(cur, origins.get(n, study.Originals([], [])), f"data/study/{n:03d}.toml", report)
+        self.assertEqual(report.problems, [])
+
+    def test_with_no_list_the_papers_are_held_to_nothing_and_the_build_has_failed(self):
+        """attach() is given None where the list could not be read: that is a
+        hard failure of its own, said once, not one more for every note."""
+        self.toml(dropped=[])
+        report = Report()
+        missing = study.load_origins(report, pathlib.Path(self.tmp.name) / "none.tsv")
+        self.assertIsNone(missing)
+        study.attach(press(), study.load_curated(report, self.data), missing, self.block, report)
+        self.assertEqual(codes(report), ["study-origins-absent"])
+
+    def test_a_paper_the_edition_has_nothing_in(self):
+        """Papers 7 to 9 are so: every note there is the review's own, and
+        one claiming an origin is refused."""
+        self.toml(notes=[("0:0.1", "mortals of Urantia", "none", "The review's own.", None)],
+                  sources=[], dropped=[], chart="none", dated=None)
+        self.block = {"path": self.data, "charts": {}}
+        report = Report()
+        cur = study.load_curated(report, self.data)
+        study.attach(press(), cur, {}, self.block, report)
+        self.assertEqual(report.problems, [])
+        self.toml(notes=[("0:0.1", "mortals of Urantia", self.orig.notes[0].origin, "Claimed.", None)],
+                  sources=[], dropped=[], chart="none", dated=None)
+        report = Report()
+        study.attach(press(), study.load_curated(report, self.data), {}, self.block, report)
+        self.assertEqual(codes(report), ["study-origin-unknown"])
 
     def test_blocks_chart_is_never_older_than_the_review(self):
         self.toml(chart=CHART.replace("2019/12", "2016/11"))

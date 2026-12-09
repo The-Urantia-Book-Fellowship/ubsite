@@ -3,7 +3,7 @@
 The study edition's own, a named part of the table its notes are set with
 (build/study_macros.py), never the press's: the same name can mean another
 thing in the two repositories (trap 1).  The quiz came from the edition's
-tex/quiz.tex, and is data/quiz/ since 2026-11-22 (tools/quiz/convert.py).
+tex/quiz.tex, and is data/quiz/ since 2026-11-22 (by tools/quiz/convert.py, deleted since).
 Closed, and held to exactly the commands the questions use: a command one
 starts to use fails the build until it is added here, and one no question uses
 any more fails too, so the table never carries what nothing reads.  Math, `$...$`, never reaches it:

@@ -91,7 +91,8 @@ def read_tex_many(texdir: pathlib.Path, names: list[str], rev: str = "worktree")
 
     At a commit, one `git cat-file --batch` for them all, where read_tex runs
     two processes a file: the study edition's 197 papers are read whole by
-    `make check`.
+    tools/study/draft.py --check (by `make check` until 2026-12-09), and a
+    translation's by every build.
     """
     if rev == "worktree":
         return {n: read_tex(texdir, n) for n in names}

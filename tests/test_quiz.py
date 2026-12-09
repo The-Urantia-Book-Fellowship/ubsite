@@ -1,9 +1,10 @@
-"""The quiz (build/quiz.py, data/quiz/, tools/quiz/convert.py).
+"""The quiz (build/quiz.py, data/quiz/).
 
 Its files on made-up examples, so each refusal is seen to refuse; the ids and
-the layouts of the answers, kept for ever, against the last commit; the
-conversion from the study edition's quiz.tex, and the rewrites it made; and
-the pages.
+the layouts of the answers, kept for ever, against the last commit; a
+question answered by a study note, held to the list of the edition's notes;
+and the pages.  The conversion from the study edition's quiz.tex, made once on
+2026-11-22, was tested here until its tool was deleted on 2026-12-09.
 """
 
 import pathlib
@@ -18,7 +19,6 @@ sys.path.insert(0, str(ROOT))
 
 from build import quiz  # noqa: E402
 from build.problems import Report  # noqa: E402
-from tools.quiz import convert  # noqa: E402
 
 ONE = """
 [[question]]
@@ -204,47 +204,54 @@ class Kept(unittest.TestCase):
                              or (sorted(a[2]) == sorted(b[2]) and a[2] != b[2]), changed, body)
 
 
-class Converted(unittest.TestCase):
-    """tools/quiz/convert.py, which made data/quiz/ from quiz.tex once."""
+class AnsweredByANote(unittest.TestCase):
+    """quiz.note_of: a question's `note`, a paragraph and an origin, against
+    the list of the study edition's notes and the notes on the site."""
 
-    def test_dates_in_the_books_order(self):
-        for tex, want in [
-                ("25 March 7 B.C.", "March 25, 7~B.C."),
-                ("Midnight, Tuesday 4 April 30 A.D.", "Midnight, Tuesday, April 4, A.D.~30"),
-                ("11\\ts{th} February, 2\\,B.C.", "February 11, 2~B.C."),
-                ("76\\,A.D.", "A.D.~76"),
-                ("37,000 B.C.", "37,000~B.C."),
-                ("by 19,000 B.C.?", "by 19,000~B.C.?"),
-                # A slip of the edition's stays as it is, for the gate to find.
-                ("21 August 7.~B.C.", "21 August 7.~B.C.")]:
-            self.assertEqual(convert.dates(tex), want, tex)
+    A, B = "8fbb4aa5e5c51c7f", "c42af7397cdd372f"
+    EDITION = {("32:2.12", A), ("24:1.11", B), ("136:3.5", B)}
 
-    def test_american_spelling(self):
-        used = set()
-        table = {"centre": "center", "manmade": "man-made"}
-        got = convert.americanize("Centre, centres, \\centre{x}, CENTRE, manmade", table, used)
-        self.assertEqual(got, "Center, centres, \\centre{x}, CENTER, man-made")
-        self.assertEqual(used, {"centre", "manmade"})
+    def test_a_note_on_the_site_is_shown(self):
+        self.assertEqual(quiz.note_of("32:2.12", self.A, self.EDITION, {("32:2.12", self.A): 7}), (7, None))
 
-    def test_quotation_marks(self):
-        self.assertEqual(convert.curly("``Father'' and man's `own' $f'(x)$"), "“Father” and man’s ‘own’ $f'(x)$")
-        self.assertEqual(convert.lit("man’s"), "'man’s'")
-        self.assertEqual(tomllib.loads("x = " + convert.lit("it's \\hyp{}"))["x"], "it's \\hyp{}")
+    def test_a_note_not_yet_reviewed_shows_its_paragraph(self):
+        # 193:6.1's is so: the question is right, and the paragraph is shown until the paper's turn.
+        self.assertEqual(quiz.note_of("32:2.12", self.A, self.EDITION, {}), (None, None))
 
-    def test_it_comes_out_the_same(self):
-        """Run again, it gives the 817 questions and the five ids gone, each
-        string expanding as quiz.tex's did (the conversion checks that itself),
-        and every question it made is in data/quiz/ under its id and paper."""
-        from build import config
-        if not pathlib.Path(config.load()["study"]["tex"]).exists():
-            self.skipTest("no study edition here")
-        with tempfile.TemporaryDirectory() as d:
-            self.assertEqual(convert.main(["--out", d]), 0)
-            made = layouts({p.name: p.read_text(encoding="utf-8") for p in pathlib.Path(d).glob("*.toml")})
-        self.assertEqual((len(made), sum(v[1] is None for v in made.values())), (822, 5))
-        now = Kept().now()
-        for i, (p, *_) in made.items():
-            self.assertEqual(now[i][0], p, f"id {i}")
+    def test_an_origin_the_edition_has_not(self):
+        fid, wrong = quiz.note_of("32:2.12", "0" * 16, self.EDITION, {})
+        self.assertEqual(fid, None)
+        self.assertIn("no note of the edition", wrong)
+
+    def test_a_note_that_stands_elsewhere(self):
+        fid, wrong = quiz.note_of("32:2.13", self.A, self.EDITION, {("32:2.12", self.A): 7})
+        self.assertEqual(fid, None)
+        self.assertIn("stands at 32:2.12, not 32:2.13", wrong)
+
+    def test_one_note_at_two_paragraphs(self):
+        """24:1.11 and 136:3.5 have the same note, word for word, so the same
+        origin: each question finds its own, and neither the other's."""
+        on_site = {("136:3.5", self.B): 9}
+        self.assertEqual(quiz.note_of("136:3.5", self.B, self.EDITION, on_site), (9, None))
+        self.assertEqual(quiz.note_of("24:1.11", self.B, self.EDITION, on_site), (None, None))
+        fid, wrong = quiz.note_of("24:1.12", self.B, self.EDITION, on_site)
+        self.assertIn("stands at 136:3.5, 24:1.11, not 24:1.12", wrong)
+
+    def test_with_no_list_nothing_more_is_said(self):
+        self.assertEqual(quiz.note_of("1:0.1", "0" * 16, None, {}), (None, None))
+
+    def test_the_real_questions_are_the_editions_notes(self):
+        """Each `note` of data/quiz/ is a line of data/study/origins.tsv."""
+        from build import study
+        report = Report()
+        origins = study.load_origins(report)
+        questions, _ = quiz.load(report)
+        self.assertEqual(report.blocking, [])
+        edition = {(n.ref, n.origin) for o in origins.values() for n in o.notes}
+        named = [q.refs[0] for q in questions if q.state == "note"]
+        self.assertEqual(len(named), 4)
+        for ref, origin in named:
+            self.assertIn((ref, origin), edition)
 
 
 class Pages(unittest.TestCase):

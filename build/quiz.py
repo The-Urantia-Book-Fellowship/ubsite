@@ -3,7 +3,8 @@
 The questions began as The British Study Edition's Cosmic Citizenship Quiz,
 its tex/quiz.tex, which the build read from 2026-10-28.  On 2026-11-22 Tigran
 gave the edition up ("its essence will migrate into ubsite"), and the quiz was
-converted once into data/quiz/ (tools/quiz/convert.py), the master since.  The
+converted once into data/quiz/, the master since (by tools/quiz/convert.py,
+deleted on 2026-12-09, its work done; the edition is not read).  The
 site asks it one question at a time, at the end of each paper that has
 questions and at /quiz (Tigran, 2026-10-28).  This module reads the files,
 makes the rows those pages read, and holds them (data/quiz/README.md):
@@ -39,7 +40,9 @@ makes the rows those pages read, and holds them (data/quiz/README.md):
     order shown, each a paragraph and words quoted from it, which occur there
     once and are whole words, or a paragraph or a run of one section's
     paragraphs shown whole (Tigran, 2026-10-29, of 13:1.1 and 13:2.7-8); or
-    a study note, `note`, by the origin build/study.py keys notes by, which the
+    a study note, `note`, by its paragraph and the origin build/study.py keys
+    notes by, held to the list of the edition's notes (data/study/origins.tsv,
+    note_of() below), which the
     quiz shows once its paper's notes are reviewed and the paragraph until
     then, never an unreviewed note; or nothing, `state = 'none'`.  `state =
     'drop'` keeps a question out, and a question with none of these is not
@@ -58,7 +61,6 @@ import sqlite3
 import tomllib
 
 from . import quiz_macros, study
-from .readers import study as study_reader
 from .readers.study import digest
 from .render import render, strip_tags
 
@@ -131,7 +133,8 @@ class Question:
 class Built:
     """What build() made of data/quiz/: the rows store() writes, once the
     text and its search index are loaded."""
-    repo: dict                                 # the study edition, for a note's origin
+    edition: set[tuple[str, str]] | None       # (paragraph, origin) of each note of the study edition,
+                                               # by data/study/origins.tsv; None: the list could not be read
     questions: list[dict]
     answers: list[dict]
     slips: list[tuple[str, int, str]]          # (kind, id, what), as found
@@ -305,9 +308,10 @@ def fixed_order(answers: list[str]) -> bool:
 
 # -- the build -----------------------------------------------------------------------
 
-def build(report, repo: dict) -> Built | None:
-    """The quiz as data/quiz/ has it, expanded; `repo` is the study edition,
-    where a question answered by a note not yet reviewed finds its note."""
+def build(report, origins: dict | None) -> Built | None:
+    """The quiz as data/quiz/ has it, expanded; `origins` is the list of the
+    study edition's notes (study.load_origins), which a question answered by a
+    note is held to, its paper's notes reviewed or not."""
     questions, gone = load(report)
     if not questions:
         report.hard("quiz-absent", "data/quiz/", "no question")
@@ -318,7 +322,8 @@ def build(report, repo: dict) -> Built | None:
         report.hard("quiz-macro-unknown", "data/quiz/", f"\\{name}: not in build/quiz_macros.py")
     for name in sorted(set(quiz_macros.TABLE) - used):
         report.hard("quiz-macro-unused", "build/quiz_macros.py", f"\\{name}: no question uses it")
-    built = Built(repo, [], [], [], load_words(report), gone)
+    edition = None if origins is None else {(n.ref, n.origin) for o in origins.values() for n in o.notes}
+    built = Built(edition, [], [], [], load_words(report), gone)
     seen: dict[str, int] = {}
     for q in questions:
         text, html = expand(q.tex, q.where, report)
@@ -486,10 +491,9 @@ def store(con: sqlite3.Connection, built: Built, report) -> None:
     word_gate(con, built, report)
     check_slips(built, report)
     para = {r: (i, t, p) for i, r, t, p in con.execute("SELECT id, ref, text, paper_n FROM paragraph")}
-    notes = {o: (fid, ref) for fid, o, ref in con.execute(
+    notes = {(ref, o): fid for fid, o, ref in con.execute(
         "SELECT n.footnote_id, n.origin, p.ref FROM study_note n JOIN footnote f ON f.id = n.footnote_id"
         " JOIN paragraph p ON p.id = f.paragraph_id WHERE n.origin IS NOT NULL")}
-    originals = _note_origins(built, report)
     texts = {r: t for r, (_, t, _) in para.items()}
     for q in built.questions:
         where = q["where"]
@@ -516,13 +520,9 @@ def store(con: sqlite3.Connection, built: Built, report) -> None:
             if ref not in para:
                 report.hard("quiz-ref", where, f"{ref}: no such paragraph")
             else:
-                ref_of_note = originals.get(origin)
-                if ref_of_note is None:
-                    report.hard("quiz-note", where, f"{origin}: no note of the edition has that origin now")
-                elif ref_of_note != ref:
-                    report.hard("quiz-note", where, f"the note {origin} stands at {ref_of_note}, not {ref}")
-                elif origin in notes:
-                    fid = notes[origin][0]
+                fid, wrong = note_of(ref, origin, built.edition, notes)
+                if wrong:
+                    report.hard("quiz-note", where, wrong)
                 # The paragraph, which the quiz shows until the note is reviewed.
                 rows.append((1, para[ref][0], None, texts[ref], 0,
                              _quote_html(con, para[ref][0], texts[ref], 0, texts[ref])))
@@ -543,10 +543,22 @@ def store(con: sqlite3.Connection, built: Built, report) -> None:
                 " WHERE state != 'drop' GROUP BY paper_n")
 
 
-def _note_origins(built: Built, report) -> dict[str, str]:
-    """{origin: ref} of every note of the edition, reviewed or not, for the
-    questions that name one; read only when a question does."""
-    if not any(q["state"] == "note" for q in built.questions):
-        return {}
-    papers = study_reader.read(built.repo["tex"], built.repo["at"], range(0, 197), report)
-    return {n.origin: n.ref for p in papers.values() for n in p.notes}
+def note_of(ref: str, origin: str, edition: set[tuple[str, str]] | None,
+            reviewed: dict[tuple[str, str], int]) -> tuple[int | None, str | None]:
+    """A question answered by the study note of `origin` at the paragraph `ref`:
+    (the note's footnote, once its paper's notes are on the site, else None;
+    what is wrong with the question, or None).
+
+    `edition` is every note of the study edition, (paragraph, origin), by the
+    list data/study/origins.tsv; `reviewed` the notes on the site that came of
+    one, {(paragraph, origin): footnote}.  By the pair, never the origin
+    alone: one note stands word for word at two paragraphs of the edition,
+    24:1.11 and 136:3.5, and a lookup by origin, as this was until 2026-12-09,
+    would have taken either for the other.  With no list (None: it could not
+    be read, and the build has failed for that) nothing more is said here."""
+    if edition is not None and (ref, origin) not in edition:
+        at = sorted(r for r, o in edition if o == origin)
+        if not at:
+            return None, f"{origin}: no note of the edition has that origin now"
+        return None, f"the note {origin} stands at {', '.join(at)}, not {ref}"
+    return reviewed.get((ref, origin)), None

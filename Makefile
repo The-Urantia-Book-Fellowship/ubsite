@@ -1,4 +1,4 @@
-# ubsite -- LaTeX from three sibling repos -> one queryable database -> a site.
+# ubsite -- LaTeX from its sibling repos -> one queryable database -> a site.
 #
 # The sources are MASTERS.  Nothing here writes to them; `make paranoid` proves it.
 
@@ -105,7 +105,7 @@ tts-assemble:
 tts-hear:
 	@$(CUDA) CUDA_VISIBLE_DEVICES=1 $(ALIGN) -m tools.tts.hear
 
-## sources       show the three source repos and the revisions in use
+## sources       show the source repos a build reads and the revisions in use
 sources:
 	@$(PY) -m build sources
 
@@ -129,7 +129,7 @@ cosmo-snapshot:
 bible:
 	@$(PY) -m build bible
 
-## data          build var/ub.db from the three sources
+## data          build var/ub.db from the sources
 data: vendor-check
 	@$(PY) -m build data
 
@@ -164,7 +164,7 @@ test:
 	@# UB_VISITS=off: pages rendered by the tests are not visits.  test_visits turns it on.
 	@UB_VISITS=off $(PY) -m pytest -q tests 2>/dev/null || UB_VISITS=off $(PY) -m unittest discover -s tests -q
 
-## paranoid      prove the three source trees were not modified by a build
+## paranoid      prove the source trees were not modified by a build
 paranoid:
 	@$(PY) -m build paranoid
 

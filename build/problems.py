@@ -10,8 +10,9 @@ Severities:
             the extractor does not understand the input, and any output built on
             top of that misunderstanding is worthless.
   fatal  -- stops the build, but MAY be demoted by a dated, reasoned entry in
-            verify/exceptions.toml.  Divergences between the two editions live
-            here: each one is a decision somebody made, on the record.
+            verify/exceptions.toml: each one a decision somebody made, on
+            the record.  (The two editions' divergences lived there, until
+            the study edition ceased to be read, 2026-12-09.)
   warn   -- recorded in the report, does not stop the build.
 """
 

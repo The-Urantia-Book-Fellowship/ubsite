@@ -15,7 +15,7 @@ This directory is the site's copy of the King James Version (the Authorized Vers
 
 ## What differs from the edition
 
-`python -m tools.kjv.convert --check` proves that the copy is the edition's text with these, and nothing else.
+`python -m tools.kjv.convert --check` proves that the copy is the edition's text with these, and nothing else. It reads the edition, so it is run by hand, on the machine that has it, when the copy is corrected: no gate or test runs it since 2026-12-09, when the edition ceased to be a source of a build.
 
 1. **The print-only macros are gone**: `\-` (19 hints of where a word may break, several wrong: "weig\-hed", "Eve\-ry"), `\tunemarkup{pgauraone}{\linebreak}` (1Ch 1:3), `\enlargethispage*` (Tit, Phi). The site hyphenates the KJV with Knuth's patterns, as it does the book.
 2. **126 doubled stops in the notes**: whoever made the edition's copy ended every gloss with a full stop, also after a question or an "etc.": 117 "?." and 9 "..", taken out by a rule of the converter.

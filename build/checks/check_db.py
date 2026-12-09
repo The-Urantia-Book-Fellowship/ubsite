@@ -199,9 +199,6 @@ INVARIANTS = [
     ("no backslash in the quiz",
      """SELECT (SELECT COUNT(*) FROM quiz_question WHERE text GLOB '*\\*')
              + (SELECT COUNT(*) FROM quiz_answer WHERE text GLOB '*\\*')"""),
-    ("the study edition's commit recorded, where a quiz question's note is found (missing)",
-     """SELECT (SELECT COUNT(*) > 0 FROM quiz_question)
-             - (SELECT COUNT(*) FROM build_source WHERE repo = 'study')"""),
     # The footer and /healthz name these commits; a build that cannot is not shipped.
     ("press and index commits recorded (missing)",
      "SELECT 2 - COUNT(*) FROM build_source WHERE repo IN ('press','index')"),

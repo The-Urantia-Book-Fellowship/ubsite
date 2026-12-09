@@ -7,12 +7,15 @@ data/study/NNN.toml.  A paper without one has no study notes.  The rules of
 that review are data/study/README.md; this module holds a copy to them where
 a machine can:
 
-  * Every `\\fnst` and `\\bibitem` of the paper, as the edition has them at the
-    commit build/config.py pins, is in the copy exactly once: carried, as a
-    [[note]] or [[source]], or [[dropped]] with the reason.  Each names its
-    original by `origin`, 16 hex digits of the SHA-256 of what it was made
-    from, so a note the editor changes upstream fails the build until it is
-    reviewed again, and so does a note added.  A source the edition lacks may
+  * Every `\\fnst` and `\\bibitem` of the paper, as the edition has them, is
+    in the copy exactly once: carried, as a [[note]] or [[source]], or
+    [[dropped]] with the reason.  Each names its original by `origin`, 16 hex
+    digits of the SHA-256 of what it was made from.  The edition itself is
+    not read: it is retired, and since 2026-12-09 the build holds a copy to
+    data/study/origins.tsv, the list of the edition's notes and sources by
+    paper, place and origin, made of it once at its last commit (ORIGINS,
+    below; tools/study/draft.py --check holds the list to the edition, by
+    hand, at the research stage).  A source the edition lacks may
     be added, `origin = "none"`, where the review finds the work a note quotes:
     Ellen G. White's, which Paper 1's notes quote and the edition does not list.
     So may a note, where what the review found is not the editor's to sign:
@@ -28,8 +31,7 @@ a machine can:
     carries what it carries: the edition's other notes and sources there are
     neither carried nor dropped and wait for the review, and so does Block's
     chart, which the copy names only if a note of it is credited to him.
-    Everything else holds, an origin unknown or claimed twice above all, so
-    that a note the editor changes upstream still fails the build.  The
+    Everything else holds, an origin unknown or claimed twice above all.  The
     review of the paper takes the key out.
   * The copy names the chart of Matthew Block's it was checked against, the
     address `../block-sources/MANIFEST.tsv` gives the paper's chart, or "none".
@@ -160,6 +162,148 @@ class Built:
     notes: list[dict]
 
 
+# -- the edition's notes and sources, by their origins ------------------------
+#
+# The British Study Edition is retired, and the build does not read it (Tigran,
+# 2026-12-07): what a reviewed paper's file is held to is ORIGINS, a list made
+# of the edition once, at its last commit, a line to each of its notes and
+# sources.  One form, written and read here, so that the tool that makes the
+# list (tools/study/draft.py --origins, into var/study/, copied by hand) and
+# the build that reads it cannot drift.
+
+ORIGINS = DATA / "origins.tsv"
+ORIGINS_COLUMNS = ("paper", "kind", "at", "origin")
+ORIGINS_HEAD = """\
+# The British Study Edition's notes and sources, a line to each: its paper,
+# whether a note (\\fnst) or a source (\\bibitem), where it stands (a note's
+# paragraph, a source's key), and its origin, 16 hex digits of the SHA-256 of
+# what the edition has there (build/readers/study.py).  None of its words.
+#
+# Made once, from the edition at {commit},
+# its last commit, by tools/study/draft.py --origins, and never changed: the
+# edition is retired (2026-11-22) and the build does not read it.  A reviewed
+# paper's file (NNN.toml, here) is held to these lines, every note and source
+# carried or dropped exactly once (build/study.py), and so is a question of
+# the quiz that a note answers (build/quiz.py).  tools/study/draft.py --check
+# holds the list to the edition, and `make check` to its own count and digest
+# (verify/expectations.toml [study]).
+"""
+RE_ORIGIN = re.compile(r"[0-9a-f]{16}")
+RE_PARA_REF = re.compile(r"(\d{1,3}):\d{1,2}\.\d{1,3}")
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class OriginalNote:
+    ref: str
+    origin: str
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class OriginalSource:
+    key: str
+    origin: str
+
+
+@dataclasses.dataclass(slots=True)
+class Originals:
+    """A paper's notes and sources in the edition, in its order."""
+    notes: list[OriginalNote]
+    sources: list[OriginalSource]
+
+
+def origins_text(papers: dict, commit: str) -> str:
+    """ORIGINS as it is written: of `papers`, {n: readers.study.Paper}, the
+    edition whole as its reader read it at `commit`."""
+    rows = []
+    for n in sorted(papers):
+        rows += [(n, "note", x.ref, x.origin) for x in papers[n].notes]
+        rows += [(n, "source", x.key, x.origin) for x in papers[n].sources]
+    return (ORIGINS_HEAD.format(commit=commit) + "\t".join(ORIGINS_COLUMNS) + "\n"
+            + "".join("\t".join(map(str, r)) + "\n" for r in rows))
+
+
+def load_origins(report, path: pathlib.Path = ORIGINS) -> dict[int, Originals] | None:
+    """{paper: Originals} as ORIGINS lists them; a paper without a line has
+    neither note nor source in the edition.  None, and a hard failure, where
+    the list is absent or out of form: the papers are then held to nothing,
+    and the build fails for that."""
+    where = f"data/study/{path.name}"
+    if not path.is_file():
+        report.hard("study-origins-absent", where,
+                    "the list of the edition's notes and sources, which the reviewed papers are held to")
+        return None
+    lines = [x for x in path.read_text(encoding="utf-8").split("\n") if x and not x.startswith("#")]
+    if not lines or tuple(lines[0].split("\t")) != ORIGINS_COLUMNS:
+        report.hard("study-origins-form", where, f"its columns are {', '.join(ORIGINS_COLUMNS)}")
+        return None
+    out: dict[int, Originals] = {}
+    bad = 0
+    for i, line in enumerate(lines[1:], 1):
+        f = line.split("\t")
+        m = RE_PARA_REF.fullmatch(f[2]) if len(f) == 4 else None
+        ok = (len(f) == 4 and f[0].isdigit() and str(int(f[0])) == f[0] and int(f[0]) in reader.PAPERS
+              and f[1] in ("note", "source") and RE_ORIGIN.fullmatch(f[3])
+              and (m is not None and m[1] == f[0] if f[1] == "note" else bool(f[2].strip()) and f[2] == f[2].strip()))
+        if not ok:
+            report.hard("study-origins-form", f"{where} row {i}", f"{line!r}: paper, note or source,"
+                        " its paragraph in that paper or its key, and 16 hex digits")
+            bad += 1
+            continue
+        o = out.setdefault(int(f[0]), Originals([], []))
+        if f[1] == "note":
+            o.notes.append(OriginalNote(f[2], f[3]))
+        else:
+            o.sources.append(OriginalSource(f[2], f[3]))
+    return None if bad else out
+
+
+def origins_sha256(path: pathlib.Path = ORIGINS) -> str | None:
+    return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else None
+
+
+EXPECT = ROOT / "verify" / "expectations.toml"
+
+
+def check(block: dict, path: pathlib.Path = ORIGINS, expect: pathlib.Path = EXPECT) -> int:
+    """`make check`: the list of the edition's notes and sources is the one
+    made of it, to the line: its counts and the file's SHA-256 as
+    verify/expectations.toml [study] holds them, so that a line lost or
+    changed fails here, on any machine, where only the edition could say so
+    otherwise.  Then, to read: what of it is on the site, and Block's charts.
+    Until 2026-12-09 this section surveyed the edition itself, all 197 papers
+    (checks/check_study.py)."""
+    report = Report()
+    origins = load_origins(report, path)
+    if origins is None:
+        return report.emit() or 1
+    with open(expect, "rb") as fh:
+        want = tomllib.load(fh).get("study", {})
+    got = {"study_footnotes": sum(len(o.notes) for o in origins.values()),
+           "papers_with_notes": sum(1 for o in origins.values() if o.notes),
+           "human_sources": sum(len(o.sources) for o in origins.values()),
+           "papers_with_sources": sum(1 for o in origins.values() if o.sources),
+           "origins_sha256": origins_sha256(path)}
+    rc = 0
+    for k, v in got.items():
+        ok = want.get(k) == v
+        shown = f"{v:>7,}" if isinstance(v, int) else f"  {v[:12]}"
+        print(f"  {k:20} {shown}" + ("" if ok else f"   EXPECTED {want.get(k)} (verify/expectations.toml [study])"))
+        rc |= not ok
+    curated = load_curated(Report())
+    done = sorted(n for n, c in curated.items() if not c.ahead)
+    ahead = sorted(n for n, c in curated.items() if c.ahead)
+    left = [n for n, o in sorted(origins.items()) if o.notes and n not in done]
+    print(f"  on the site: {len(done)} papers reviewed ({', '.join(map(str, done)) or 'none yet'});"
+          f" {len(left)} with notes of the edition still to review")
+    if ahead:
+        print(f"  with notes written ahead of their review: {', '.join(map(str, ahead))}")
+    if block["charts"] is None:
+        print("  Block's charts: no MANIFEST.tsv")
+    else:
+        print(f"  Block's charts: {len(block['charts'])} papers, manifest {block['sha256'][:12]}")
+    return rc
+
+
 def load_curated(report, root: pathlib.Path = DATA) -> dict[int, Curated]:
     out: dict[int, Curated] = {}
     if not root.is_dir():
@@ -215,9 +359,13 @@ def load_curated(report, root: pathlib.Path = DATA) -> dict[int, Curated]:
     return out
 
 
-def attach(papers, curated: dict[int, Curated], repo: dict, block: dict, report,
-           hyphenator=None) -> Built:
+def attach(papers, curated: dict[int, Curated], origins: dict[int, Originals] | None, block: dict,
+           report, hyphenator=None) -> Built:
     """Account for each admitted paper's notes and put them on the press text.
+
+    `origins` is the edition's notes and sources as load_origins() gives them,
+    which each paper's file is held to; None, where the list could not be read
+    and the build has failed for it, holds the files to nothing.
 
     Appends to each paragraph's `ex.notes` and `ex.spans`, before load_text
     renders it, so that one render gives `html` and `html_hy` with the markers.
@@ -225,7 +373,6 @@ def attach(papers, curated: dict[int, Curated], repo: dict, block: dict, report,
     built = Built([], [], [])
     if not curated:
         return built
-    originals = reader.read(repo["tex"], repo["at"], sorted(curated), report)
     paras = {q.ref: q for p in papers for q in p.paragraphs}
     order = {q.ref: i for i, q in enumerate(q for p in papers for q in p.paragraphs)}
     library = _library(block, report)
@@ -235,16 +382,12 @@ def attach(papers, curated: dict[int, Curated], repo: dict, block: dict, report,
         report.hard("study-bible-kjv", "var/bible.db", "the Bible is not built, and the notes link to it (make bible)")
     for n, cur in sorted(curated.items()):
         where = f"data/study/{cur.path.name}"
-        orig = originals.get(n)
-        if orig is None:
-            report.hard("study-paper-absent", where,
-                        f"the edition has no p{n:03d}.tex at {repo['at'][:7]}")
-            continue
-        _account(cur, orig, where, report)
+        if origins is not None:
+            _account(cur, origins.get(n, Originals([], [])), where, report)
         dated = _chart(cur, block, where, report)
         sources = _sources(cur, paras, library, where, report)
-        notes = _notes(cur, paras, order, sources, orig, where, report, hyphenator, bible)
-        built.papers.append({"paper_n": n, "file_sha256": cur.sha256, "study_commit": repo["at"],
+        notes = _notes(cur, paras, order, sources, where, report, hyphenator, bible)
+        built.papers.append({"paper_n": n, "file_sha256": cur.sha256,
                              "block_url": None if cur.chart == "none" else cur.chart,
                              "block_date": dated, "n_notes": len(notes),
                              "n_dropped": sum(1 for d in cur.dropped if "at" in d),
@@ -277,8 +420,10 @@ def one_work_one_key(sources: list[dict], report) -> None:
             report.hard("study-source-key", where, f"Paper {n} has this work as {key}")
 
 
-def _account(cur: Curated, orig, where: str, report) -> None:
+def _account(cur: Curated, orig: Originals, where: str, report) -> None:
     """Each original carried or dropped exactly once, and nothing else claimed.
+    `orig` is the paper's notes and sources in the edition, as ORIGINS lists
+    them; until 2026-12-09 the edition itself was read for them.
 
     A paper whose notes are ahead of its review (`ahead`) carries or drops no
     original twice either, but leaves the rest for the review."""
@@ -295,14 +440,14 @@ def _account(cur: Curated, orig, where: str, report) -> None:
                     f"the edition's note {o} at {ref_of[o]} is neither carried nor dropped")
     for o in sorted(got_n - have_n):
         report.hard("study-origin-unknown", where,
-                    f"no note of the edition is {o}: changed upstream since it was reviewed,"
-                    " or claimed twice")
+                    f"no note of the edition's in this paper is {o} (data/study/{ORIGINS.name}),"
+                    " or it is claimed twice")
     for o in sorted(have_s - got_s) if not cur.ahead else ():
         report.hard("study-unaccounted", where,
                     f"the edition's source {key_of[o]} ({o}) is neither carried nor dropped")
     for o in sorted(got_s - have_s):
         report.hard("study-origin-unknown", where,
-                    f"no \\bibitem of the edition is {o}: changed upstream, or claimed twice")
+                    f"no \\bibitem of the edition's in this paper is {o}, or it is claimed twice")
     for x in cur.notes + [d for d in cur.dropped if "at" in d]:
         if x["origin"] in ref_of and ref_of[x["origin"]] != x["at"]:
             report.hard("study-moved", where,
@@ -394,9 +539,8 @@ def _sources(cur: Curated, paras, library: dict[str, str], where: str, report) -
     return out
 
 
-def _notes(cur: Curated, paras, order, sources, orig, where, report,
+def _notes(cur: Curated, paras, order, sources, where, report,
            hyphenator=None, bible=None) -> list[dict]:
-    body_of = {x.origin: x.body for x in orig.notes}
     out: list[dict] = []
     last = None
     per_para: collections.Counter = collections.Counter()
@@ -445,7 +589,6 @@ def _notes(cur: Curated, paras, order, sources, orig, where, report,
         out.append({"paper_n": cur.paper, "ref": q.ref, "ord": len(q.ex.notes) - 1,
                     "num": num, "key": key, "after": nt["after"],
                     "origin": None if nt["origin"] == ADDED else nt["origin"],
-                    "edited": int(nt["tex"].strip() != body_of.get(nt["origin"], "").strip()),
                     "human_source": int(hs), "credit": credit, "corrects": corrects,
                     "cites": cites})
     for s in sources.values():
@@ -648,7 +791,7 @@ def expand(tex: str, paras, sources: dict, where: str, report,
 def store(con, built: Built) -> None:
     """The study_* rows, once load_text has made each note its footnote."""
     con.executemany(
-        "INSERT INTO study_paper VALUES (:paper_n, :file_sha256, :study_commit, :block_url,"
+        "INSERT INTO study_paper VALUES (:paper_n, :file_sha256, :block_url,"
         " :block_date, :n_notes, :n_dropped, :ahead)", built.papers)
     source_id = {}
     for i, s in enumerate(built.sources, 1):
@@ -659,9 +802,9 @@ def store(con, built: Built) -> None:
         (fid,) = con.execute(
             "SELECT f.id FROM footnote f JOIN paragraph p ON p.id = f.paragraph_id"
             " WHERE p.ref = ? AND f.ord = ? AND f.kind = 'study'", (nt["ref"], nt["ord"])).fetchone()
-        con.execute("INSERT INTO study_note VALUES (?,?,?,?,?,?,?,?,?,?)",
+        con.execute("INSERT INTO study_note VALUES (?,?,?,?,?,?,?,?,?)",
                     (fid, nt["paper_n"], nt["num"], nt["key"], nt["origin"], nt["after"],
-                     nt["edited"], nt["human_source"], nt["credit"], nt["corrects"]))
+                     nt["human_source"], nt["credit"], nt["corrects"]))
         con.executemany("INSERT INTO study_cite VALUES (?,?,?)",
                         [(fid, source_id[(nt["paper_n"], k)], j)
                          for j, k in enumerate(nt["cites"]) if (nt["paper_n"], k) in source_id])

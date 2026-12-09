@@ -1,10 +1,17 @@
 """Draft a paper's study notes for review: var/study/NNN.toml and NNN.md.
 
     .venv/bin/python tools/study/draft.py N
+    .venv/bin/python tools/study/draft.py --origins   the edition's notes and sources by their origins
+                                                      -> var/study/origins.tsv
+    .venv/bin/python tools/study/draft.py --check     fail unless the list the build reads is that
+
+A research tool, run by hand: it reads the British Study Edition, which the
+build, its gates and its tests never do (Tigran, 2026-12-07), at the commit
+build/config.py pins it to, its last.
 
 Never data/study/: a draft is where a review starts, and a reviewed copy must
 never be overwritten by one.  The draft carries every note and source of the
-paper as the edition has them, at the commit build/config.py pins, each with its
+paper as the edition has them, each with its
 `origin`, and for each note a proposed `after`, the press words its marker
 follows, found by aligning the two texts' words: the study text is British and
 metricated, so the words may differ, and a proposal it could not make cleanly
@@ -16,6 +23,16 @@ the comment above it in its file, which may say what the note here is to give.
 NNN.md is the same, to read.
 
 Reads var/ub.db for the press text, so `make data` first.
+
+--origins and --check are about the list the build holds every reviewed
+paper's file to, each note and source of the edition carried or dropped
+exactly once (build/study.py, which owns the list's form: ORIGINS,
+origins_text).  The edition is retired and the list was made of it once;
+--origins writes it again, beside the drafts, never over the list itself,
+which is copied by hand as a reviewed paper's file is; --check reads all 197
+papers, as `make check` did until 2026-12-09, refuses what the edition's
+reader refuses, and fails unless the list is exactly what the edition gives.
+Neither opens var/ub.db.
 """
 
 from __future__ import annotations
@@ -127,12 +144,52 @@ def logical_hebrew(tex: str) -> str:
     return RE_HEB.sub(lambda m: "\\textheb{" + " ".join(reversed(m[1].split())) + "}", tex)
 
 
+def origins(write: bool) -> int:
+    """--origins, the list written beside the drafts; --check, the list the
+    build reads held to the edition."""
+    repo = config.study()
+    report = Report()
+    papers = reader.read(repo["tex"], repo["at"], reader.PAPERS, report)
+    missing = [n for n in reader.PAPERS if n not in papers]
+    for n in missing:
+        report.hard("study-paper-absent", f"p{n:03d}.tex", f"the edition has none at {repo['at'][:7]}")
+    if report.emit(limit=10 ** 6):
+        return 1
+    text = study.origins_text(papers, repo["commit"])
+    notes = sum(len(p.notes) for p in papers.values())
+    sources = sum(len(p.sources) for p in papers.values())
+    said = (f"the edition at {repo['at'][:7]}: {notes} notes in {sum(1 for p in papers.values() if p.notes)}"
+            f" papers, {sources} sources in {sum(1 for p in papers.values() if p.sources)}")
+    if write:
+        OUT.mkdir(parents=True, exist_ok=True)
+        with open(OUT / "origins.tsv", "w", encoding="utf-8") as fh:
+            fh.write(text)
+        print(f"{OUT / 'origins.tsv'}: {said}")
+        return 0
+    held = study.ORIGINS.read_text(encoding="utf-8") if study.ORIGINS.is_file() else None
+    name = study.ORIGINS.relative_to(ROOT)
+    if held is None:
+        print(f"{name}: absent; {said}", file=sys.stderr)
+        return 1
+    if held != text:
+        a, b = held.split("\n"), text.split("\n")
+        at = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+        print(f"{name}: not what the edition gives, from line {at + 1}:\n"
+              f"  the list:    {a[at] if at < len(a) else '(no line)'}\n"
+              f"  the edition: {b[at] if at < len(b) else '(no line)'}\n  {said}", file=sys.stderr)
+        return 1
+    print(f"{name}: {said}, and nothing else")
+    return 0
+
+
 def main(argv: list[str]) -> int:
+    if argv in (["--origins"], ["--check"]):
+        return origins(argv == ["--origins"])
     if len(argv) != 1 or not argv[0].isdigit():
         print(__doc__, file=sys.stderr)
         return 2
     n = int(argv[0])
-    repo = config.load()["study"]
+    repo = config.study()
     report = Report()
     paper = reader.read(repo["tex"], repo["at"], [n], report).get(n)
     if report.emit() or paper is None:

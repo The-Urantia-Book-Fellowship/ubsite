@@ -3,6 +3,11 @@
 Every other module takes paths from here, so re-pointing a source is a one-line
 edit in one file -- which matters, because the study edition alone has three
 trees on this machine and the one named "-latest" is the oldest of them.
+
+load() gives the repositories a build reads: the text, the index, the
+translations.  What only a tool reads has a function of its own, which stops
+where its source is not on the machine: study() and rsb(), the two editions a
+copy in data/ was made from.  A machine without them builds the site.
 """
 
 from __future__ import annotations
@@ -64,8 +69,8 @@ def load() -> dict:
 
     repos = {}
     for key, cfg in raw.items():
-        if key in ("audio", "srt", "texlive", "sqlite_wasm", "sbl_greek", "sbl_hebrew", "block", "cosmology", "kjv_witness", "kjv_1769", "rsb", "rsb_vrs", "embed"):
-            continue                                # not repositories the build reads: see audio(), srt(), texlive(), sqlite_wasm(), sbl(), block(), cosmology(); kjv_witness and kjv_1769 tools/kjv/'s, rsb and rsb_vrs tools/rsb/'s, embed tools/embed/'s
+        if key in ("study", "audio", "srt", "texlive", "sqlite_wasm", "sbl_greek", "sbl_hebrew", "block", "cosmology", "kjv_witness", "kjv_1769", "rsb", "rsb_vrs", "embed"):
+            continue                                # not repositories the build reads: see study(), which tools/study/ and tools/kjv/ read, audio(), srt(), texlive(), sqlite_wasm(), sbl(), block(), cosmology(); kjv_witness and kjv_1769 tools/kjv/'s, rsb and rsb_vrs tools/rsb/'s, embed tools/embed/'s
         if "zip" in cfg:
             repos[key] = _zip(key, cfg)
             continue
@@ -252,20 +257,37 @@ def kjv_1769() -> dict:
     return {"url": cfg["url"], "sha256": cfg["sha256"]}
 
 
-def rsb() -> dict:
-    """{path, tex, rev, at, commit, url} of the Russian Synodal Bible's
-    edition, which tools/rsb/convert.py alone reads (data/rsb/ the master since
-    its conversion): the same fields load() gives a repository it reads."""
+def _edition(key: str) -> dict:
+    """{key, path, tex, rev, at, commit, url} of a repository the build does
+    not read and a tool does, at the commit its `rev` names: the same fields
+    load() gives a repository it reads.  Stops where the repository is not on
+    this machine, which is no fault of a build: only its tools ask."""
     with open(ROOT / "sources.toml", "rb") as fh:
-        cfg = tomllib.load(fh)["rsb"]
+        cfg = tomllib.load(fh)[key]
     path = (ROOT / cfg["path"]).resolve()
     if not path.is_dir():
-        raise SystemExit(f"config: source 'rsb' not found at {path}")
+        raise SystemExit(f"config: source {key!r} not found at {path}")
     commit = _git(path, "rev-parse", f"{cfg['rev']}^{{commit}}")
     if commit is None:
-        raise SystemExit(f"config: rsb: cannot resolve rev {cfg['rev']!r} in {path}")
-    return {"key": "rsb", "path": path, "tex": path / cfg.get("tex", "tex"), "rev": cfg["rev"],
+        raise SystemExit(f"config: {key}: cannot resolve rev {cfg['rev']!r} in {path}")
+    return {"key": key, "path": path, "tex": path / cfg.get("tex", "tex"), "rev": cfg["rev"],
             "at": commit, "commit": commit, "url": cfg.get("url")}
+
+
+def rsb() -> dict:
+    """The Russian Synodal Bible's edition, which tools/rsb/convert.py alone
+    reads (data/rsb/ the master since its conversion)."""
+    return _edition("rsb")
+
+
+def study() -> dict:
+    """The British Study Edition, retired on 2026-11-22 and pinned to its last
+    commit, which the research tools alone read: tools/study/draft.py, a
+    paper's notes drafted for review and data/study/origins.tsv held to the
+    edition, and tools/kjv/convert.py, data/kjv/ held to its KJV.  Never the
+    build, a gate or a test (Tigran, 2026-12-07): load() leaves it out, and a
+    machine without it builds the site."""
+    return _edition("study")
 
 
 def rsb_vrs() -> dict:

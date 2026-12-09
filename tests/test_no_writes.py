@@ -21,8 +21,7 @@ ALLOWED = {
     "build/vendorlib.py": "vendor/",               # the vendored copies + lock
     "build/fonts.py": "ubsite/static/fonts/",      # the UB Goudy subset (fontTools)
     "offline/pack.py": "var/offline/",             # the offline copy, by way of a .tmp
-    "tools/study/draft.py": "var/study/",          # a paper's notes drafted for review
-    "tools/quiz/convert.py": "data/quiz/",         # the quiz's copy, converted once from the study edition
+    "tools/study/draft.py": "var/study/",          # a paper's notes drafted for review; the list of the edition's origins
     "tools/cosmo/snapshot.py": "data/cosmology/chart.json",   # the chart's snapshot, of its author's repository
     "tools/kjv/convert.py": "data/kjv/",           # the KJV's copy, converted once from the study edition
     "tools/kjv/compare.py": "var/kjv/",            # its witness, fetched, and the comparison with it
@@ -98,12 +97,13 @@ class NoWrites(unittest.TestCase):
     def _sources(self):
         # build/ reads the masters; offline/ only the database, and is held
         # to the same rule so that it never grows a reason to.
-        # tools/study/ reads the study edition and Block's charts, tools/quiz/
-        # the edition's quiz, once, tools/cosmo/ the repository of the chart of the
-        # personalities, tools/kjv/ the study edition's KJV, once, tools/rsb/
-        # the Synodal's edition, once, tools/audio/ the recordings.
+        # tools/study/ reads the study edition and Block's charts, tools/cosmo/
+        # the repository of the chart of the personalities, tools/kjv/ the
+        # study edition's KJV, once, tools/rsb/ the Synodal's edition, once,
+        # tools/audio/ the recordings.  (tools/quiz/, which read the edition's
+        # quiz once, was deleted on 2026-12-09.)
         # tools/embed/ reads the databases and the model, and writes the vectors.
-        for d in ("build", "offline", "tools/study", "tools/quiz", "tools/cosmo", "tools/kjv", "tools/rsb",
+        for d in ("build", "offline", "tools/study", "tools/cosmo", "tools/kjv", "tools/rsb",
                   "tools/audio", "tools/embed"):
             for p in (ROOT / d).rglob("*.py"):
                 yield p.relative_to(ROOT).as_posix(), p.read_text()
@@ -179,8 +179,10 @@ class NoWrites(unittest.TestCase):
 
     def test_study_tools_write_only_var(self):
         """A draft goes to var/study/, never data/study/, where the reviewed
-        copies are: a re-draft must not overwrite a review.  And pdftotext is
-        always given `-`, or it writes NNN.txt beside the chart, in a master."""
+        copies are: a re-draft must not overwrite a review.  The list of the
+        edition's origins too (--origins), which is copied to data/study/ by
+        hand, once.  And pdftotext is always given `-`, or it writes NNN.txt
+        beside the chart, in a master."""
         for rel, src in self._sources():
             if not rel.startswith("tools/study/"):
                 continue
@@ -188,26 +190,15 @@ class NoWrites(unittest.TestCase):
             if rel == "tools/study/draft.py":
                 self.assertIn('OUT = ROOT / "var" / "study"', src)
                 self.assertNotIn('"data"', src)
+                self.assertEqual([re.sub(r"\s+", " ", w) for w in WRITE_OPEN.findall(src)],
+                                 ['open(OUT / "origins.tsv", "w", encoding="utf-8")',
+                                  'open(OUT / f"{n:03d}.toml", "w", encoding="utf-8")',
+                                  'open(OUT / f"{n:03d}.md", "w", encoding="utf-8")'])
             else:
                 self.assertEqual(WRITE_OPEN.findall(src), [], f"{rel} must not write")
         block = (ROOT / "tools/study/block.py").read_text()
         self.assertIn('["pdftotext", *args, str(pdf), "-"]', block)
         self.assertEqual(block.count("subprocess.run("), 1)
-
-    def test_quiz_tools_write_only_their_own(self):
-        """The conversion writes data/quiz/, or the directory it is given, and
-        never over a file there: data/quiz/ is the master since, edited by
-        hand.  Nothing in tools/quiz/ deletes, and nothing else there writes."""
-        for rel, src in self._sources():
-            if not rel.startswith("tools/quiz/"):
-                continue
-            self.assertNotRegex(src, r"\.unlink\(|shutil\.|os\.remove", f"{rel} must not delete")
-            if rel == "tools/quiz/convert.py":
-                self.assertIn('OUT = ROOT / "data" / "quiz"', src)
-                self.assertIn("there = [n for n in files if (args.out / n).exists()]", src)
-                self.assertEqual(src.count(".write_text("), 1, "convert.py writes each file once")
-            else:
-                self.assertEqual(WRITE_OPEN.findall(src), [], f"{rel} must not write")
 
     def test_the_chart_s_tool_writes_only_its_snapshot(self):
         """tools/cosmo/snapshot.py reads its author's repository through _io,

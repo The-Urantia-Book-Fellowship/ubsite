@@ -1,8 +1,11 @@
 """Read the British Study Edition's notes and bibliographies, as written.
 
 Pure: file -> dataclasses, through _io only.  Nothing here expands or judges a
-note; build/study.py takes the reviewed copies in data/study/ and holds each to
-the note it was made from, by the hash this reader gives the original.
+note.  Since 2026-12-09 no build calls read(): the edition is retired, and
+build/study.py holds the reviewed copies in data/study/ to a list of its notes
+made once with this reader, each by the hash it gives the original
+(data/study/origins.tsv).  tools/study/draft.py reads the edition with it, by
+hand; the build keeps only its string helpers, unescaped() and digest().
 
 The study edition's own extractors read a note with `\\\\fnst{([^}]+)}` and lose
 the end of every note with a brace inside it, about two in three (trap 12).

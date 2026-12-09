@@ -17,7 +17,7 @@ The Synodal Bible as printed (Tigran, 2026-11-21: "Synodal as printed"): its 66 
 - `versification.tsv`: where its numbering differs from the KJV's (below).
 - `corrections.tsv`, when there is one: slips mended in the copy, each with its reason. None so far: the conversion found no word of both alphabets and no gap in any chapter's numbering.
 
-`python -m tools.rsb.convert --check` proves that the copy is the edition's text with those corrections, and nothing else.
+`python -m tools.rsb.convert --check` proves that the copy is the edition's text with those corrections, and nothing else. It reads the edition, so it is run by hand, on the machine that has it, when the copy is corrected: no gate or test runs it since 2026-12-09.
 
 ## The numbering, `versification.tsv`
 

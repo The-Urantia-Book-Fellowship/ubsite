@@ -34,15 +34,12 @@ UB = ROOT / "var" / "ub.db"
 
 
 class Copy(unittest.TestCase):
-    """data/kjv/: the edition's KJV, its corrections and the witness's lines."""
-
-    def test_the_copy_is_the_edition_mended_and_merged_as_listed(self):
-        study = ROOT.parent / "urantia-study-edition"
-        if not study.is_dir():
-            self.skipTest("the study edition is not on this machine")
-        r = subprocess.run([sys.executable, "-m", "tools.kjv.convert", "--check"], cwd=ROOT,
-                           capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+    """data/kjv/: the edition's KJV, its corrections and the witness's lines.
+    That the copy is still the edition's, mended and merged as listed, is not
+    asked here since 2026-12-09, nor of the Synodal's below: no test reads an
+    edition (Tigran, 2026-12-07), and each converter's --check says it, run
+    by hand when its copy is corrected (tests/test_sources.py holds that no
+    test or gate runs one)."""
 
     def test_each_book_is_its_chapters_and_verses_in_order(self):
         books = (bible.KJV / "books.tsv").read_text(encoding="utf-8").split("\n")
@@ -217,13 +214,6 @@ class Table(unittest.TestCase):
 
     def test_the_table_places_every_verse_of_both(self):
         r = subprocess.run([sys.executable, "-m", "tools.rsb.versify", "--check"], cwd=ROOT,
-                           capture_output=True, text=True)
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-
-    def test_the_synodal_copy_is_its_edition(self):
-        if not (ROOT.parent / "russian-synodal-bible").is_dir():
-            self.skipTest("the Synodal's edition is not on this machine")
-        r = subprocess.run([sys.executable, "-m", "tools.rsb.convert", "--check"], cwd=ROOT,
                            capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 

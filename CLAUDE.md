@@ -10,7 +10,7 @@ Read §0 and §1 here first. Before changing a feature, read its section of `ARC
 
 ## 0. The one thing to understand
 
-**The product is the database.** The website, a future API, and any export are views over `var/ub.db`. Three LaTeX projects are read, verified against independent evidence, and loaded into one queryable store, with the translations beside the text since 2026-10-26. If you are tempted to put logic in a template or a route that belongs in the build, don't.
+**The product is the database.** The website, a future API, and any export are views over `var/ub.db`. The LaTeX of the text and of its index is read, verified against independent evidence, and loaded into one queryable store, with the translations beside the text since 2026-10-26, and the study notes, the quiz and the Bible from `data/`. If you are tempted to put logic in a template or a route that belongs in the build, don't.
 
 The second thing: **the source repos are masters and are never written to**, the translations' among them. Not their `tex/`, not even their gitignored derived directories. This is enforced mechanically, not by good intentions — see §6.
 
@@ -23,7 +23,7 @@ Paths live in `sources.toml` and **nowhere else**; `build/config.py` is the only
 | key | repo | what it supplies |
 |---|---|---|
 | `press` | `../urantia-uversa-press-claude` | the authoritative text, the Uversa Press edition's: since 2026-12-07 the press sets the Urantia Foundation's from the same sources too (`\uvuf{Uversa}{UF}`, `make EDITION=uf` there), and the site carries the Uversa Press reading, with its latest corrections, never the Foundation's, the Part pages too (Tigran, 2026-12-07; `press_macros.py` and `readers/press.py` pin it, `tests/test_editions.py` holds it) |
-| `study` | `../urantia-study-edition` | apparatus: footnotes, human sources, KJV, quiz, images. No longer maintained since 2026-11-22: Tigran gave it up, its essence to migrate into ubsite. Its notes reach the site one reviewed paper at a time (`ARCHITECTURE.md`, Study notes); its KJV was converted once into `data/kjv/` (2026-11-21) and its quiz into `data/quiz/` (2026-11-22), and neither is read again; the rest is not yet imported |
+| `study` | `../urantia-study-edition` | the British Study Edition, Tigran's: footnotes, human sources, KJV, quiz, images. No longer maintained since 2026-11-22: he gave it up, its essence to migrate into ubsite. **Not a source the build reads since 2026-12-09** (GitHub issue 12): `config.load()` leaves it out, as it does `rsb`, no gate or test reads it, and a machine without it builds the site. Pinned at its last commit, 0a1f055, and read only by hand-run research tools (`config.study()`): `tools/study/draft.py`, which drafts a paper's notes for review, and `tools/kjv/convert.py`. Its notes reach the site one reviewed paper at a time, each paper's file held to `data/study/origins.tsv`, the list of its 404 notes and 60 sources by origin, made of it once (`ARCHITECTURE.md`, Study notes); its KJV was converted once into `data/kjv/` (2026-11-21) and its quiz into `data/quiz/` (2026-11-22); the rest is not yet imported |
 | `index` | `../index` | the Uversa Press index, revised for the third edition |
 | `block` | `../block-sources` | Matthew Block's parallel charts of the human sources, one PDF per paper, and `MANIFEST.tsv` naming each chart's address, its version. No git; kept by `../explore-tools/block_fetch.py`. The build reads the manifest and `originals/LIBRARY.tsv`, `tools/study/` the PDFs. Its `originals/`, kept by hand, holds the works themselves where a note was checked against one, each with its official address in `originals/MANIFEST.tsv`, and in `originals/LIBRARY.tsv` the works checked in Tigran's own copies in `/Books`, by path, SHA-256 and their page in his library at ulib.sigmaai.au (sigmaai.au/library until 2026-10-25), with whether a reader who has not logged in can open it (`public`) |
 | `ud` | `../ud` | Tigran's own Russian translation, «Урантийские документы», with notes of his own (`\fnst`): Papers 0–40, and 41, 43, 195 and 196 in part. GPL v3. Read at HEAD |
@@ -35,13 +35,13 @@ Paths live in `sources.toml` and **nowhere else**; `build/config.py` is the only
 | `rsb` | `../russian-synodal-bible` | Tigran's own edition of the Russian Synodal Bible (Bibles.org.uk), its text unchanged since 2016: converted once into `data/rsb/` by `tools/rsb/convert.py`, which alone reads it, as `data/kjv/` was from the study edition, the copy the master since (2026-11-21, `data/rsb/README.md`); the Synodal as printed, its 66 books and eleven non-canonical, not its Acts 29 nor its apocrypha. Not a source the build reads: `config.rsb()`, which `config.load()` leaves out. Its numbering against the KJV's is `data/rsb/versification.tsv`, made from SIL's versification files (`[rsb_vrs]`, by address and SHA-256) and ruled by reading |
 | `embed` | `var/embed/bge-m3/` | the model Search by meaning turns a text into a vector with: BAAI's bge-m3, MIT, in Xenova's ONNX export, at full precision, 2.3 GB, named by the repository's revision and the SHA-256 of each of its three files, and placed by `make embed-fetch` from Hugging Face's cache in `~/Software/ml/hf` or by address. Not read by `make data`: `make embed` embeds the book's units with it, and a host a reader's question, the same files and the same code (`ubsite/meaning.py Embedder`). Shipped to the hosts that answer by `deploy.sh` |
 
-All three share one address space: the `\vs` macro addresses `\vs p133 1:3` (a Urantia paragraph) and `\vs Gen 1:1` (a Bible verse) alike.
+The text, the index and the study edition share one address space: the `\vs` macro addresses `\vs p133 1:3` (a Urantia paragraph) and `\vs Gen 1:1` (a Bible verse) alike.
 
 The index is read **at HEAD** and the revision recorded in the build, because that repo is under active editorial work. Count gates against it are therefore reported bands; structural gates stay hard.
 
 Until 2026-10-06 the first half of that was not true. The readers opened the working tree, while `config` reported HEAD as clean. Now `config` resolves `rev` to one SHA (`at`), `_io.read_tex` reads `tex/` at it, and `build_source` records it. `tests/test_read_tex.py` proves that worktree edits do not get through.
 
-The study edition is read at HEAD too, since 2026-10-18, when its notes began to reach the site (`_io.read_tex_many`, one `git cat-file --batch` for all 197 papers), and so are the translations, since 2026-10-26: a translator's uncommitted paragraph never reaches the site. The Foundation's is a release, read from its zip, whose digest stands where a commit does.
+The translations are read at HEAD too, since 2026-10-26: a translator's uncommitted paragraph never reaches the site. The Foundation's is a release, read from its zip, whose digest stands where a commit does. The study edition was read at HEAD as well, from 2026-10-18, when its notes began to reach the site, until 2026-12-09: no build reads it now (the `study` row above), and its tools read it at the commit it is pinned to (`_io.read_tex_many`, one `git cat-file --batch` for all 197 papers).
 
 Careful: there are three `urantia-study-edition` trees on this machine. `urantia-study-edition-latest` is the **oldest**. `sources.toml` pins the right one.
 
@@ -52,7 +52,7 @@ Careful: there are three `urantia-study-edition` trees on this machine. `urantia
 ```
 make venv           create .venv (uv) and sync requirements-dev.txt -- run this first
 make lock           recompile requirements.txt and requirements-dev.txt from their .in files
-make sources        the three repos and the revisions in use
+make sources        the repositories a build reads and the revisions in use
 make vendor-check   re-hash the vendored copies against upstream (fails with a diff)
 make bible          build var/bible.db, the KJV and the Synodal, from data/kjv/ and data/rsb/ alone  (~14 s)
 make data           build var/ub.db          (~60 s; builds var/bible.db first where data/ has moved)
@@ -80,7 +80,8 @@ make tts                the whole book in the AI voice, 3090 only (~27 h, resuma
 make tts-assemble       one MP3 per section from what has been made -> data/audio/ai*.tsv
 .venv/bin/python -m tools.audio.compact [key]   the recordings' compact copy, Opus, from the masters -> var/audio/compact/<key>/ and data/audio/<key>-compact.tsv (resumable; 5 min for mh and 12 for voyner, 2026-11-21)
 
-.venv/bin/python tools/study/draft.py N   a paper's study notes drafted for review -> var/study/
+.venv/bin/python tools/study/draft.py N   a paper's study notes drafted for review -> var/study/ (reads the study edition, as the next does: research tools, by hand)
+.venv/bin/python tools/study/draft.py --check   data/study/origins.tsv is the study edition's notes and sources by origin, and nothing else (--origins writes it again -> var/study/)
 .venv/bin/python tools/make_art.py        the home page's part pictures, from data/art/ -> ubsite/static/art/ (needs cwebp)
 .venv/bin/python -m ubsite.account setup  a host's accounts: its var/state/account.toml (also list, grant, revoke, remove); on a host as the service's user, `sudo -u ubsite`
 .venv/bin/python tools/account_e2e.py     signing in, end to end in Chrome against a stand-in for Google
@@ -89,9 +90,9 @@ make tts-assemble       one MP3 per section from what has been made -> data/audi
 .venv/bin/python -m ubsite.peer plan      what an exchange of the accounts with the site's other host would change, changing nothing (also setup, run, full, state, restored); on a host as the service's user, `sudo -u ubsite`
 .venv/bin/python -m ubsite.account backup a host's accounts copied beside them, read back, old copies deleted: its timer's, nightly (deploy/ubsite-backup.timer)
 .venv/bin/python tools/passages/apply.py  the home page's passages: check a file of candidates, draft var/passages/review.md or add to it, rule it into data/passages.tsv
-.venv/bin/python -m tools.kjv.convert --check   data/kjv/ is the study edition's KJV, its corrections and the witness's lines, and nothing else
+.venv/bin/python -m tools.kjv.convert --check   data/kjv/ is the study edition's KJV, its corrections and the witness's lines, and nothing else (reads the study edition: by hand, when the copy is corrected; no gate runs it)
 .venv/bin/python -m tools.kjv.compare [--fetch] data/kjv/ beside the 1769 witness -> var/kjv/compare.txt; merge [--check] -> data/kjv/witness.tsv
-.venv/bin/python -m tools.rsb.convert --check   data/rsb/ is Tigran's Synodal edition, its corrections, and nothing else
+.venv/bin/python -m tools.rsb.convert --check   data/rsb/ is Tigran's Synodal edition, its corrections, and nothing else (reads ../russian-synodal-bible: by hand, when the copy is corrected; no gate runs it)
 .venv/bin/python -m tools.rsb.versify [--fetch|--check|--write]   SIL's versification composed against both copies -> var/rsb/review.md; --write -> data/rsb/versification.tsv
 ```
 
@@ -132,7 +133,7 @@ The ML environments (`venv-align`, `venv-tts`, `venv-vllm`, and since 2026-11-24
 - **Justified, hyphenated where the book hyphenates** (2026-10-12): `build/hyphen.py`, `paragraph.html_hy`, `check_hyphen`.
 - **Reading paths** (2026-10-13): `/i/<slug>/read` and `/read/theme`, with the Contents since 2026-12-03 (`main.railed`); `derive.reading_path`, `queries.reading_path()`, `templates/path.html`.
 - **Work offline** (2026-10-13): every browser's copy of the site, fetched by itself and read first, held as it is with Automatic updates off; the translations and the recordings downloads of their own. Online or offline, a disc after the address in the header (2026-12-05: `ub.js netIs`, `ub_net`). `offline/` → `var/offline/`, `sw.js`, `offline-core.js`, `offline.js` (Settings' Offline tab); its gate, `python -m offline check`; `make e2e`.
-- **Study notes** (2026-10-18): one reviewed paper at a time, `data/study/NNN.toml`, whose README holds the rules; their math MathML made at build (`build/texmath.py`, trap 59). `build/study.py`, `tools/study/draft.py`.
+- **Study notes** (2026-10-18): one reviewed paper at a time, `data/study/NNN.toml`, whose README holds the rules, each held to the list of the edition's notes and sources by origin, `data/study/origins.tsv`, the edition itself read by no build (2026-12-09); their math MathML made at build (`build/texmath.py`, trap 59). `build/study.py`, `tools/study/draft.py`, `tests/test_sources.py`.
 - **The interface in Russian** (2026-10-25): `ubsite/ru.toml`, `ubsite/l10n.py`, `/l10n.js`.
 - **Translations beside the text** (2026-10-26): ud, urantia-ru and the Foundation's uf-ru under our numbering, with their notes, offline and in search (`build/translation.py`, `readers/uf_html.py`, `tr_html.py`, `tests/known-tr-*.tsv`); the English one of the texts, in the reader's order (Settings' Texts); in parallel columns where the window has room, else in folds under each paragraph that open and shut as one (`ub.js cmpFits`, `trAll`). `tools/compare_e2e.py`, `tools/trfold_e2e.py`.
 - **Whole paper** (2026-10-30): a paper on one page at `/N`, chosen in Settings, decided in the browser before paint (`base.html ubUnit`, `paper.html`, `templates/_text.html`).
@@ -158,6 +159,7 @@ Every asserted number lives in `verify/expectations.toml` with `measured_on` and
 
 ```
 papers 197 · sections 1,626 · paragraphs 14,586
+the study edition's notes and sources by origin (data/study/origins.tsv, of 0a1f055, made 2026-12-09): 404 notes in 119 papers, 60 sources in 19; the 22 reviewed papers' files carry or drop 166 and 33 of them
 separators 11 (3 of five stars, 8 of three) · the Foundation's 10 at the same places, all but 119:8.9
 verse lines 144 in 10 blocks (48:6, 122:9, 144:3, 144:5 ×7) · set in further 4 (144:3.4, .6, .8, .10)
 red-letter spans 1,267 · em spans 2,295 · 1955 variant notes 180
@@ -186,7 +188,7 @@ privacy and terms: 2 pages, each in English and Russian, linked from the footer;
 
 The index lines move as the index is edited (these are at its `224c84d`, 2026-10-09).
 
-**The best single structural check** is that every one of the 1,626 sections numbers its paragraphs 1..N with no gap and no duplicate. It holds in both editions. A verse block numbered wrongly shows up immediately as a hole.
+**The best single structural check** is that every one of the 1,626 sections numbers its paragraphs 1..N with no gap and no duplicate. It holds in the press's text, and held in the study edition's when that was last read (0a1f055). A verse block numbered wrongly shows up immediately as a hole.
 
 ---
 
@@ -210,7 +212,7 @@ Three places where the oracle is wrong and we are right are recorded in `tests/k
 
 ## 6. Rules
 
-**Never write to a source repo.** `build/readers/_io.py` is the only module that may open a source path. `tests/test_no_writes.py` greps the package for write-mode opens and for writes near a sibling path; allowlisted writers must name their target and it must resolve inside this project. `make paranoid` fingerprints all three trees before and after a build.
+**Never write to a source repo.** `build/readers/_io.py` is the only module that may open a source path. `tests/test_no_writes.py` greps the package for write-mode opens and for writes near a sibling path; allowlisted writers must name their target and it must resolve inside this project. `make paranoid` fingerprints every tree a build reads before and after it.
 
 **Vendor by value, never `sys.path` into a live sibling.** Press rewrites paragraph wrappers on every build; the index is edited daily. `make check-vendor` re-hashes and fails with a unified diff. Refreshing is a reviewed commit.
 
@@ -373,6 +375,7 @@ Each is told in full in `TRAPS.md`, under the same number: here is its headline 
 - **The chart of the personalities**: drawn from Alexander Alyuev's data, "Data source by"; a reviewed snapshot; the page scrolling as a page of the text does; its Russian, not yet ruled.
 - **Search by meaning**: for every reader; a page of its own; nothing written by a machine; online only; the index one of three routes; the question kept nowhere; the ways in; the answer's lists; the Contents beside it; the question's words marked, in all their forms, and the little words not.
 - **Unit conversions**: `/units`, under Charts; both directions; the papers' units held to their words; the year 365¼ days.
+- **What a build reads**: the repositories of the text, the index and the translations, and nothing a clone could not have (GitHub issue 12); the British Study Edition and the Synodal's edition read by no build, gate or test, only by hand-run tools; a reviewed paper's notes held to a list of the edition's origins.
 
 ---
 
@@ -381,7 +384,7 @@ Each is told in full in `TRAPS.md`, under the same number: here is its headline 
 - The index is **bound with the text in a single volume** for the seventh printing (third edition, 2026) — *not* a standalone volume. `tools/press/build_press.py` in the press repo: `book | pad | index | pad`, 2,192 pages, fixed by the spine width of an already-printed case.
 - Say **"numerous corrections"**, not a number — the count is still moving and prints in October.
 - Do not disparage the printed index. It is the achievement this site depends on. An early draft said it "has never been anything but ink" and that was rightly cut.
-- The study edition's paragraph numbering was aligned to press on 2026-09-21 (commit `8af25c5`): ten numbered separators de-numbered, and `0:12.10` ACKNOWLEDGMENT restored as a numbered paragraph. Both editions now hold at 14,586 with no gaps.
+- The study edition's paragraph numbering was aligned to press on 2026-09-21 (commit `8af25c5`): ten numbered separators de-numbered, and `0:12.10` ACKNOWLEDGMENT restored as a numbered paragraph. Both editions held at 14,586 with no gaps when the study edition was last read, at 0a1f055; no gate compares them since 2026-12-09.
 
 ---
 
