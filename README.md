@@ -263,6 +263,39 @@ Every browser keeps the whole site and reads from it, with a connection or witho
 - **Install as an app.** `/manifest.webmanifest` and `ubsite/static/icon-192.png`, `icon-512.png` (`tools/make_icons.py`) let a browser install the site. Chrome's own banner is held back; Settings' Offline tab offers the button, and on an iPhone says how, because Safari deletes what a site keeps after seven days without a visit, except for a Home Screen app. The site's address stands under the name at the top of every page, `ubsite.ddns.net` or `ubsite.sigmaai.au`, drawn by CSS from the page's own address (`base.html`'s head script, `--host`), and on the Offline tab's first line: an installed app shows no address bar (2026-10-30; the cloud's menu named it on its first line until then). The two apps are told apart without opening them too (2026-10-15): the manifest's full name names the site ("The Urantia Book · ubsite.sigmaai.au", which Chrome shows when installing and in `chrome://webapks`; Android's own label, under the icon and in Settings → Apps, is the short name, "Urantia Book" on both), and ubsite.ddns.net's icons have a burgundy book (`icon-192-burgundy.png`, `icon-512-burgundy.png`, `apple-touch-icon-burgundy.png`), its tab's icon too (`favicon-burgundy.svg`, `.ico`), while ubsite.sigmaai.au, the main site, has the blue (since 2026-10-24; the other way round until then). The manifest and the touch icon are answered by the host asked (`app.py SITES`), and so are never in the offline copy, which is one for both; the tab's icon is chosen by the page from its address, so the copy keeps both. The header's mark is the same on both.
 - **To see it work**, end to end in Chrome: `make e2e`, which builds the copy and runs `tools/offline_e2e.py` under `.venv`, with Playwright driving the system's Chrome. It serves a scratch copy of `var/offline/` on port 8131, visits first with the browser saving data, where the copy comes with nothing tapped all the same, keeps a translation in it, reads from the copy with the server not asked, reads it offline, lets it go, keeps it again and takes a revision of it, reads and searches offline, unpacks the copy as the worker before 2026-10-14 kept it and updates from that, makes a newer build, with a newer worker, and takes it, the page reloading itself after, fails an update, stops its server to show that a site out of reach counts as offline, and visits again in a browser of its own, where the copy comes with nothing tapped, goes on after its worker is stopped half way, and answers first. On this machine the dev server works too, at `http://localhost:8130` (a secure context); a phone needs the HTTPS site. `tools/help_e2e.py` drives the tour the same way (`static/help.js`), on port 8133, and `tools/runhead_e2e.py` the running head, on 8132; `tools/play_e2e.py` a paragraph's ▶, the time beside it and the Contents' mark, on 8138.
 
+### The app on a device whose browser will not install it
+
+Chrome on Android offers to install the site only where the device's home screen, its launcher, takes pinned shortcuts. The launchers of some e-ink tablets do not (a Viwoods AiPaper's, for one): there Chrome shows no Install at all, Settings' Offline tab has no button, and nothing says why. The site is not at fault, and no page can change it (`TRAPS.md`, trap 103). The app itself runs on such a tablet once it is there, so the one Chrome has installed on another Android device, a phone, can be copied across with `adb`, from a computer. Both devices need USB debugging turned on, in Android's Developer options, and the tablet needs Chrome, in which the app runs.
+
+With the phone connected, list the web apps Chrome has installed on it:
+
+```
+adb shell pm list packages | grep webapk
+```
+
+Each is a line like `package:org.chromium.webapk.addb92cbd0ca16a33_v2`. The site's two addresses are two apps, and the name does not say which is which; ask Android what address each answers for:
+
+```
+adb shell dumpsys package org.chromium.webapk.addb92cbd0ca16a33_v2 | grep Authority
+```
+
+which prints `Authority: "ubsite.sigmaai.au"`, or `"ubsite.ddns.net"`. Then ask where the app's file is, and fetch it:
+
+```
+adb shell pm path org.chromium.webapk.addb92cbd0ca16a33_v2
+adb pull /data/app/~~kN…==/org.chromium.webapk.addb92cbd0ca16a33_v2-l3…==/base.apk ubsite.apk
+```
+
+The path to pull is the one `pm path` printed, after its `package:`. Now connect the tablet in the phone's place and install the file:
+
+```
+adb install ubsite.apk
+```
+
+The app is then among the tablet's apps and opens as it does on the phone, signing in with Google too. `adb uninstall` with the package's name takes it off again. With both devices connected at once, name the one meant in each command, `adb -s <serial>`, the serials being what `adb devices` lists.
+
+The names above are those on one phone; Google's server makes the app for each device that asks, and another phone's will differ.
+
 ---
 
 ## The EPUB

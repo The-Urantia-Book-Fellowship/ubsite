@@ -10,6 +10,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Added
 
+- Help, under Work offline, says how to have the app on an e-ink tablet whose browser never offers to install it: copy it from an Android phone that has it, with adb; the README on GitHub has every step.
 - On a phone or a tablet the tour of a first visit has a step on what Gestures and E-ink screen give, since both are off until you turn them on; the tour can be taken again from Help.
 - Pinch to zoom, a switch in Settings, Reading, on a touch screen: turned off, two fingers never make the page larger or smaller, so that a stroke of two fingers is not taken for a pinch. It is kept on that device alone.
 - With Gestures on, two fingers drawn down the page go to its top, and drawn up to its end, on any page, where one finger goes a screen or as far as it drags.
