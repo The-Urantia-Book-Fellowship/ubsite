@@ -386,6 +386,8 @@ def rows(g) -> list[tuple[str, str, str, str, str, str]]:
     return out
 
 
+# Printed on US Letter, the Foundation's office being in Chicago: the page is
+# the report's own (@page), so that Chrome prints it so without being told.
 CSS = """
 body { font: 16px/1.5 Arial, 'Helvetica Neue', 'Noto Sans', 'DejaVu Sans', sans-serif; color: #111; max-width: 62rem; margin: 2rem auto; padding: 0 1.2rem; }
 h1 { font-size: 1.6rem; line-height: 1.25; margin-bottom: .3rem; }
@@ -403,6 +405,7 @@ code { font: .92em Consolas, 'DejaVu Sans Mono', monospace; background: #f4f4f4;
 dl.id { display: grid; grid-template-columns: max-content 1fr; gap: .15rem 1rem; font-size: .95rem; }
 dl.id dt { color: #555; } dl.id dd { margin: 0; overflow-wrap: anywhere; }
 p.small { font-size: .92rem; color: #333; }
+@page { size: letter; margin: 15mm 14mm; }
 @media print { body { font-size: 11pt; margin: 0; max-width: none; } h2 { break-after: avoid; } tr { break-inside: avoid; } }
 """
 
