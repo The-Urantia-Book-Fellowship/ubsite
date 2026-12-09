@@ -97,6 +97,30 @@ class WhatABuildReads(unittest.TestCase):
         self.assertTrue("from tools.kjv import convert as V" in merge and "V.convert()" in merge,
                         "tools/kjv/merge.py no longer reads the edition through convert.convert()")
 
+    def test_the_titles_gate_reads_the_zip_the_press_tracks(self):
+        """`make check` held the section titles to misc/html/ in the press's
+        tree, its own extraction of the Foundation's HTML, which it does not
+        track: a fresh clone has none.  It reads the zip beside it, which the
+        press tracks and the build reads (foundation.ZIP), since 2026-12-09."""
+        import io
+        import zipfile
+        from build.checks import check_titles
+        for rel, src in sources("build", "offline", "ubsite"):
+            with self.subTest(rel):
+                self.assertNotRegex(src, r"""['"]misc['"]\s*/\s*['"]html['"]|['"]misc/html/?['"]""",
+                                    f"{rel} reads the press's untracked misc/html/")
+        cli = (ROOT / "build/cli.py").read_text(encoding="utf-8")
+        self.assertIn("load_press_titles(srt_html)", cli)
+        self.assertIn("from .foundation import ZIP as srt_zip", cli)
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as z:
+            z.writestr("00-Front-Matter.html", '<h2 id="U9_9_0">not a paper</h2>')
+            z.writestr("08-Paper041.html", '<h2 id="U41_4_0">4. Sun Density</h2>\n'
+                                           '<h2 id="U41_5_0">5. Solar<br />Radiation</h2>')
+            z.writestr("sub/04-Paper000.html", '<h2 id="U0_12_0">XII. The Trinities</h2>')
+        self.assertEqual(check_titles.load_press_titles(data.getvalue()),
+                         {(41, 4): ("Sun Density",), (41, 5): ("Solar", "Radiation"), (0, 12): ("The Trinities",)})
+
     def test_the_gates_and_checks_that_went_are_gone(self):
         for gone in ("build/checks/check_align.py", "build/checks/check_study.py",
                      "tools/quiz/convert.py", "tools/align_study.py"):

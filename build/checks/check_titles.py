@@ -1,6 +1,12 @@
 """Every section title, line for line, against the press project's own HTML.
 
-`misc/html/` is the independently verified second copy of the text.  Its
+The Foundation's HTML of the text (SRT v1.22), which the press keeps, is the
+independently verified second copy of the text.  It is read from the zip the
+press tracks, misc/uf-eng-001-1955-1.22-html.zip, at the revision config pins,
+as build/foundation.py reads it: until 2026-12-09 this read `misc/html/`
+beside it, the press's own extraction of that zip, which it does not track,
+so that a fresh clone of the press had none and this gate failed there
+(GitHub issue 12).  The 197 papers' files are the same bytes in both.  Its
 headings carry the printed line breaks as <br />, so this proves more than the
 words: it proves where each title breaks.  Reading \\\\ as a space ran fifteen
 titles' lines together, and left the [1ex] of a \\\\[1ex] behind as text, and
@@ -16,15 +22,16 @@ tests/known-title-deltas.tsv, and must be exactly that set.
 from __future__ import annotations
 
 import html
-import pathlib
+import io
 import re
+import zipfile
 
-from ..readers._io import read_text
 from ..render import title as render_title
 
 RE_H2 = re.compile(r'<h2 id="U(\d+)_(\d+)_0">(.*?)</h2>', re.S)
 RE_NUM = re.compile(r"^((?:\d+|[IVXL]+)\.)(?: and (\d+)\.)?\s*")
 RE_BR = re.compile(r"<br\s*/?>")
+RE_PAPER_FILE = re.compile(r"(?:^|/)[^/]*-Paper\d{3}\.html$")
 ROMAN = {"I": 1, "V": 5, "X": 10, "L": 50}
 
 
@@ -39,11 +46,14 @@ def _number(label: str) -> int:
     return n
 
 
-def load_press_titles(htmldir: pathlib.Path) -> dict:
-    """{(paper, section): (line, line, ...)} from every paper's HTML."""
+def load_press_titles(data: bytes) -> dict:
+    """{(paper, section): (line, line, ...)} from every paper's HTML in the
+    zip, given as its bytes (readers/_io read them, at the press's revision)."""
     out = {}
-    for f in sorted(htmldir.glob("*-Paper[0-9][0-9][0-9].html")):
-        for m in RE_H2.finditer(read_text(f)):
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        pages = [z.read(n).decode("utf-8") for n in sorted(z.namelist()) if RE_PAPER_FILE.search(n)]
+    for src in pages:
+        for m in RE_H2.finditer(src):
             paper = int(m.group(1))
             lines = [html.unescape(re.sub(r"<[^>]+>", "", x)).strip()
                      for x in RE_BR.split(m.group(3))]

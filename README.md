@@ -55,6 +55,8 @@ Merritt Horn's recordings must be at `/Audio/Urantia/Urantia-MH-Audio-DVD`, here
 
 So must Григорий Войнер's, the Russian reading of the translation `urantia-ru` (USGNY), at `/Audio/Urantia/Urantia-USGNY-RUS-Voyner`, 4.5 GB, under `[audio.voyner]` (since 2026-11-12): a master too, in all three places, each copy held to `data/audio/voyner-files.tsv` by SHA-256. Most of its files are sent with an Info frame the database holds, the files themselves untouched, so a recording is served by the app and never straight from its directory.
 
+**Search by meaning's vectors, `var/embed.db`, are made once on a machine that has none.** They are no source, but `make check` fails without them ("var/embed.db is missing"), and `/meaning` answers from them. `make embed-fetch` places the model in `var/embed/bge-m3/` (2.3 GB, from Hugging Face, by its revision and digests), and then the whole book is embedded, 52,519 texts: with a GPU, `make embed GPU=1`, four minutes on the 3090, in the environment `make embed-venv` makes; without one, `.venv/bin/python -m tools.embed.build --limit 60000`, about five hours on this machine's CPU, since a plain `make embed` refuses more than 2,000 new texts as the GPU's work. From then on `make embed` embeds only what a build changed, a minute at most.
+
 ### What this machine needs besides
 
 Two programs outside the tree are needed by every build, and so by every deploy:

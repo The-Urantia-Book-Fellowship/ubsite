@@ -200,7 +200,7 @@ The comparison sources are **not the text**. Our text and all its spans come fro
 |---|---|
 | `build_srt.py` output | the plain text of all 14,586 paragraphs |
 | press `extract_tex.py` output | the `em` spans, **by offset** |
-| press `misc/html/` | dot-leader rows (26), `<sup>` (23), the 1955 page refs |
+| press `misc/uf-eng-001-1955-1.22-html.zip`, the Foundation's HTML, which the press tracks (`misc/html/` beside it is its untracked extraction, read by nothing here since 2026-12-09) | the section titles, line for line; dot-leader rows (26), `<sup>` (23), the 1955 page refs |
 
 Both derived oracles are gitignored and regenerate in seconds, so a stale one would silently describe an older book. `make check` therefore **rebuilds them first**, by running the sibling projects' own tools unmodified in sandboxes under `var/` with the inputs symlinked in. Neither tool takes an output path; both write relative to the working directory, so giving them the right working directory is the whole trick.
 

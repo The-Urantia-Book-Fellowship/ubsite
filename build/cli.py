@@ -399,13 +399,22 @@ def main(argv: list[str]) -> int:
         rc = (text_run(papers, load_oracle(srt), load_deltas(root / "tests" / "known-oracle-deltas.tsv"))
               if srt else absent("the srt oracle"))
         print("\n== section titles vs press HTML ==")
+        # The Foundation's HTML from the zip the press tracks, at the revision
+        # config pins, as the build reads it (foundation.py), not from
+        # misc/html/, the press's untracked extraction of it, which a fresh
+        # clone has not (GitHub issue 12, 2026-12-09).
         from .checks.check_titles import load_press_titles, run as titles_run
-        htmldir = repos["press"]["path"] / "misc" / "html"
-        if htmldir.is_dir():
-            rc |= titles_run(papers, load_press_titles(htmldir),
+        from .foundation import ZIP as srt_zip
+        from .readers import _io
+        try:
+            srt_html = _io.read_bytes_at_rev(repos["press"]["path"], srt_zip, repos["press"]["at"])
+        except FileNotFoundError:
+            srt_html = None
+        if srt_html is not None:
+            rc |= titles_run(papers, load_press_titles(srt_html),
                              load_deltas(root / "tests" / "known-title-deltas.tsv"))
         else:
-            rc |= absent("press misc/html")
+            rc |= absent(f"the press's {srt_zip}")
         # No gate reads the British Study Edition (Tigran, 2026-12-07): its
         # numbering against the press's ("edition alignment") and the survey of
         # all its papers went on 2026-12-09.  What is held is the list of its
