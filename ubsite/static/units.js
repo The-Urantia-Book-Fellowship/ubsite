@@ -151,7 +151,7 @@
       to.classList.add('ucto');
       setTimeout(function () { to.classList.remove('ucto'); }, 2600);
     }
-    tr.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    tr.scrollIntoView({ block: 'center', behavior: window.ubCalm && window.ubCalm() ? 'instant' : 'smooth' });
     return true;
   }
 

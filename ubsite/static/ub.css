@@ -163,6 +163,15 @@ html { -webkit-text-size-adjust: 100%; }
 /* Hidden means hidden, whatever display a rule gives the element (a label in
    the dialog is display: block). */
 [hidden] { display: none !important; }
+/* Reduced motion (GitHub issue 14, 2026-12-09): where the device asks for it,
+   nothing here moves by itself.  No transition anywhere, and what the scripts
+   scroll goes at once (ub.js ubCalm).  An e-ink tablet asks, on which every
+   step of a fade is a redraw of the whole panel, and so does a reader whom
+   movement troubles.  The one animation, the note over a link just copied,
+   keeps its time and steps (.lnote, below). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}
 body {
   margin: 0; background: var(--paper); color: var(--ink);
   font-family: "UB Goudy", Georgia, "Times New Roman", serif;
@@ -615,6 +624,9 @@ main.front ~ .fbar .fprog:not([hidden]) { display: block; position: absolute; le
 .lnote:empty { padding: 0; border: 0; box-shadow: none; }
 .lnote.lon { animation: lnote 1.6s ease both; }
 @keyframes lnote { 0% { opacity: 0; } 10%, 75% { opacity: 1; } 100% { opacity: 0; } }
+/* With reduced motion asked, there at once and gone at once, for as long. */
+@keyframes lnote-still { 0%, 99% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lnote.lon { animation: lnote-still 1.6s step-end both; } }
 /* A bookmarked paragraph: a ribbon in the margin, level with its reference,
    drawn here on a class ub.js gives it (bmPaint), so that no page's markup
    knows of it; the shape is the drawing's (_chrome.html ribbon_svg).  An

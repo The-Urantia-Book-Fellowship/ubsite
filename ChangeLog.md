@@ -102,6 +102,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Changed
 
+- Where your device is set to reduce motion (Remove animations on Android, Reduce motion on an iPhone or a Mac; an e-ink tablet usually is), nothing on the site fades or glides any more: what used to scroll smoothly to its place, as Follow along does while you listen, now goes there at once.
 - On a wide screen the search box at the top of the page is wider, up to nearly twice what it was, where the line has room, so that a question by meaning can be read whole as you type it.
 - The running head, which a tap on the text brings, has the search box on its second line, so that you can search again, or put another question by meaning, without going back to the top of the page; on a page of search results a tap away from the links brings it too.
 - An answer of Search by meaning and a reading path have the Contents, as a page of the text has them, and the reference in the running head opens them at the paragraph's paper with its section marked, where it only hid the head.

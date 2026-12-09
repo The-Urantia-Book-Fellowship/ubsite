@@ -59,6 +59,9 @@
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function norm(s) { return String(s).toLowerCase().replace(/ё/g, 'е').replace(/’/g, "'").trim(); }
   function all(el, sel) { return Array.prototype.slice.call(el.querySelectorAll(sel)); }
+  // How the page is scrolled to an entry or by an arrow: smoothly, or at once
+  // where nothing is to move by itself (ub.js ubCalm).
+  function glide() { return window.ubCalm && window.ubCalm() ? 'instant' : 'smooth'; }
 
   function init() {
     var main = document.querySelector('main.cosmo');
@@ -194,7 +197,7 @@
       if (o && o.width > right * 0.7) bottom = o.top; else if (o) right = o.left;
       if (!always && r.left >= pad && r.right <= right - pad && r.top >= top + pad && r.bottom <= bottom - pad) return;
       window.scrollBy({ left: r.left + r.width / 2 - right / 2, top: r.top + r.height / 2 - (top + bottom) / 2,
-                        behavior: 'smooth' });
+                        behavior: glide() });
     }
     // After the page has moved or the chart been scaled: the room under the
     // line, which an entry and the legend may be as tall as; the map; and,
@@ -488,7 +491,7 @@
       var x = +b.dataset.x || 0, y = +b.dataset.y || 0;
       press(b, function () {
         window.scrollBy({ left: x * width() / 3, top: y * Math.max(120, (window.innerHeight - lineFoot()) / 3),
-                          behavior: 'smooth' });
+                          behavior: glide() });
       }, function (dt) { window.scrollBy({ left: x * 900 * dt, top: y * 900 * dt, behavior: 'instant' }); });
     });
     st.zoomBy = function (f) { setZoom(zoom() * f); };

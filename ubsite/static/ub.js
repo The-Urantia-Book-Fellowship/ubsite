@@ -114,6 +114,13 @@
     try { return JSON.parse(load().trvoices || '{}') || {}; } catch (e) { return {}; }
   }
 
+  // Nothing is to move by itself: the device asks for reduced motion (GitHub
+  // issue 14, 2026-12-09; ub.css, "Reduced motion").  What a script would
+  // scroll smoothly then goes at once: Follow along (listen.js), the chart's
+  // arrows and its entries (cosmo.js), a figure's row (units.js).  Asked each
+  // time, since a reader may change it with the page open.
+  window.ubCalm = function () { return matchMedia('(prefers-reduced-motion: reduce)').matches; };
+
   window.ubSettings = {
     voices: voices,
     // What the player's list of voices offers (listen.js).

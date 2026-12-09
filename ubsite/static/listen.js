@@ -1629,10 +1629,11 @@
     return b && b.height ? Math.max(80, innerHeight - b.top + 16) : 80;
   }
   // A paragraph taller than most of the screen is brought in by its first line;
-  // centred, its beginning would be off the top.
+  // centred, its beginning would be off the top.  At once where nothing is to
+  // move by itself (ub.js ubCalm).
   function show(el) {
     el.scrollIntoView({ block: el.getBoundingClientRect().height > innerHeight * 0.6 ? 'start' : 'center',
-                        behavior: 'smooth' });
+                        behavior: window.ubCalm && window.ubCalm() ? 'instant' : 'smooth' });
   }
 
   // ---- the lock screen and headphones --------------------------------------
