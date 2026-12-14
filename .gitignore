@@ -1,4 +1,11 @@
-# Derived. Rebuilt from the three source repos in a couple of minutes.
+# What is made here and never committed. Most of it is derived, and the
+# databases and the offline copy come back in minutes (make data, make bible,
+# make offline). Not all of it does: the vectors of Search by meaning are five
+# hours on a CPU (var/embed.db), the recordings' transcripts hours on the GPU
+# (var/align/), and some of it is kept by hand and made again by nothing: a
+# host's accounts (var/state/), the report for the Foundation (var/uf/), the
+# passages' review (var/passages/), and the notes a session leaves for the
+# next. Never delete it whole.
 var/
 __pycache__/
 *.pyc
