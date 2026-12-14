@@ -98,11 +98,11 @@ make tts-assemble       one MP3 per section from what has been made -> data/audi
 .venv/bin/python -m tools.uf.slips [--tsv]   what the Foundation's Russian release has wrong, as a report for the Foundation, printed: kept by hand in var/uf/ (a new release's candidates not yet read, and entries since mended, on stderr)
 ```
 
-The ML environments (`venv-align`, `venv-tts`, `venv-vllm`, and since 2026-11-24 `venv-embed`, the 3090's build of the runtime that embeds the book, by his OK of 2026-11-23) and their caches live in **`~/Software/ml`**, on the NVMe home, never in `requirements.txt` and never on `/Audio`. They are for the work on the GPU, the audio's and the embedding's, **and nothing else** (Tigran, 2026-10-16): a general tool's dependencies go in `.venv`, or are fetched into the tree by URL and digest (the SQLite release). TeX Live 2026 and Node 24 stay system installs; README, "What this machine needs besides". Playwright was in a `venv-browser` there until that day; it is now in `requirements-dev.in`.
+The ML environments (`venv-align`, `venv-tts`, `venv-vllm`, and since 2026-11-24 `venv-embed`, the 3090's build of the runtime that embeds the book, by his OK of 2026-11-23) and their caches live in **`~/Software/ml`**, on the NVMe home, never in `requirements.txt` and never on `/Audio`. They are for the work on the GPU, the audio's and the embedding's, **and nothing else** (Tigran, 2026-10-16): a general tool's dependencies go in `.venv`, or are fetched into the tree by URL and digest (the SQLite release). TeX Live 2026 and Node 24 stay system installs; `OPERATIONS.md`, "What this machine needs besides". Playwright was in a `venv-browser` there until that day; it is now in `requirements-dev.in`.
 
 `make data` never edits in place: it builds `var/ub.db.tmp` and swaps it in, so a failed build leaves the previous database untouched.
 
-**Updating the live site and deploying it** is a fixed procedure, and it lives in `README.md`, not here: is the live site behind, vendor drift, build, gate, look, commit, `./deploy/deploy.sh`, verify.
+**Updating the live site and deploying it** is a fixed procedure, and it lives in `OPERATIONS.md`, not here: is the live site behind, vendor drift, build, gate, look, commit, `./deploy/deploy.sh`, verify.
 
 ---
 

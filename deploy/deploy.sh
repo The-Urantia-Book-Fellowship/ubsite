@@ -203,10 +203,11 @@ fi
 # project since 2026-11-28) and an editor's settings.  Neither is the site's.
 # And data/block/ whole: a host reads nothing there, and beside its lists are
 # 900 MB that the repository ignores (.gitignore), which the list of untracked
-# files does not name either.
+# files does not name either.  And docs/, the pictures of README.md
+# (tools/readme_shots.py), which GitHub shows and no host reads.
 EXCLUDES=(--exclude '.git/' --exclude '.venv/' --exclude '__pycache__/' --exclude 'var/'
           --exclude 'export/' --exclude 'data/uf/*.zip' --exclude 'data/art/*.jpeg'
-          --exclude 'data/block/' --exclude '.claude/' --exclude '.obsidian/')
+          --exclude 'data/block/' --exclude 'docs/' --exclude '.claude/' --exclude '.obsidian/')
 NEXT="$DEST.next"
 
 # The venv, synced to the requirements staged in $NEXT before any of it is

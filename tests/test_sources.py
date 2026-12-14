@@ -10,7 +10,7 @@ without them builds the site and passes its gates.
 
 Held by reading the code, since the editions are on this machine and a test
 that ran without them here would prove nothing; the run that does prove it,
-the four targets with each edition hidden from them, is in README.md.
+the four targets with each edition hidden from them, is in OPERATIONS.md.
 """
 
 import pathlib
