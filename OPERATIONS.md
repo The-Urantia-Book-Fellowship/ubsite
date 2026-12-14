@@ -93,6 +93,61 @@ Nothing else a tool uses lives outside the tree, but the environments in `~/Soft
 
 ---
 
+## Every command
+
+`CLAUDE.md` §2 has the dozen used every day. This is all of them: `make help` lists the targets, and the tools run by hand have no target.
+
+```
+make venv           create .venv (uv) and sync requirements-dev.txt -- run this first
+make lock           recompile requirements.txt and requirements-dev.txt from their .in files
+make sources        the repositories a build reads and the revisions in use
+make vendor-check   re-hash the vendored copies against upstream (fails with a diff)
+make bible          build var/bible.db, the KJV and the Synodal, from data/kjv/ and data/rsb/ alone  (~14 s)
+make data           build var/ub.db          (~60 s; builds var/bible.db first where data/ has moved)
+make check          every gate               (~8 s; rebuilds the oracles first)
+make offline        the copy Work offline keeps -> var/offline/  (~4 min, ~2 min more for its gates; needs Node)
+make e2e            make offline, then Work offline end to end in Chrome  (~2 min more)
+make test           every test in tests/  (~1 min)
+make paranoid       fingerprint every source tree, build, and prove nothing moved
+make srt-snapshot   refetch the SRT Committee's page into data/srt/ (review the diff)
+make cosmo-snapshot the chart of the personalities, from Alexander Alyuev's repository into data/cosmology/ (needs Chrome; review the diff)
+make serve          the reader on 127.0.0.1:8130 (HOST=0.0.0.0 to reach it from a phone)
+make stop           stop it (by pid — never by pattern, see §6)
+
+make embed-fetch    the model Search by meaning embeds with -> var/embed/bge-m3/, held to its digests
+make embed          var/embed.db, its vectors, of what has changed since the last time, on the CPU  (a minute after an edit of the index; nothing where nothing moved)
+make embed GPU=1    the same on the 3090, under ~/Software/ml/venv-embed (make embed-venv): the whole book, 4 min
+.venv/bin/python -m tools.embed.bench [--ask "a question"]   the retrieval test -> var/embed/bench.md; or what one question finds, as text
+.venv/bin/python tools/meaning_e2e.py     Search by meaning in Chrome (needs the model)
+
+make align-transcribe   Whisper over a reading, 3090 only (~1.5 h, resumable); VOICE=voyner for the Russian (~2 h)
+make align / align-repair   cut it at the paragraph -> data/audio/<key>.tsv (mh.tsv; VOICE=voyner, voyner.tsv); align-repair SHORT=1 re-hears the short units and headings too, NEAR="161:1.8" the start of one
+make align-spotcheck    hear 300 paragraph starts: is each where the cuts say? (N=1500 for more, LISTS=1 for every list paragraph)
+make tts-bakeoff        the AI-voice listening test -> var/tts/bakeoff/
+make tts                the whole book in the AI voice, 3090 only (~27 h, resumable)
+make tts-assemble       one MP3 per section from what has been made -> data/audio/ai*.tsv
+.venv/bin/python -m tools.audio.compact [key]   the recordings' compact copy, Opus, from the masters -> var/audio/compact/<key>/ and data/audio/<key>-compact.tsv (resumable; 5 min for mh and 12 for voyner, 2026-11-21)
+
+.venv/bin/python tools/study/draft.py N   a paper's study notes drafted for review -> var/study/ (reads the study edition, as the next does: research tools, by hand)
+.venv/bin/python tools/study/draft.py --check   data/study/origins.tsv is the study edition's notes and sources by origin, and nothing else (--origins writes it again -> var/study/)
+.venv/bin/python -m tools.block.library [--write]   data/block/LIBRARY.tsv, the library's map the build reads, is the public lines of the full record, data/block/originals/LIBRARY.tsv (by hand, on the machine that has the record, after a line of it is added or changed)
+.venv/bin/python tools/make_art.py        the home page's part pictures, from data/art/ -> ubsite/static/art/ (needs cwebp)
+.venv/bin/python -m ubsite.account setup  a host's accounts: its var/state/account.toml (also list, grant, revoke, remove); on a host as the service's user, `sudo -u ubsite`
+.venv/bin/python tools/account_e2e.py     signing in, end to end in Chrome against a stand-in for Google
+.venv/bin/python tools/follow_e2e.py      what follows the account, two browsers side by side as two devices
+.venv/bin/python tools/peer_e2e.py        one account at both addresses: the site twice on this machine, the second asking the first; --by-hand leaves the two running, localhost:8146 and :8147, to try in two browsers
+.venv/bin/python -m ubsite.peer plan      what an exchange of the accounts with the site's other host would change, changing nothing (also setup, run, full, state, restored); on a host as the service's user, `sudo -u ubsite`
+.venv/bin/python -m ubsite.account backup a host's accounts copied beside them, read back, old copies deleted: its timer's, nightly (deploy/ubsite-backup.timer)
+.venv/bin/python tools/passages/apply.py  the home page's passages: check a file of candidates, draft var/passages/review.md or add to it, rule it into data/passages.tsv
+.venv/bin/python -m tools.kjv.convert --check   data/kjv/ is the study edition's KJV, its corrections and the witness's lines, and nothing else (reads the study edition: by hand, when the copy is corrected; no gate runs it)
+.venv/bin/python -m tools.kjv.compare [--fetch] data/kjv/ beside the 1769 witness -> var/kjv/compare.txt; merge [--check] -> data/kjv/witness.tsv
+.venv/bin/python -m tools.rsb.convert --check   data/rsb/ is Tigran's Synodal edition, its corrections, and nothing else (reads ../russian-synodal-bible: by hand, when the copy is corrected; no gate runs it)
+.venv/bin/python -m tools.rsb.versify [--fetch|--check|--write]   SIL's versification composed against both copies -> var/rsb/review.md; --write -> data/rsb/versification.tsv
+.venv/bin/python -m tools.uf.slips [--tsv]   what the Foundation's Russian release has wrong, as a report for the Foundation, printed: kept by hand in var/uf/ (a new release's candidates not yet read, and entries since mended, on stderr)
+```
+
+---
+
 ## Updating the site
 
 ### 0. Is the live site behind?
