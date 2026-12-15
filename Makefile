@@ -196,7 +196,7 @@ PIDFILE := var/serve.pid
 # safekeeping are deleted within 30: at the next deploy, or as the dev server
 # is started, whichever comes first on a machine that is on only while it is
 # worked at.  The hosts' own nightly copies are theirs to delete
-# (`python -m ubsite.account backup`, from each host's crontab).
+# (`python -m ubsite.account backup`, by each host's timer, deploy/ubsite-backup.timer).
 accounts-prune:
 	@find var/accounts -name 'user-*.db*' -type f -mtime +28 -delete 2>/dev/null || true
 
