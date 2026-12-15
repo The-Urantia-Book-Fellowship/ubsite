@@ -204,10 +204,15 @@ fi
 # And data/block/ whole: a host reads nothing there, and beside its lists are
 # 900 MB that the repository ignores (.gitignore), which the list of untracked
 # files does not name either.  And docs/, the pictures of README.md
-# (tools/readme_shots.py), which GitHub shows and no host reads.
+# (tools/readme_shots.py), which GitHub shows and no host reads.  And three
+# directories that Codex's sandbox lays empty at the top of the tree it works
+# in, .agents/, .aws/ and .codex/: git sees no empty directory, so the list of
+# untracked files does not name them either, and the deploys of 2026-12-15 put
+# them on both hosts.
 EXCLUDES=(--exclude '.git/' --exclude '.venv/' --exclude '__pycache__/' --exclude 'var/'
           --exclude 'export/' --exclude 'data/uf/*.zip' --exclude 'data/art/*.jpeg'
-          --exclude 'data/block/' --exclude 'docs/' --exclude '.claude/' --exclude '.obsidian/')
+          --exclude 'data/block/' --exclude 'docs/' --exclude '.claude/' --exclude '.obsidian/'
+          --exclude '.agents/' --exclude '.aws/' --exclude '.codex/')
 NEXT="$DEST.next"
 
 # The venv, synced to the requirements staged in $NEXT before any of it is

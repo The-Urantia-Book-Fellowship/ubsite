@@ -205,6 +205,15 @@ class Deploy(unittest.TestCase):
         self.assertIn("--exclude '.claude/'", excludes)
         self.assertIn("--exclude 'var/'", excludes)
 
+    def test_a_sandboxs_empty_directories_are_not_shipped(self):
+        """Codex's sandbox lays .agents/, .aws/ and .codex/ empty at the top
+        of the tree, and git sees no empty directory, so the list of
+        untracked files does not keep them off a host either (trap 82)."""
+        sh = text("deploy.sh")
+        excludes = sh[sh.index("EXCLUDES=("):sh.index('NEXT="$DEST.next"')]
+        for rule in (".agents/", ".aws/", ".codex/"):
+            self.assertIn(f"--exclude '{rule}'", excludes)
+
     def test_what_the_repository_ignores_in_data_is_not_shipped(self):
         """rsync sends what git ignores, and the list of untracked files names
         none of it: the Foundation's zips, the home page's masters, and
