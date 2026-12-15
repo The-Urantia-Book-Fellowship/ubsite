@@ -252,7 +252,7 @@ Each is told in full in `TRAPS.md`, under the same number: here is its headline 
 69. The answer to a request made as a page is left is never heard, and the browser must not take silence for no.
 70. The pages a flow passes through run `ub.js` too.
 71. A script from before a deploy takes back what it does not know.
-72. A fold's `.tf` has no box on a phone with the index folded.
+72. A fold's `.tf` has no box on a phone unless the index is turned off.
 73. The worker's word reaches a page by two roads, and they keep no order.
 74. The interface's words are found in a script by its `T('…')`, comments too.
 75. Three paragraphs together are found less well than one.
@@ -298,7 +298,7 @@ Each is told in full in `TRAPS.md`, under the same number: here is its headline 
 - **No page is drawn by the server from a setting.** A switch is CSS keyed off `data-<key>` on `<html>`, set by the head script before first paint from the browser's own copy, so every page carries what every setting needs and is the same for every reader. Every setting is declared once, in `ubsite/settings.py`: a new one is an entry there and a CSS rule, and only values that differ from the default are stored. Its label is a bare noun phrase, with no article.
 - **A route or a search is made twice**, in `app.py` and in `ubsite/static/offline-core.js`, which the offline copy runs; `python -m offline check` holds the two byte for byte. The one exception is Search by meaning's answer, a POST the server alone makes.
 - **Nothing a stored page carries may move with a build that changes nothing** (trap 29).
-- **The worker's commands, and the fields of its state, are append-only**: a reader with Automatic updates off holds a copy of a build before the worker's, whose pages ask as that build asked. `tests/test_offline.py` `COMMANDS` holds the list.
+- **The worker's commands, and the fields of its state, are append-only**: a reader with Automatic updates off holds a copy of a build before the worker's, whose pages ask as that build asked. `tests/test_offline.py` `COMMANDS` holds the commands, and no test the fields.
 - **With every change a reader will notice, add its line to `ChangeLog.md`** under Unreleased, at the top of its heading, in the commit that makes it: one plain sentence, no Markdown, and short, about 300 characters for a paper's study notes and under 400 for a revision of the index. What only developers need goes under For developers. A new revision of the index or the text is such a change, described from a comparison of the database before and after, never from the source's commit subjects.
 - **A text version moves only when something a site receives changes**, and a number is never made again for other text: `data/text/` is append-only.
 - **Only the press says what 1955 printed.** The SRT Committee's page supplies its reasons, under its name, and nothing else (trap 21).
