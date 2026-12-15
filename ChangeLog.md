@@ -242,6 +242,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Fixed
 
+- Help, under Your account, now names every setting that each device keeps for itself: an e-ink screen, pinch to zoom and the text the Contents are shown in were missing from the list.
 - With translations in parallel columns, turning the page by Page Down, Space or an arrow key no longer leaves the line you were to read next hidden under the columns' names.
 - The Urantia Foundation's Russian translation is shown with sixteen misprints of its 2024 release mended, in fourteen paragraphs: a word printed twice at 0:12.2, «вечный вечный союз», and at 146:5.2, «после после», a quotation mark too many or of the wrong kind at 8:4.8, 40:6.2 and 131:2.10, and a space, a stop or a dash amiss in nine more.
 - On a phone the account's mark at the header's corner is no longer left out where the controls do not fit beside the name: it stays at every Interface text size, and the half-disc of light or dark, the language and full screen give way instead, in that order. At Larger it had been missing from a phone 412 px wide, and at Standard from one 360 px wide.
