@@ -231,7 +231,6 @@ Each is told in full in `TRAPS.md`, under the same number: here is its headline 
 49. Whisper loses words at a paragraph's seam, and in a long window loses them again.
 50. `app.py` is one module, and a name in it is everyone's too
 51. Every section's page carries `listen.js`'s address, with its hash.
-51. Jinja reads `c.keys` as the dictionary's method.
 52. `ub.js arrive()` scrolls the page to whatever the address names, and so does the browser.
 53. His router keeps a line clear of a unit's title as wide as his font drew it
 54. Chrome holds a finger's scroll to one axis unless the stroke is about half a right angle aslant.
@@ -286,6 +285,7 @@ Each is told in full in `TRAPS.md`, under the same number: here is its headline 
 103. Chrome on Android offers to install a site only where the launcher takes a pinned shortcut.
 104. Playwright's `wait_for_function` calls what its expression comes to, if that is a function.
 105. A selector for a control finds Help's drawing of it.
+106. Jinja reads `c.keys` as the dictionary's method.
 
 ---
 
