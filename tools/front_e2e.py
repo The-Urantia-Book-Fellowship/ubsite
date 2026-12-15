@@ -132,7 +132,7 @@ def run() -> int:
         ok(pg.url.endswith("/" + ref), f"its reference goes to the paragraph ({ref})")
         ctx.close()
 
-        ctx = fresh(b, settings={"whole": True, "previews": True})
+        ctx = fresh(b, settings={"whole": True, "preview": True})
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: errors.append(str(e)))
         pg.goto(BASE + "/")
