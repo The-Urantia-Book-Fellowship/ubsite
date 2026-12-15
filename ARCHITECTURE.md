@@ -576,7 +576,7 @@ Help, What's new? and About, the last line of the Settings dialog; Help, a page 
 
 ## The footer
 
-Two lines at every page's foot, the edition's licence with Help, Privacy and Terms after it, and that the site is not affiliated with Urantia Foundation, shown on the home page, Help, the API's page and Privacy and Terms alone (`DECISIONS.md`, The sites, their apps and their visitors).
+Two lines at every page's foot, the edition's licence with Help, Privacy and Terms after it, and that the site is not affiliated with Urantia Foundation, shown on the home page, Help, the API's page and the pages about the site alone, Privacy, Terms and the account's own (`DECISIONS.md`, The sites, their apps and their visitors).
 
 - **Where.** `base.html <footer>`, after the page's `<main>`: the licence from `ru.toml footer:licence` and `footer:public`, and `p.disclaim`. `ub.css`: `footer p` hidden, and shown by `main:is(.front, .helppage, .api, .legal) ~ footer p`. `footer[data-copy]::before` and `footer[data-copy-ru]::before` draw the line that says a page is from the offline copy, which `sw.js respond()` writes onto the footer and `ub.js` reads (`fromCopy`).
 - **Must hold.**
@@ -593,7 +593,7 @@ Two lines at every page's foot, the edition's licence with Help, Privacy and Ter
 
 - **Where.** `templates/privacy.html` and `terms.html`, whose heads say what each statement is held to; `app.py privacy_page`, `terms_page`, and `CONTACT`, whom to write to; every word in `ru.toml` under `privacy:*` and `terms:*`. Each is `main.legal`, which shows the footer as the home page does (`ub.css`; The footer). Both are in the offline copy's `misc` (`offline/pages.py`), and `offline-core.js` answers a copy made before them with a page that says it is read online.
 - **Must hold.**
-  - Every statement of what is kept is one the code or a host bears out, and changes with what it describes: the counter's fields (`ubsite/visits.sql`, `view`'s columns held by `tests/test_legal.py`), the place database (`visits.GEOIP`), what the browser keeps (`ub.js`, `quiz.js`), what follows an account (`account.KINDS`, `settings.ACCOUNT_HOSTS`), the board (`ubsite/board.py`, `peer.TABLES`, `account.Accounts.remove_in`, `account.KEEP_DAYS`), the exchange between the hosts (`deploy/ubsite-peer.timer`, `account.GONE_KEEP`). `tests/test_legal.py` holds each of these to the words.
+  - Every statement of what is kept is one the code or a host bears out, and changes with what it describes: the counter's fields (`ubsite/visits.sql`, `view`'s columns held by `tests/test_legal.py`), the place database (`visits.GEOIP`), what the browser keeps (`ub.js`, `quiz.js`), what follows an account (`account.KINDS`, `settings.ACCOUNT_HOSTS`), the board (`ubsite/board.py`, `peer.TABLES`, `account.Accounts.remove_in`, `account.KEEP_DAYS`), the exchange between the hosts (`deploy/ubsite-peer.timer`, `account.GONE_KEEP`). `tests/test_legal.py` holds these to the words, all but what the browser keeps, which is read in the two scripts.
   - The web server's log of 14 days is each host's `/etc/logrotate.d/nginx` (`daily`, `rotate 14`), which no test can see: a host set otherwise makes the page untrue.
   - A change to either page moves the date in its lead, `privacy:lead` or `terms:lead`, the same day in both languages (`tests/test_legal.py CHANGED`), and is listed in `ChangeLog.md`, which both pages promise and link (`app.py CHANGELOG`).
   - `CONTACT` is in the code and not a host's own, since the offline copy is one for every host.
