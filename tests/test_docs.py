@@ -7,9 +7,12 @@ of the other documents to those documents: its traps' headlines are TRAPS.md's,
 its groups DECISIONS.md's, its features ARCHITECTURE.md's, and it stays as short
 as it says it is, being read whole at the start of every session.
 
-Held to what git tracks, or ignores by a rule, never to what happens to lie in
-this checkout: a clone must pass.  A name that is another repository's or a
-host's is in ELSEWHERE, each with whose it is.
+Held to what git tracks, never to what happens to lie in this checkout: a
+clone must pass.  A master kept out of the repository is in MASTERS, with the
+tracked list that names it; a file the code reads where there is one, in
+ABSENT; a name that is another repository's, in ELSEWHERE.  Not to whatever
+git ignores: a rule such as data/block/* would pass any misspelt name under
+it, and git reads the user's own ignore file too (trap 82).
 """
 
 from __future__ import annotations
@@ -43,6 +46,18 @@ ELSEWHERE = {
     # the press's own tools, where its macro table is read from
     "tools/text-verify/", "tools/text-verify/macros.py",
 }
+# Masters this repository's own .gitignore keeps out of it: each with the
+# tracked file that lists it by name.
+MASTERS = {
+    "data/uf/uf-rus-001-1997-1.5-html.zip": "data/uf/MANIFEST.tsv",
+    "data/art/partI.jpeg": "data/art/MANIFEST.tsv",
+    "data/block/originals/LIBRARY.tsv": "data/block/README.md",
+}
+# What may stand before `make` on a command's line: the shell functions
+# OPERATIONS.md defines for its two proofs.
+WRAPPERS = ("hide", "clone")
+# The packages a `python -m` of the documents runs from this tree.
+PACKAGES = ("tools", "ubsite", "build", "offline")
 # Files the code reads where there is one, and there is none yet.
 ABSENT = {
     "data/audio/ai.tsv", "data/audio/ai-files.tsv", "data/audio/ai-unsettled.tsv",   # the AI reading, not yet made
@@ -96,22 +111,50 @@ class Tree(unittest.TestCase):
         path = path.rstrip("/")
         return any(f.endswith("/" + path) or ("/" + path + "/") in f for f in self.tracked)
 
-    def ignored(self, paths: list[str]) -> set[str]:
-        """Those git ignores by a rule: a master kept out of the repository
-        is named rightly, there or not."""
-        if not paths:
-            return set()
-        return set(git("check-ignore", "--stdin", stdin="\n".join(paths) + "\n").split("\n"))
+    def test_each_master_named_is_ignored_here_and_listed(self):
+        """By this repository's own rules, not the user's (trap 82)."""
+        ignored = set(git("-c", "core.excludesFile=/dev/null", "check-ignore", "--stdin",
+                          stdin="\n".join(MASTERS) + "\n").split("\n"))
+        for path, listed in MASTERS.items():
+            with self.subTest(path=path):
+                self.assertIn(path, ignored, "a master that is not ignored is tracked, or misspelt")
+                self.assertIn(path.rsplit("/", 1)[-1], read(listed), f"{listed} does not name it")
+
+    # A command begins its line or its span, or follows another, with a
+    # wrapper or a variable before it at most: `make` in a comment's sentence
+    # ("make what is missing") names no target.
+    RUN = re.compile(r"(?:^|&&|;|\|\|)[ \t]*(?:(?:%s)[ \t]+)?(?:[A-Z_]+=\S+[ \t]+)*"
+                     r"make ([a-z][a-z0-9-]+)((?:[ \t]+[A-Z_]+=\S+)*)(?:[ \t]+(-{1,2}[A-Za-z][\w-]*))?" % "|".join(WRAPPERS), re.M)
+
+    def commands(self, doc: str):
+        for chunk in SPAN.findall(read(doc)) + FENCE.findall(read(doc)):
+            yield from self.RUN.findall(chunk)
 
     def test_every_make_target_named_is_in_the_makefile(self):
         for doc in DOCS:
-            # A command begins its line or its span, or follows another: `make`
-            # in a comment's sentence ("make what is missing") names no target.
-            run = re.compile(r"(?:^|&&|;|\|\|)[ \t]*(?:[A-Z_]+=\S+[ \t]+)*make ([a-z][a-z0-9-]+)", re.M)
-            gone = sorted({t for tok in SPAN.findall(read(doc)) + FENCE.findall(read(doc))
-                           for t in run.findall(tok)} - self.targets)
+            gone = sorted({target for target, _, _ in self.commands(doc)} - self.targets)
             with self.subTest(doc=doc):
                 self.assertEqual(gone, [], f"{doc} names make targets the Makefile has not")
+
+    def test_no_target_is_given_an_option_of_its_tool(self):
+        """`make align-spotcheck --lists` is make's own option, which it has
+        not: a target takes a variable, `LISTS=1`."""
+        for doc in DOCS:
+            flagged = sorted({f"make {target} {flag}" for target, _, flag in self.commands(doc) if flag})
+            with self.subTest(doc=doc):
+                self.assertEqual(flagged, [], f"{doc} passes a target an option, where the Makefile takes a variable")
+
+    def test_every_module_run_is_in_the_tree(self):
+        for doc in DOCS:
+            gone = set()
+            for module in re.findall(r"\bpython3? -m ([A-Za-z_][\w.]*)", read(doc)):
+                module = module.rstrip(".")
+                if module.split(".")[0] in PACKAGES:
+                    path = module.replace(".", "/")
+                    if path + ".py" not in self.tracked and path + "/__main__.py" not in self.tracked:
+                        gone.add(module)
+            with self.subTest(doc=doc):
+                self.assertEqual(sorted(gone), [], f"{doc} runs modules the tree has not")
 
     def test_every_path_named_is_in_the_tree(self):
         for doc in DOCS:
@@ -124,8 +167,7 @@ class Tree(unittest.TestCase):
                     own.add(tok)
                 elif tok.split("/", 1)[0] in INSIDE:
                     rel.add(tok)
-            missing = {p for p in own if not self.there(p)} - ABSENT - ELSEWHERE
-            missing -= self.ignored(sorted(missing))
+            missing = {p for p in own if not self.there(p)} - ABSENT - ELSEWHERE - set(MASTERS)
             missing |= {p for p in rel if not self.inside(p)}
             with self.subTest(doc=doc):
                 self.assertEqual(sorted(missing), [], f"{doc} names paths that are not in the tree")
@@ -188,7 +230,9 @@ class Maps(unittest.TestCase):
 
     def test_claude_md_is_as_short_as_it_says(self):
         claude = read("CLAUDE.md")
-        cap = int(re.search(r"under ([\d,]+) characters", claude)[1].replace(",", ""))
+        said = re.search(r"under ([\d,]+) characters", claude)
+        self.assertIsNotNone(said, "CLAUDE.md no longer says how short it is kept")
+        cap = int(said[1].replace(",", ""))
         self.assertLess(len(claude), cap, "CLAUDE.md is read whole at the start of every session")
 
     def test_claude_md_names_the_groups_of_decisions_md_in_its_order(self):
@@ -203,7 +247,11 @@ class Maps(unittest.TestCase):
         self.assertEqual(sorted(named), sorted(headings("ARCHITECTURE.md")))
 
     def test_every_section_cited_by_name_is_a_heading(self):
-        cite = re.compile(r"(DECISIONS|ARCHITECTURE)\.md`?,\s+([A-Z][\w'’-]*(?:,? [A-Za-z][\w'’-]*)*)")
+        """The heading whole, or its first words where it is named short ("The
+        sites", "Justified"): at a word's end, and never so few letters that
+        any heading would do."""
+        cite = re.compile(r"(DECISIONS|ARCHITECTURE)\.md`?,\s+(?=[A-Z])")
+        words = re.compile(r"[A-Z][\w'’-]*(?: [A-Za-z0-9][\w'’-]*)*")
         heads = {d: headings(d + ".md") for d in ("DECISIONS", "ARCHITECTURE")}
         for f in git("ls-files").split("\n"):
             if not f.endswith((".py", ".js", ".mjs", ".css", ".html", ".sh", ".sql", ".toml", ".md")) \
@@ -214,10 +262,14 @@ class Maps(unittest.TestCase):
             except (UnicodeDecodeError, FileNotFoundError):
                 continue
             text = re.sub(r"\s*\n\s*(?://|#|\*)?\s*", " ", text)          # a citation may run over a comment's line
-            for doc, name in cite.findall(text):
+            for m in cite.finditer(text):
+                doc, rest = m[1], text[m.end():m.end() + 80]
+                name = words.match(rest)[0]
+                whole = any(rest.startswith(h) for h in heads[doc])
+                short = len(name) >= 6 and any(h.startswith(name) and h[len(name):len(name) + 1] in ("", " ", ",")
+                                               for h in heads[doc])
                 with self.subTest(file=f, cited=f"{doc}.md, {name[:40]}"):
-                    self.assertTrue(any(name.startswith(h) or h.startswith(name) for h in heads[doc]),
-                                    f"{f} cites {doc}.md, {name[:60]!r}, and no heading there begins so")
+                    self.assertTrue(whole or short, f"{f} cites {doc}.md, {rest[:50]!r}, and no heading there begins so")
 
     def test_architecture_md_says_what_is_in_one_shape(self):
         text = read("ARCHITECTURE.md")
