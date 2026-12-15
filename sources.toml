@@ -286,10 +286,9 @@ dim  = 1024
 # Merritt Horn's reading of the whole book: one MP3 per section, 121 hours, as
 # published on the Uversa Press DVD (2006): 128 kbps joint stereo, 44.1 kHz.
 # Copied from the disc with the folder names lowercased (it mixes Paper005 and
-# paper105); README-DVD.txt is the disc's own readme.  /Audio/Urantia/Urantia-
-# MH-Audio is the same recordings re-encoded at 32 kbps mono, and is not used.
-# A MASTER like the repos above -- read, never written.  pi5 holds an identical
-# copy at the same path, which is what the site serves.
+# paper105); README-DVD.txt is the disc's own readme.
+# A MASTER like the repos above -- read, never written.  Each host holds an
+# identical copy at the same path.
 path  = "/Audio/Urantia/Urantia-MH-Audio-DVD"
 label = "Merritt Horn"
 kind  = "human"
@@ -352,7 +351,7 @@ compact = { kbps = 14, path = "var/audio/compact/voyner" }
 # on the 3090 by `make tts` (tools/tts/book.py), every chunk heard back by
 # Whisper.  One MP3 per section, 64 kbps mono.  NOT a master: this project
 # writes it, under var/, so the path is relative to the project, here and on
-# pi5 alike; `deploy.sh --audio` copies it there.
+# a host alike; `deploy.sh --audio` copies it there.
 #
 # Boson's licence (Creator Use Grant, II-A(b)) requires the acknowledgment below
 # "displayed prominently together with the content", and allows its name only as

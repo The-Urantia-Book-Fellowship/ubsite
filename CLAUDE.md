@@ -117,7 +117,7 @@ The ML environments and their caches live in **`~/Software/ml`**, never in `requ
 
 ## 4. The numbers
 
-Every asserted number lives in `verify/expectations.toml` with `measured_on` and `source_commit`, **never in code**, and that file is where a count is looked up, not this one. `verify/exceptions.toml` is empty and should stay that way. These are the ones worth carrying in the head:
+Every asserted number is in `verify/expectations.toml` with `measured_on` and `source_commit`, and that file is where a count is looked up, not this one. The text's own are asserted from `check_db.py` `QUERIES` too, changed with it; **no other count belongs in code**. `verify/exceptions.toml` is empty and should stay that way. These are the ones worth carrying in the head:
 
 ```
 the text       papers 197 · sections 1,626 · paragraphs 14,586 · red-letter spans 1,267 · em spans 2,295
