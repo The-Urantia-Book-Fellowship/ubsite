@@ -10,7 +10,7 @@ fetches it).  What it gives the copy (Tigran, 2026-11-21, ruling on
 var/kjv/review.md):
 
   pilcrow  the 1769's paragraph mark, ¶, at the head of the verses it marks
-           (2,902, the last at Acts 20:36): "Add them".
+           (2,970, the last at Acts 20:36): "Add them".
   head     a psalm's title, or a letter of Psalm 119, which the edition ran
            into verse 1 and which a printed KJV sets above it: "Set apart".
            The value is the copy's own words, split off the head of its verse

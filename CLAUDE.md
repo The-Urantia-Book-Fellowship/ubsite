@@ -133,7 +133,7 @@ offline copy   10,619 pages in 503 chunks, each translation and the Synodal a do
 by meaning     52,519 units, each a vector of 1,024 float32
 the chart      120 personalities in 25 units, 153 lines, 136 references
 conversions    5 tables, 46 units, 17 of them the papers'
-passages       744 of the moment, from 152 papers
+passages       945 of the moment, from 158 papers
 ```
 
 The index's line moves as the index is edited: it is as the database of 2026-12-09 had it, and `make check` reports it at every build.

@@ -8,8 +8,9 @@ The edition carries the whole Authorized Version, a file to a book, tex/Gen.tex
 to tex/Rev.tex, added in one commit (7e652d3, 2021-09-21) and never edited
 since.  It will not change, so ubsite keeps a copy of its own (Tigran,
 2026-11-21: "you can just convert and copy them in whatever format you need
-into ubsite"), and from then on that copy is the master: `make kjv` builds
-var/kjv.db from data/kjv/ alone, and the edition is never read for it again.
+into ubsite"), and from then on that copy is the master: `make bible` builds
+var/bible.db from data/kjv/ and data/rsb/ alone, and the edition is never read
+for it again.
 
 Read at the commit build/config.py resolves the study edition to, through build/readers/_io
 (the only module that may open a source path), the books in the order the
