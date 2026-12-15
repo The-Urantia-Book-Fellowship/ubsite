@@ -14,7 +14,7 @@ The site's own [Help](https://ubsite.sigmaai.au/help) shows all of this at work,
 
 ### Read
 
-- **The index beside the text.** Every paragraph shows the entries of the index that cite it, and every entry opens the paragraphs it cites: some 34,800 entries under 4,736 headwords.
+- **The index beside the text.** Every paragraph shows the entries of the index that cite it, and every entry opens the paragraphs it cites: some 34,800 entries under some 4,700 headwords.
 - **Reading paths.** What the index gathers under a headword can be read straight through, its paragraphs brought together from across the book, in the book's order or by theme.
 - **The page as the book sets it**: justified and hyphenated where the printed book hyphenates, the words of Jesus in red.
 - **Study notes and human sources**, a reviewed paper at a time, every Bible reference in them a link.

@@ -14,6 +14,8 @@ How to set the project up, every command, how to bring the live site up to date 
 
 ## Setup, once
 
+Read What this machine needs besides, below, before the first command: `make venv` needs uv, every `make data` needs TeX Live 2026, and `make offline` needs Node 24.
+
 The sources must be at the paths `sources.toml` gives, relative to this directory:
 
 | key | path | read |
@@ -36,6 +38,10 @@ make sources       # the repositories a build reads, and the commits it would re
 Merritt Horn's recordings must be at `/Audio/Urantia/Urantia-MH-Audio-DVD`, here **and on both hosts**: the build lists them, and each host serves them from that path. They are the Uversa Press DVD's MP3s, copied with the folder names lowercased. `sources.toml` names them under `[audio.mh]`. They are a master like the repos, and nothing writes to them.
 
 So must Григорий Войнер's, the Russian reading of the translation `urantia-ru` (USGNY), at `/Audio/Urantia/Urantia-USGNY-RUS-Voyner`, 4.5 GB, under `[audio.voyner]`: a master too, in all three places, each copy held to `data/audio/voyner-files.tsv` by SHA-256. Most of its files are sent with an Info frame the database holds, the files themselves untouched, so a recording is served by the app and never straight from its directory.
+
+**The recordings' compact copy, `var/audio/compact/mh/` and `var/audio/compact/voyner/`, must be there before the first `make data`**, which fails without it (`audio-compact-absent`). It is no source: `.venv/bin/python -m tools.audio.compact` makes it from the two masters, 5 minutes for `mh` and 12 for `voyner`, and needs `ffmpeg` with libopus. The tool writes `data/audio/<key>-compact.tsv` again, and another ffmpeg gives other bytes than the committed list names. So on a second machine copy `var/audio/compact/` from a machine or a host that has it (on a host it is `/home/ubsite/srv/app/var/audio/compact/`), or make it, review the diff of the two lists and commit it.
+
+Then build once, in this order: `make data`, `make embed-fetch`, the whole book's vectors as the next paragraph says, `make check`, `make offline`, `make test`.
 
 **Search by meaning's vectors, `var/embed.db`, are made once on a machine that has none.** They are no source, but `make check` fails without them ("var/embed.db is missing"), and `/meaning` answers from them. `make embed-fetch` places the model in `var/embed/bge-m3/` (2.3 GB, from Hugging Face, by its revision and digests). Then, after a first `make data`, since the texts are read from `var/ub.db` and `var/bible.db`, embed the whole book: with a GPU, `make embed GPU=1`, four minutes on the 3090, in the environment `make embed-venv` makes. Without one, run `.venv/bin/python -m tools.embed.build --limit 60000`, about five hours on this machine's CPU, since a plain `make embed` refuses more than 2,000 new texts as the GPU's work. From then on `make embed` embeds only what a build changed, a minute at most.
 
@@ -88,9 +94,9 @@ The rest are needed only by the tool named:
 | ImageMagick 7 (`magick`) | 7.1 | `tools/make_icons.py` |
 | `cwebp` (libwebp, the package `webp`) | 1.5.0 | `tools/make_art.py`, `tools/readme_shots.py` |
 | `pdftotext`, `pdfinfo` (poppler-utils) | 26.01 | `tools/hyphen_print.py` |
-| `ffprobe` (ffmpeg) | 8.0 | `tools/audio/manifest.py` |
+| `ffmpeg` and `ffprobe` (ffmpeg, with libopus and libmp3lame) | 8.0 | `tools/audio/manifest.py`, `tools/audio/compact.py`, the alignment targets, `make tts` and `make tts-assemble` |
 
-Nothing else a tool uses lives outside the tree but the environments in `~/Software/ml`, for the work on the GPU alone: the recordings' (`venv-align`, `make align-venv`), the AI voice's (`venv-tts`, `make tts-venv`, and `venv-vllm`, which no target makes: `tools/tts/higgs3.py`'s head says what it is), and `venv-embed`, the 3090's build of the runtime that embeds the whole book for Search by meaning (`make embed-venv`). `make embed-fetch` takes the model from Hugging Face's cache in `~/Software/ml/hf` where it is there. SQLite's WebAssembly release is fetched by URL and held to a digest, into `vendor/` by `make vendor-sync`. The hosts need none of this but uv: `deploy.sh` ships what was built here.
+Nothing else a tool uses lives outside the tree but the environments in `~/Software/ml`, for the work on the GPU alone: the recordings' (`venv-align`, `make align-venv`), the AI voice's (`venv-tts`, `make tts-venv`, and `venv-vllm`, which no target makes: `tools/tts/higgs3.py`'s head says what it is), and `venv-embed`, the 3090's build of the runtime that embeds the whole book for Search by meaning (`make embed-venv`). `make embed-fetch` takes the model from Hugging Face's cache in `~/Software/ml/hf` where it is there. SQLite's WebAssembly release is fetched by URL and held to a digest, into `vendor/` by `make vendor-sync`. The hosts need none of this but uv and `rsync`, and `curl`, which `deploy.sh` runs there to ask `/healthz`: `deploy.sh` ships what was built here.
 
 ---
 
@@ -116,7 +122,8 @@ make cosmo-snapshot the chart of the personalities, from Alexander Alyuev's repo
 make geoip          DB-IP City Lite -> var/geoip/, the visit counter's places (monthly; deploy ships it)
 make clean          remove var/ub.db and the __pycache__ directories (make data makes it again)
 make serve          the reader on 127.0.0.1:8130 (HOST=0.0.0.0 to reach it from a phone)
-make serve-bg       the same in the background, its pid in var/serve.pid and its output in var/serve.log
+make serve-bg       the reader in the background, without --reload (start it again after a change to the Python); its pid in var/serve.pid and its output in var/serve.log
+make accounts-prune the dev server's copies of the accounts in var/accounts/ older than 28 days deleted (make serve and serve-bg run it)
 make stop           stop it (by pid, never by pattern: CLAUDE.md §6)
 make ports          show anything this project has left listening on 8130
 
@@ -142,7 +149,7 @@ make tts-hear           Whisper listens back to the listening test's clips: did 
 make tts ARGS="--papers 1,30,144"   a trial of those papers alone -> var/tts/trial/; nothing in data/ is written
 make tts                the whole book in the AI voice, 3090 only (~27 h, resumable): NOT before Tigran approves the trial (CLAUDE.md §10)
 make tts-assemble       one MP3 per section from what has been made -> data/audio/ai*.tsv
-python3 -m tools.tts.sample OUT 1 30:1 30:2 144:3 144:5   sections of the trial as a listening page in OUT (its head says how)
+.venv/bin/python -m tools.tts.sample OUT 1 30:1 30:2 144:3 144:5   sections of the trial as a listening page in OUT (its head says how)
 
 .venv/bin/python tools/study/draft.py N   a paper's study notes drafted for review -> var/study/ (reads the study edition, as the next does: research tools, by hand)
 .venv/bin/python tools/study/draft.py --check   data/study/origins.tsv is the study edition's notes and sources by origin, and nothing else (--origins writes it again -> var/study/)
@@ -157,6 +164,8 @@ python3 -m tools.tts.sample OUT 1 30:1 30:2 144:3 144:5   sections of the trial 
 .venv/bin/python tools/peer_e2e.py        one account at both addresses: the site twice on this machine, the second asking the first; --by-hand leaves the two running, localhost:8146 and :8147, to try in two browsers
 .venv/bin/python -m ubsite.peer plan      what an exchange of the accounts with the site's other host would change, changing nothing (also setup, run, full, state, restored); on a host as the service's user, `sudo -u ubsite`
 .venv/bin/python -m ubsite.account backup a host's accounts copied beside them, read back, old copies deleted: its timer's, nightly (deploy/ubsite-backup.timer)
+.venv/bin/python -m ubsite.board list     the quiz's board on a host, as the service's user: each line with its account's number (also hide ID and show ID, which take a line off the board and put it back at both addresses)
+.venv/bin/python -m ubsite.stats passwd   a NEW password for /stats on a host, as the service's user: it ends the one before there (Visits)
 .venv/bin/python tools/passages/apply.py  the home page's passages: check a file of candidates, draft var/passages/review.md or add to it, rule it into data/passages.tsv
 .venv/bin/python -m tools.kjv.convert --check   data/kjv/ is the study edition's KJV, its corrections and the witness's lines, and nothing else (reads the study edition: by hand, when the copy is corrected; no gate runs it)
 .venv/bin/python -m tools.kjv.compare [--fetch] data/kjv/ beside the 1769 witness -> var/kjv/compare.txt; merge [--check] -> data/kjv/witness.tsv
@@ -296,11 +305,13 @@ A release is a tag on `main`. Put a heading `## [X.Y.Z] - YYYY-MM-DD` under `## 
 ```
 ./deploy/deploy.sh               # rebuild + check here, ship code and database to every host, restart each
 ./deploy/deploy.sh sigmaai.au    # the same, to one host
-./deploy/deploy.sh --no-data     # code or templates only; leave the hosts' databases alone
+./deploy/deploy.sh --no-data     # code only: no build, and the hosts' databases and offline copy stay as they are
 ./deploy/deploy.sh --audio       # also copy the AI voice first, after `make tts` changed it
 ./deploy/deploy.sh --allow-dirty # ship a database built from uncommitted press files, which it otherwise refuses
 ./deploy/deploy.sh --no-restart  # ship, do not restart: the first deploy to a host, between the two blocks of root steps
 ```
+
+`--no-data` builds nothing and ships neither a database nor the offline copy. Every browser reads from its copy first while the copy is the site's build, so a change to a template, a script or a stylesheet shipped this way reaches no reader who holds the copy: ship those with a full deploy. `--no-data` is for what the server alone answers.
 
 On a host the site runs as a user of its own, `ubsite`, which owns what the service writes, `var/state/`, and nothing else. The script logs in as the deploying user, who owns the code. Everything of the site's there is under `/home/ubsite/srv`: the tree, `app`, the staged copy beside it, `app.next`, and uv's Python and cache. `deploy/README.md` has the layout and the steps that need root.
 
@@ -312,7 +323,7 @@ The script does this, in this order, and stops at the first failure:
 4. Then, for each host in turn: where the host answers Search by meaning, stops unless the unit's `MemoryMax` allows 6G. It rsyncs the code to `<host>:/home/ubsite/srv/app.next`, beside the live tree, without `.git`, `.venv`, `var/`, `data/block/`, `docs/` or the Foundation's zips, nor any file git neither tracks nor ignores, such as a draft beside the code or an editor's swap file, nor this machine's plans (`.claude/`). A directory git ignores by the user's own rule is shipped unless the script names it (trap 82).
 5. Copies `var/geoip/dbip-city-lite.mmdb` (the visit counter's places; see [Visits](#visits)), the AI voice with `--audio`, and the recordings' compact copy (`var/audio/compact/`, 1.85 GB the first time, nothing after). It checks that the host holds every recording the database serves, and every compact copy, at the path and size it records, readable by the user the service runs as. It runs `uv pip sync` in the host's venv against the requirements staged in `app.next`, the venv's interpreter being uv's own Python kept in `/home/ubsite/srv/python`, where the user the service runs as can run it.
 6. Ships the offline copy, its chunks before the manifest that names them, pruning chunks that neither it nor the manifest before it names (see [Work offline](#work-offline)). Then `var/ub.db`, as `ub.db.new`, `mv`d into place, so a half-copied file is never the one being served, and after it `var/bible.db` and `var/embed.db` the same way, each only where the host's differs. To a host that answers Search by meaning it sends the model, 2.3 GB, once, each file checked against its digest there. Only then it copies the staged code into `/home/ubsite/srv/app`, on the host, the moment before the restart, and stops if anything in the tree is closed to the user that must read it.
-7. Runs `sudo systemctl restart ubsite`. This is password-free: the sudoers drop-in from `deploy/README.md` (block B) allows that, and a command run as `ubsite`, and nothing else.
+7. Runs `sudo systemctl restart ubsite`. This is password-free: the sudoers drop-in from `deploy/README.md` (block B) allows `systemctl restart`, `start` and `stop` of `ubsite`, `systemctl start ubsite-peer`, and a command run as `ubsite`, and nothing else of root's.
 8. Polls `/healthz` for up to three minutes, the time a host takes to load Search by meaning's model, a page being served from the first second. Where the host answers Search by meaning, it asks it a question and fails if no passage comes back. It prints the unit's status if `/healthz` never reports ok, and stops before the next host.
 
 Last, it says how the exchange of accounts stands on each host (`python -m ubsite.peer state`), and warns where a host that asks has not reached the other for an hour.
@@ -414,8 +425,10 @@ The numbers are on **`/stats`**, behind a password:
 
 ```
 make geoip                                # DB-IP City Lite -> var/geoip/ (monthly; deploy ships it)
-ssh sigmaai.au 'cd /home/ubsite/srv/app && sudo -u ubsite .venv/bin/python -m ubsite.stats passwd'   # prints a password, once
+ssh sigmaai.au 'cd /home/ubsite/srv/app && sudo -u ubsite .venv/bin/python -m ubsite.stats passwd'   # makes a NEW password, prints it once, and ends the one before on this host
 ```
+
+Run it only to set the password or to change it: it writes `var/state/stats.passwd` over, so the password before stops opening `/stats` on that host, and the other host keeps the old one until the file is copied to it.
 
 Each host counts its own visitors, in its own `var/state/visits.db`, and has its own `/stats`. The two hosts have the same `stats.passwd`, a copy, so one password opens both. Without `var/state/stats.passwd`, `/stats` is a 404. On a host both are the files of the user the service runs as, so the command above is run as that user. The browser that logs in gets the cookie `ub_me=1`, and its own visits stop counting; the page has a link to count them again. `ubsite/stats.py`'s head says what counts as a visit and as a person's. `deploy/README.md`, Backups, says how to keep a copy of `visits.db`.
 
@@ -480,7 +493,7 @@ curl -s https://ubsite.ddns.net/healthz https://ubsite.sigmaai.au/healthz
 
 ## If a deploy goes wrong
 
-- **The code:** check out the previous commit here and run `./deploy/deploy.sh --no-data`.
+- **The code:** check out the previous commit here and run `./deploy/deploy.sh --no-data`. This puts back the server's code alone: the pages a browser reads from its copy are the build's before, until a full deploy.
 - **The index:** because the index is read at a revision, a bad index commit can be stepped round. Set `rev = "<good sha>"` under `[index]` in `sources.toml`, deploy, and put `HEAD` back once the index is fixed.
 - **The database** on the hosts is derived and is never backed up. Rebuilding is the restore.
 - **What a host holds that no build makes again**, its `var/state/`: `deploy/README.md`, Backups, says how each file is kept and put back.

@@ -123,7 +123,7 @@ Every asserted number is in `verify/expectations.toml` with `measured_on` and `s
 the text       papers 197 · sections 1,626 · paragraphs 14,586 · red-letter spans 1,267 · em spans 2,295
                separators 11 (3 of five stars, 8 of three) · verse lines 144 in 10 blocks · soft hyphens 530,865
 1955           variant notes 180, 167 of them with the SRT Committee's reason · paragraphs the Foundation numbers otherwise 106
-the index      34,842 entries (A–Z, the appendices, 436 chronology events) · headwords 4,736 · 39,933 citations to 50,878 targets, none dangling
+the index      34,842 entries (A–Z, the appendices, 436 chronology events) · headwords 4,735 · 39,933 citations to 50,878 targets, none dangling
 study notes    the edition's 404 notes in 119 papers and 60 sources in 19, by origin (data/study/origins.tsv) · 22 papers with a reviewed file
 translations   ud 3,579 paragraphs in 45 papers, 346 notes · urantia-ru 14,586 · uf-ru 14,586, 2 editor's notes, 16 slips mended
 recordings     Merritt Horn 1,627 files, 121 h · Григорий Войнер 1,624 files, 154 h · their compact copies 864 MB and 981 MB
@@ -152,7 +152,7 @@ The comparison sources are **not the text**. Our text and all its spans come fro
 | press `extract_tex.py` output | the `em` spans, **by offset** |
 | press `misc/uf-eng-001-1955-1.22-html.zip`, the Foundation's HTML | the section titles, line for line; dot-leader rows (26), `<sup>` (23), the 1955 page refs |
 
-Both derived oracles are gitignored and regenerate in seconds, so a stale one would silently describe an older book. `make check` therefore **rebuilds them first**, by running the sibling projects' own tools unmodified in sandboxes under `var/` with the inputs symlinked in. Neither tool takes an output path; both write relative to the working directory, so giving them the right working directory is the whole trick. The index's tool names the press's directory in a constant of its own, and the press is linked into the sandbox under that name (`oracle.press_as`), so the press's directory may be called anything.
+Both derived oracles are gitignored and regenerate in seconds, so a stale one would silently describe an older book. `make check` therefore **rebuilds them first**, by running the sibling projects' own tools unmodified in sandboxes under `var/` with the inputs symlinked in (`build/oracle.py`, whose head tells how; the press's directory may be called anything).
 
 **Nothing external marks the red letter.** The SRT HTML sets "Fear not." plain. Those 1,267 spans exist only in the press TeX — unverifiable, and the most distinctive thing the site carries.
 

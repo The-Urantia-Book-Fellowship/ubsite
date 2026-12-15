@@ -2,11 +2,11 @@
 
 ## Session continuity
 
-At the start of each session, read `var/codex/MEMORY.md` and `var/codex/next-session.md` if present. Follow the index to the relevant notes. Check the current branch, HEAD and working tree before relying on a handoff. Treat old notes as context. The current request determines what to do.
+`var/codex/` holds Codex's notes. If you are Codex, read `var/codex/MEMORY.md` and `var/codex/next-session.md` at the start of each session, if present, and follow the index to the relevant notes. Check the current branch, HEAD and working tree before relying on a handoff. Treat old notes as context. The current request determines what to do.
 
-When asked to save progress or prepare to resume, update the relevant topic notes and `next-session.md`. Record decisions, remaining questions, changes, checks and the next concrete step. Keep the index current. Preserve unrelated sessions' notes. Keep these files private and free of credentials. Never stage them.
+When asked to save progress or prepare to resume, update the relevant topic notes and your `next-session.md`. Record decisions, remaining questions, changes, checks and the next concrete step. Keep the index current. Preserve unrelated sessions' notes. Keep these files private and free of credentials. Never stage them.
 
-More than one agent works in this checkout, each with notes of its own. Read another agent's notes where your index points to them and they are newer than yours. Write only in your own.
+More than one agent works in this checkout. Another agent keeps its notes where its own instructions say, and what this section says of `var/codex/` is not for it: it may read those notes where they are newer than its own, and writes only in its own.
 
 ## Project guidance
 
@@ -36,7 +36,7 @@ The Uversa Press index connects concepts to paragraphs in both directions. Keep 
 
 ## Verify and hand off
 
-- For initial setup use `make venv`. Run `make data` for build or data changes, then `make check` for verification gates. Run `make test` for unit tests and source protections, the documents' among them (`tests/test_docs.py`). Use `make paranoid` to verify source trees survive a build unchanged.
+- For initial setup use `make venv`. Run `make data` for build or data changes, then `make embed` where the text, the index, the study notes or the Bible moved, since `make check` fails on Search by meaning's units that are not today's without it, then `make check` for verification gates. Run `make test` for unit tests and source protections, the documents' among them (`tests/test_docs.py`). Use `make paranoid` to verify source trees survive a build unchanged.
 - For offline parity run `make offline` with Node available. `make e2e` includes that build and runs the Chrome checks. Avoid concurrent database rebuilds during these checks.
 - For a requested LAN preview use `make serve HOST=0.0.0.0` on port 8130. Check for an existing server first because the target stops it. Leave the preview running for review. Use `make stop` when needed.
 - Keep Markdown paragraphs on one line each. Add a short plain sentence for each reader-visible change at the top of the appropriate Unreleased heading in `ChangeLog.md`. The site displays these entries. Describe source revisions from the database diff.
