@@ -26,7 +26,7 @@ Two users, then, with different work:
     python/                  uv's CPython, which the venv's python is a link to
     cache/                   uv's cache
     app/var/state/           ubsite:ubsite 0750   made once by root: all the service writes
-        visits.db  user.db  board.v  account.toml  stats.passwd  accounts/
+        visits.db  user.db  board.v  peer.lock  account.toml  stats.passwd  accounts/
 ```
 
 Everything is under `/home` because that is the big disk on the machines made from Tigran's image, whose `/` is small. `/home/ubsite` is root's, not the account's, so that the account cannot put another tree where its own code, and tigran's deploy commands, run from. uv's Python is in `srv/python` and not where uv keeps one by default, `~/.local/share/uv` in tigran's home, which `ubsite` cannot enter: the venv's interpreter is a link there (trap 80).
@@ -81,7 +81,7 @@ curl -s 127.0.0.1:8130/healthz
 
 The drop-in grants tigran `systemctl restart|start|stop ubsite` and `systemctl start ubsite-peer`, which is what makes every later deploy password-free, and any command as `ubsite`. It grants nothing else of root's. The last two lines prove the nightly copy's unit (on a host with no accounts it says so) and the site.
 
-A unit changed in the repository is installed again by this block's second line, then `systemctl daemon-reload` and `systemctl restart ubsite`. `deploy.sh` warns where an installed unit is not the tree's. It stops where the unit runs another user or another tree than it deploys to: restarted, such a unit would bring the other tree up, and `/healthz` there would say ok.
+A unit changed in the repository is installed again by this block's second line, then `systemctl daemon-reload` and `systemctl restart ubsite`. `deploy.sh` warns where the installed `ubsite.service`, `ubsite-backup.service` or `ubsite-backup.timer` is not the tree's. It does not look at `ubsite-peer.service`, `ubsite-peer.timer`, the sudoers drop-in or the nginx file: after a change to one of those, install it again by its own lines. It stops where the unit runs another user or another tree than it deploys to: restarted, such a unit would bring the other tree up, and `/healthz` there would say ok.
 
 ### What the service sees
 
@@ -186,8 +186,8 @@ nginx -t && systemctl restart nginx
 
   It hides every home and what such a machine keeps beside the sites (`/data`, `/Audio`, `/Books`, `/opt` and the like, by name) from nginx, which only passes requests on to loopback. A reload does not take it. `systemd-analyze security nginx` gives 5.2 with it, 9.4 without. A worker's own table of mounts shows each of them inaccessible (`/proc/<pid>/mountinfo`).
 - **Each name tried against the new machine before the router knows of it**, with the real certificate, from another machine of the house: `curl --resolve ubsite.ddns.net:443:ADDRESS https://ubsite.ddns.net/healthz`, and so a page, a recording's range, a chunk of the offline copy twice (`X-Cache: MISS`, then `HIT`), port 80's redirect, and a name that is neither site, which must be dropped. The library's name answers 502 until the library is there. The site files can be tried before root installs anything, by an ordinary user on spare ports with a certificate made for the trial (trap 43).
-- **The accounts.** The host at home has accounts and asks the VPS for the exchange (One account at both addresses), and this procedure has not yet been run with them. Its `var/state/account.toml` and `user.db` move with `visits.db` and `stats.passwd` at the switch, `user.db` by SQLite's backup as `visits.db` is. The new machine needs the exchange's unit and timer (One account at both addresses, as root on the host at home), and the old machine's `ubsite-peer.timer` is stopped and disabled with its site. Read Backups, on putting a copy back, before the switch.
-- **At the switch**: a whole copy of the old machine's `visits.db` (SQLite's backup) and its `stats.passwd`; the site stopped on the new machine, the copies put into its `var/state` as `ubsite`, and started; the router's 80 and 443; then, from outside the house, `/healthz` by the public name, which names the build that answers; the old machine's site, nginx and `certbot.timer` stopped and disabled; the new one named in `deploy.sh` (`HOSTS`, `EMBED_HOSTS`), and one deploy to every host.
+- **The accounts.** The host at home has accounts and asks the VPS for the exchange (One account at both addresses). This procedure has not yet been run with them. One machine at home asks the VPS at a time: two that ask with one secret each show cursors the VPS did not answer them with, and every turn of each then tells everything again. So the new machine's `ubsite-peer.service` and `ubsite-peer.timer` are installed beforehand (One account at both addresses, as root on the host at home) and neither is started or enabled: with no `account.toml` a run ends "this host asks no other" and the unit fails. At the switch `var/state/account.toml` and `user.db` move with `visits.db` and `stats.passwd`: `user.db` by SQLite's backup as `visits.db` is, and `account.toml` read as `ubsite`, whose alone it is. It holds Google's client and, in `[peer]`, the two hosts' secret and `ask`, so the VPS is told nothing and nothing changes in Google's console. Both go into the new machine's `var/state` as Backups puts a copy back: the site stopped, `user.db` mode 0640 and `account.toml` mode 0600, and no `user.db-wal` or `user.db-shm` left beside it. As soon as the router has moved, stop the old machine's site and `systemctl disable --now ubsite-peer.timer` there, before the new machine's timer is on. The copy is older than what the old machine went on telling the VPS, so say so on the new machine once its site is up: `sudo -u ubsite .venv/bin/python -m ubsite.peer restored`. Then `plan`, one run by hand and `sudo systemctl enable --now ubsite-peer.timer` there, as One account at both addresses has them. A reader who signed in at the old machine after the copy signs in again. Last, the old machine holds a whole copy of the accounts that nothing deletes any more: disable its `ubsite-backup.timer` too, and remove its `var/state/user.db`, `user.db-wal`, `user.db-shm`, `var/state/accounts/` and `var/state/account.toml`. Privacy's 30 days ask it, and so does the secret in that file. The other safe order, not chosen here and Tigran's to rule: the old machine's site and timer stopped before the copies are made, which needs no `restored` and loses no session, and costs the minutes the name is down until the router moves.
+- **At the switch**: a whole copy of the old machine's `visits.db` (SQLite's backup) and its `stats.passwd`; the site stopped on the new machine, the copies put into its `var/state` as `ubsite`, with no `visits.db-wal` or `visits.db-shm` left beside the file, and started; the router's 80 and 443; then, from outside the house, `/healthz` by the public name, which names the build that answers; the old machine's site, its `ubsite-peer.timer` and `ubsite-backup.timer`, nginx and `certbot.timer` stopped and disabled; the new one named in `deploy.sh` (`HOSTS`, `EMBED_HOSTS`, and its fast name in `copy_host()` where it has one), and one deploy to every host.
 
 What the unit does not do for nginx: hold its packets to public addresses, as the site's are held. A reader in the house comes from a private address, so nginx's workers are kept from the house's other machines by the firewall or not at all.
 
@@ -207,7 +207,7 @@ The script's head lists its other flags, and `OPERATIONS.md`, Updating the site,
 
 On each host the code goes first to `app.next`, beside the live tree, and is copied into `app` only once the venv, the offline copy and the database are there, the moment before the restart. Jinja reads a changed template at once, so code copied in earlier would have the old process draw the new templates over the minutes the rest takes, and go on doing so where a later step failed. `app.next` stays between deploys, so each sends only what changed.
 
-`/healthz` reports `"ok":true` with the paragraphs' count, 14586, the build's time, the text version, Search by meaning's state and the source commits. It queries the database rather than merely returning 200, so a deploy that ships a missing or truncated `ub.db` fails at the push instead of at a reader. The script polls it for up to three minutes, the time a host may take to load Search by meaning's model, and on a host that answers by meaning it asks one question and stops where no passage comes back. If `/healthz` never reports ok, it prints the unit's status and stops, before the next host.
+`/healthz` reports `"ok":true` with the paragraphs' count, 14586, the build's time, the text version, Search by meaning's state and the source commits. It queries the database rather than merely returning 200, so a deploy that ships a missing or truncated `ub.db` fails at the push instead of at a reader. The script polls it for up to three minutes, the time a host may take to load Search by meaning's model, and on a host that answers by meaning it asks one question and stops where no passage comes back. If `/healthz` never reports ok, it prints the unit's status and stops, before the next host. The hosts after it are then on the build before. Ask the stopped host's `/healthz` again, since a host slow after a large copy comes up a moment later, and once it says ok deploy to each host left by its name, `./deploy/deploy.sh van`.
 
 The database is shipped to `var/ub.db.new` and then `mv`d, so a half-transferred file is never the one being served.
 
@@ -229,7 +229,7 @@ ssh sigmaai.au 'sudo -u ubsite rm /home/ubsite/srv/app/var/state/visits-backup.d
 
 Each host's record is its own, and each is worth keeping.
 
-`var/state/stats.passwd` is the scrypt hash of the `/stats` password, and is remade, not restored (`sudo -u ubsite .venv/bin/python -m ubsite.stats passwd`, from the tree). The DB-IP database in `var/geoip/` is shipped by `deploy.sh`.
+`var/state/stats.passwd` is the scrypt hash of the `/stats` password. It is not kept in any copy: where a host has lost it, copy the other host's file there as `ubsite`, mode 0600, and the one password opens both again. `sudo -u ubsite .venv/bin/python -m ubsite.stats passwd`, from the tree, is for changing the password: it makes a new one, prints it once and writes the file over, so the password before stops opening that host, and the other host keeps it until the new file is copied there (`OPERATIONS.md`, Visits). The DB-IP database in `var/geoip/` is shipped by `deploy.sh`.
 
 **The quiz's board** (`ubsite/board.py`) is kept with the accounts in `user.db`, a line an account's, and is in every copy of them, below. A `var/state/quiz.db` left on a host from an older board is read by nothing, nor are the copies of it in `var/board/` here. Removing them is Tigran's word.
 
@@ -248,9 +248,9 @@ journalctl -u ubsite-backup -n 5 --no-pager    # what it said
 
 **And a deploy takes one copy off the host**, before it ships anything. `deploy.sh` has the host make one, by SQLite's backup again and whatever build the host is running, brings it to `var/accounts/user-<host>-<date>.db` here, mode 0600, reads it back, and keeps that one alone, the copy of the deploy before going as it comes. It goes itself at 29 days, at the next deploy or as the dev server is next started (`make accounts-prune`). So between deploys the copies off the host are as old as the last deploy, and the nightly ones, which are on the host's own disk, cover a mistake or a damaged file and not the loss of the host. The deploy also says which nightly copy the host made last, and warns where there is none from the last two days, nobody watching a timer. A copy is that host's accounts and is never put on the other.
 
-**To put one back**: stop the unit on its host (`sudo systemctl stop ubsite`), put the copy at `var/state/user.db` as `ubsite`, mode 0640, remove any `user.db-wal` and `user.db-shm` beside it, start the unit. Who was signed in when the copy was made still is. An account keeps what it kept then. A browser that has exchanged with the account since finds the server's number behind its own, begins again by itself and brings what it has, so that what a reader did after the copy comes back from their own devices: no bookmark is lost, one removed since may return, and the settings are the copy's. `tests/test_account.py` (`test_a_backup_put_back_loses_no_one_and_the_browser_starts_over`) tries this on a copy the same command made.
+**To put one back**: stop the unit on its host (`sudo systemctl stop ubsite`), and on the host at home the exchange's timer too, which runs whether the site does or not (`sudo systemctl stop ubsite-peer.timer`, as root), put the copy at `var/state/user.db` as `ubsite`, mode 0640, remove any `user.db-wal` and `user.db-shm` beside it, start the unit. Who was signed in when the copy was made still is. An account keeps what it kept then. A browser that has exchanged with the account since finds the server's number behind its own, begins again by itself and brings what it has, so that what a reader did after the copy comes back from their own devices: no bookmark is lost, one removed since may return, and the settings are the copy's. `tests/test_account.py` (`test_a_backup_put_back_loses_no_one_and_the_browser_starts_over`) tries this on a copy the same command made.
 
-**And where the two hosts exchange their accounts** (One account at both addresses), say so on the host the copy was put back on, once the unit is up, as `ubsite`: `sudo -u ubsite .venv/bin/python -m ubsite.peer restored`. It gives the database a new id, so that every browser of that host's starts over as above, which the number alone no longer guarantees once the other host's news has raised it. It drops the cursors, so that the next exchange tells everything, both ways. What the other host has from after the copy then comes back from it, an account deleted since is deleted again, and where the two differ the later stands. The exchange finds a database put back by itself too, by cursors it never answered with; the command is for not leaving that to be found.
+**And where the two hosts exchange their accounts** (One account at both addresses), say so on the host the copy was put back on, once the unit is up, as `ubsite`: `sudo -u ubsite .venv/bin/python -m ubsite.peer restored`. It gives the database a new id, so that every browser of that host's starts over as above, which the number alone no longer guarantees once the other host's news has raised it. It drops the cursors, so that the next exchange tells everything, both ways. What the other host has from after the copy then comes back from it, an account deleted since is deleted again, and where the two differ the later stands. The exchange finds a database put back by itself too, by cursors it never answered with; the command is for not leaving that to be found. Then, on the host at home, start the timer again (`sudo systemctl start ubsite-peer.timer`).
 
 ---
 
@@ -264,7 +264,7 @@ A host has accounts when it has `var/state/account.toml`, which holds the site's
 cd /home/ubsite/srv/app && sudo -u ubsite .venv/bin/python -m ubsite.account setup
 ```
 
-It asks for the origin (`https://ubsite.sigmaai.au`; on van `https://ubsite.ddns.net`, whose client is of another project in Google's console), the client id, and the secret, which it does not show, and writes the file with mode 0600. The client's redirect address in Google's console must be exactly the origin with `/account/callback`. The service need not be restarted: the file is read again when it changes. `python -m ubsite.account list` then names the origin and the callback, and lists the accounts. `grant ADDRESS FEATURE`, `revoke ADDRESS FEATURE` and `remove ADDRESS` are its other words.
+It asks for the origin (`https://ubsite.sigmaai.au`; on van `https://ubsite.ddns.net`, whose client is of another project in Google's console), the client id, and the secret, which it does not show, and writes the file with mode 0600. It writes the file whole, the origin and Google's client and nothing else. On a host that exchanges its accounts that takes away the `[peer]` table, and the exchange stops with no error on the site: after it, send the two hosts' secret again by the first block under One account at both addresses, and put back any `gone_day`. The client's redirect address in Google's console must be exactly the origin with `/account/callback`. The service need not be restarted: the file is read again when it changes. `python -m ubsite.account list` then names the origin and the callback, and lists the accounts. `grant ADDRESS FEATURE` and `revoke ADDRESS FEATURE` give and take what some accounts may use. `remove ADDRESS` deletes that account and everything kept for it, at once and without asking, on this host and, at the next exchange, on the other, and no copy put back brings it again (Backups). `backup` is the nightly copy's.
 
 And the host's name goes into `ubsite/settings.py` `ACCOUNT_HOSTS`, in the repository, which is what shows the account's menu at the header's corner, and the offer to sign in at Settings' foot, on that host.
 
@@ -274,7 +274,7 @@ And the host's name goes into `ubsite/settings.py` `ACCOUNT_HOSTS`, in the repos
 
 **Through nginx** (trap 19; tried before it is installed as The offline copy's chunks, kept by nginx, says):
 
-- An exchange of 3 KB or of 1 MB to `/account/sync` reaches the app, which answers for itself (401, no one being signed in). One of 1.2 MB is nginx's 413.
+- An exchange of 3 KB or of 1 MB to `/account/sync` reaches the app, which answers for itself (401, no one being signed in, where the request carries the site's own `Origin` and `Content-Type: application/json`, and 403, `{"error": "origin"}`, where it does not). One of 1.2 MB is nginx's 413.
 - 3 KB to `/account/logout`, and to `/account/sync/` with a slash, are nginx's 413, the site's 1 KB.
 - A GET of `/account/sync` is the app's 405, and `/account` is the page, with no redirect.
 - Of eighteen exchanges at once the twelfth and after are 429, and a page asked meanwhile is sent.
@@ -302,7 +302,7 @@ printf '%s\n' "$S" | ssh van 'cd /home/ubsite/srv/app && sudo -u ubsite .venv/bi
 unset S
 ```
 
-It is a table of `account.toml`, which no deploy touches and which stays the service's user's alone. The app reads the file again when it changes: no restart.
+It is a table of `account.toml`, which no deploy touches and which stays the service's user's alone. The app reads the file again when it changes: no restart. `setup` needs the file that Accounts' `setup` wrote, and writes the `[peer]` table anew: a `gone_day` set by hand is to be put back after it, and without `--ask` on the host at home that host no longer asks.
 
 **As root, on the VPS**, from `/home/ubsite/srv/app`:
 
@@ -355,9 +355,9 @@ systemctl list-timers ubsite-peer.timer
 
 **A deploy** needs nothing more: both hosts get one build, and for the minutes between the two a host that speaks another version of the exchange is refused and the run waits. `sudo systemctl start ubsite-peer` (`ubsite.sudoers`) runs one now. **To stop the exchange**: `sudo systemctl disable --now ubsite-peer.timer` on the host at home, and `ask` taken out of its `account.toml` `[peer]`, which the site reads again by itself. Each site goes on alone with the accounts it has, and takes up again, telling what changed, when both are back.
 
-**Safeguards a keeper should know.** No more than 20 accounts are deleted on a host at the other's word in a day. A run that would is refused whole and says `deletions`, and `gone_day = N` in that host's `[peer]` lets a larger number through where it is meant. Everything is told again once a week by itself, and `sudo -u ubsite .venv/bin/python -m ubsite.peer full` does so now. After a copy of the accounts is put back: Backups, above.
+**Safeguards a keeper should know.** No more than 20 accounts are deleted on a host at the other's word in a day. A run that would is refused whole and says `deletions`, and `gone_day = N` in that host's `[peer]` lets a larger number through where it is meant. Everything is told again once a week by itself, and `sudo -u ubsite .venv/bin/python -m ubsite.peer full`, on the host at home, from the tree, does so now: `plan`, `run` and `full` are the asking host's, and on the VPS each says "this host asks no other". After a copy of the accounts is put back: Backups, above.
 
-**Through nginx** (trap 19; tried before it is installed as The offline copy's chunks, kept by nginx, says, with `deploy/ubsite-sigmaai.nginx`): `/account/peer` is 404 without the secret and with another, and 405 to a GET. With it, 2 MB reaches the app and 9 MB is nginx's 413, while `/account/sync` keeps its own 1 MB. Of a hundred requests at once most are refused, 429. The access log holds no secret, which is a header. `tools/peer_e2e.py` runs the exchange in Chrome on the site run twice on this machine (its head says how).
+**Through nginx** (trap 19; tried before it is installed as The offline copy's chunks, kept by nginx, says, with `deploy/ubsite-sigmaai.nginx`): `/account/peer` is 404 without the secret and with another, and 405 to a GET. With it, 2 MB reaches the app and 9 MB is nginx's 413, while `/account/sync` keeps its own 1 MB. Of a hundred requests at once most are refused, 429. The access log holds no secret, which is a header. `tools/peer_e2e.py` runs the exchange in Chrome on the site run twice on this machine (its head says how). A step never yet run on the hosts, the accounts moved to another machine or a copy put back, is tried here first on copies of the two hosts' own databases, the ones each deploy leaves in `var/accounts/`: each copy given to a site of its own by `UB_USER_DB` and `UB_ACCOUNT_CONF` (`ubsite/account.py`), one answering on a spare port and the other asking it at `http://localhost`, `plan` before any run.
 
 ---
 
@@ -378,9 +378,9 @@ nginx -t && systemctl reload nginx
 
 Through nginx itself (trap 19), on each site:
 
-- `curl -sI https://ubsite.sigmaai.au/quiz/board` is a 200, not a 301.
+- `curl -s -o /dev/null -w '%{http_code}\n' https://ubsite.sigmaai.au/quiz/board` is 200, not a 301. (With `-I` it is the app's 405, a HEAD, which is no 301 either.)
 - `/quiz/board/lines` is the board, `{"lines": []}` where nobody is on it, the same at both addresses once the hosts have exchanged.
-- `/quiz/board/me` with no cookie is a 401, `{"error": "signed out"}`, and so is a POST to `/quiz/board/join` with no cookie. One of 40 KB is nginx's 413.
+- `/quiz/board/me` with no cookie is a 401, `{"error": "signed out"}`, and so is a POST to `/quiz/board/join` with no cookie that carries the site's own `Origin` and `Content-Type: application/json`. Without them it is the app's 403, `{"error": "origin"}`. One of 40 KB is nginx's 413.
 - An `OPTIONS` to `/quiz/board/join` with the other site's `Origin` is a 405 with no `Access-Control-Allow-Origin`.
 
 A line that should not be there is hidden on either host, and is then hidden at both addresses once they have exchanged. The line and its answers are kept, and its reader is not told. By the account's number on that host, which `list` gives, with the name and the address:
@@ -403,7 +403,7 @@ Two steps need root on such a host, once, and neither is run by `deploy.sh`. Bot
 
 **1. The unit's memory, before the first deploy that carries the model.** Each of the two workers holds the model, 1.5 GB, and the vectors, 0.25 GB, private to it, so `deploy/ubsite.service` says `MemoryMax=6G`. `deploy.sh` reads the limit on the host (`systemctl show ubsite -p MemoryMax`, no root) and stops, naming this step, where it is under 6G. The unit is installed by block B's second line, above, with `systemctl daemon-reload` and `systemctl restart ubsite`. `systemctl show ubsite -p MemoryMax` then says `MemoryMax=6442450944`.
 
-**2. nginx's limit, after the deploy.** The search works without it, behind the app's own cap (one embedding at a time in a worker, four waiting). This adds twenty questions a minute from one address, in a zone of its own, on `location = /meaning/find`. From `/home/ubsite/srv/app` on the host, as root:
+**2. nginx's limit, after the deploy.** The search works without it, behind the app's own cap (one embedding at a time in a worker, four waiting). This adds twenty questions a minute from one address, in a zone of its own, on `location = /meaning/find`. From `/home/ubsite/srv/app` on the host, as root. These are the VPS's lines. On the host at home they are the two for it under The quiz's board, above:
 
 ```
 install -m0644 -o root -g root deploy/ubsite-sigmaai.nginx /etc/nginx/sites-available/ubsite.sigmaai.au
@@ -432,7 +432,7 @@ Every browser fetches the offline copy. nginx keeps each chunk the app has sent 
 
 **Where it is, and what keeps it from growing.** `/var/cache/ubsite-nginx`, which nginx makes for itself, owned by `www-data`, when it reads the file (`nginx -t` makes it too). It makes the last level of the path only, so this is one level under `/var/cache`, which both hosts have. `/var/cache/nginx` is on neither. nginx's cache manager deletes a chunk nobody has asked for in 60 days (`inactive=60d`) and, past 600 MB, those asked for longest ago first (`max_size=600m`). The tree's own `var/offline/c` is pruned by `deploy.sh` of what neither the new manifest nor the one before names. Everything under `/var/cache/ubsite-nginx` may be deleted at any time: nginx fills it again from the app.
 
-**To install it**, as root, which is Tigran's to run. Where the installed file is the repository's (the `diff` of step D above), this brings the cache and nothing else:
+**To install it**, as root, which is Tigran's to run. The `diff` of step D above shows what installing the repository's file will change on a host: where it shows the cache's lines and nothing else, this brings the cache and nothing else:
 
 ```
 # the VPS, from /home/ubsite/srv/app
@@ -469,7 +469,9 @@ Both hosts were set up by the steps above, and both hold one build. What is part
 - **The VPS** runs the site as `ubsite` from `/home/ubsite/srv/app`. The unit it ran before, as the login user from that user's home, is kept at `/root/ubsite.service.before`. It names another user and another tree, and `deploy.sh` stops where an installed unit does that.
 - **The host at home is van.** It took ubsite.ddns.net over from pi5 by Moving it to another machine at home, above: its certificates were brought from pi5 and renew there over the router's port 80, and nginx runs under the drop-in. pi5 serves neither site now and is not deployed to. The library at `ulib.ddns.net` is urantia-library's, a mirror of `ulib.sigmaai.au`, and runs on van as a user of its own, `ulib`, set up by its own repository.
 
-Two matters about the hosts themselves are open, and Tigran's to decide (`DECISIONS.md`, The service's own user):
+Four matters about the hosts themselves are open, and Tigran's to decide (`DECISIONS.md`, The service's own user):
 
 - **A firewall rule on van** to keep nginx's workers from the house's other machines. Until there is one, nothing does: the drop-in hides paths and holds no packets (What the unit does not do for nginx, above).
 - **The VPS's other services** still run as the login user. This is noted for Tigran and is not part of ubsite's setup.
+- **A firewall rule by uid** to keep `ubsite` from the other services on 127.0.0.1: the unit's `IPAddressDeny=` leaves loopback open, nginx coming that way.
+- **`ptrace_scope` on the VPS** is still 0.

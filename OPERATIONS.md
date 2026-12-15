@@ -123,7 +123,7 @@ make geoip          DB-IP City Lite -> var/geoip/, the visit counter's places (m
 make clean          remove var/ub.db and the __pycache__ directories (make data makes it again)
 make serve          the reader on 127.0.0.1:8130 (HOST=0.0.0.0 to reach it from a phone)
 make serve-bg       the reader in the background, without --reload (start it again after a change to the Python); its pid in var/serve.pid and its output in var/serve.log
-make accounts-prune the dev server's copies of the accounts in var/accounts/ older than 28 days deleted (make serve and serve-bg run it)
+make accounts-prune this machine's copies of the hosts' accounts, var/accounts/user-*.db*, which deploy.sh takes at each deploy: those older than 28 days deleted, since Privacy promises it within 30 (make serve, make serve-bg and deploy.sh run it)
 make stop           stop it (by pid, never by pattern: CLAUDE.md §6)
 make ports          show anything this project has left listening on 8130
 
@@ -146,7 +146,7 @@ make tts-venv           ~/Software/ml/venv-tts, for the listening test's candida
 make tts-bakeoff        the AI-voice listening test -> var/tts/bakeoff/
 make tts-bakeoff-higgs3 0:0.1 in Higgs TTS 3, cloned from synthetic references (~/Software/ml/venv-vllm)
 make tts-hear           Whisper listens back to the listening test's clips: did each voice say the words?
-make tts ARGS="--papers 1,30,144"   a trial of those papers alone -> var/tts/trial/; nothing in data/ is written
+make tts ARGS="--papers 1,30,144"   a trial of those papers alone: its MP3s -> var/audio/ai/higgs3_mature/, where the whole book's go, its three lists -> var/tts/trial/; nothing in data/ is written
 make tts                the whole book in the AI voice, 3090 only (~27 h, resumable): NOT before Tigran approves the trial (CLAUDE.md §10)
 make tts-assemble       one MP3 per section from what has been made -> data/audio/ai*.tsv
 .venv/bin/python -m tools.tts.sample OUT 1 30:1 30:2 144:3 144:5   sections of the trial as a listening page in OUT (its head says how)
@@ -282,6 +282,7 @@ When a gate fails because a source *legitimately* changed a number:
 
 - **Hard counts** are in `QUERIES` in `build/checks/check_db.py`, and recorded again in `verify/expectations.toml` with `source_commit` and `measured_on`: papers, sections, paragraphs, red-letter and em spans, 1955 notes, chronology events, and the entries of each of Appendices B–F (the index's own `check_tex.py` asserts the same). Also the source's `\-` and the soft hyphens: these move whenever press edits `tex/urantia-hyphen-en.tex` or adds a `\-`. Before changing them, run `tools/hyphen_print.py` against a fresh build of the book, the Uversa Press's (`make` there, not `make EDITION=uf`, which it refuses): every printed break must still be offered. Change the number in both files, and add a comment naming the source commit and the reason. The comment on `436` in `check_db.py` is the model.
 - **Index counts** (entries, citations, targets) are reported, not asserted, because the index is under daily editorial work.
+- **The offline copy's counts** are in `verify/expectations.toml` `[offline]` alone, and `make offline` holds `pages`, `paths`, `spoken` and `chunks` to them exactly (`offline/check.py` `bands`). A revision of the index that adds or withdraws a headword, or gives one a reading path, moves `pages` and `paths`, and a new script or a longer letter of reading paths moves `chunks`: the gate fails with "pages: N, expected M" until the number is changed there, with a comment naming the commit and the reason, as the comments there do. The copy's sizes are bands, and so are `[embed]`'s counts of entries and notes.
 - **The `tests/known-*-deltas.tsv` files** list the places where an oracle is wrong and we are right, and must match *exactly*. A new disagreement, or one that silently disappears, fails the gate. Decide it against the SRT HTML before changing the list.
 
 ### 4. Look at it
@@ -294,7 +295,7 @@ Open the paragraph that prompted the update, for example `http://127.0.0.1:8130/
 
 ### 5. Commit
 
-Commit anything that changed in this repository: the vendor adoption, a moved count, and above all a new text version in `data/text/`. `deploy.sh` refuses to ship while `data/text/` is uncommitted, because a version number a site has been sent must never be made again for other text. It refuses likewise while any other master under `data/` that the build reads is uncommitted: `data/study/`, `data/quiz/`, `data/cosmology/`, `data/kjv/`, `data/rsb/`, `data/bible.toml`, `data/block/` or `data/passages.tsv`, and while `data/passages.tsv` holds passages not yet ruled. `deploy.sh` rsyncs the working tree as it stands, and what runs on the hosts should be a commit. Then `git push`: the history is kept on GitHub, in the Fellowship's public repository `The-Urantia-Book-Fellowship/ubsite`.
+Commit anything that changed in this repository: the vendor adoption, a moved count, and above all a new text version in `data/text/`. `deploy.sh` refuses to ship while `data/text/` is uncommitted, because a version number a site has been sent must never be made again for other text. It refuses likewise while one of these is uncommitted: `data/study/`, `data/quiz/`, `data/cosmology/`, `data/kjv/`, `data/rsb/`, `data/bible.toml`, `data/block/` or `data/passages.tsv`, and while `data/passages.tsv` holds passages not yet ruled. It does not look at the rest of `data/`. `make data` appends a line to `data/slugs.tsv` for every new headword of the index, and that line is a permanent address: commit it with the revision of the index that made it. `git status` before a deploy is the only check of it, and of `data/audio/`, `data/srt/`, `data/translations.toml` and `data/units.toml`. `deploy.sh` rsyncs the working tree as it stands, and what runs on the hosts should be a commit. Then `git push`: the history is kept on GitHub, in the Fellowship's public repository `The-Urantia-Book-Fellowship/ubsite`.
 
 A change a reader will notice also gets a line in `ChangeLog.md` under Unreleased, at the top of its heading, in the same commit: one plain sentence, under Added, Changed, Removed or Fixed. That line is what the site's What's new shows (see [Work offline](#work-offline)), dated by the commit. What matters only to someone who builds, deploys or reads the database goes under For developers, which What's new never shows. A new revision of the index or of the text is such a change: compare the database before and after (`ATTACH` the old one), and say what it changes for a reader, never the source's commit subjects.
 
@@ -347,7 +348,7 @@ Then look at the page in a browser.
 Every browser keeps the whole site and reads from it first. `make offline` (`offline/`) builds that copy: it asks the app for every page it will hold, in-process, cuts each into the build's shell, which every page shares, and what is the page's own, and writes them as gzipped chunks named by their hashes into `var/offline/`, with `manifest.json` listing them. Each translation, and the Synodal, is a download of its own, listed apart in the manifest. Search runs in the browser on SQLite's own WebAssembly build (`vendor/sqlite-wasm/`), on databases cut from `ub.db`. How the copy and the worker (`ubsite/static/sw.js`) work is `ARCHITECTURE.md`, Work offline.
 
 - **The gates** (`python -m offline check`, run by `make offline`) have Node run `offline-core.js` on the copy and hold every page it makes to the page the server sends, byte for byte: every stored page, every section's translations with every one kept (and with none, or one alone, the frame around what is kept), every section with all its paragraphs marked, the not-found pages and redirects, and every query in `tests/fixtures/offline-queries.txt` and in this machine's `var/state/visits.db`, in each list. Every link in every page must land.
-- **A build that changes nothing in the copy must leave its manifest as it was** (trap 29). The manifest's `build` is a hash of what the copy holds, and a new one has every reader's browser update. After changing a template, build the database and the copy twice and compare the manifests. Any change to `listen.js`, a comment's too, changes every paper's chunk (trap 51, `listen.js`'s address): before a deploy, compare the new manifest's chunks with the live `/offline/manifest.json`.
+- **A build that changes nothing in the copy must leave the manifest's `build` as it was**, and the `build` of each translation and of the Synodal (trap 29). `build` is a hash of what the copy holds, and a new one has every reader's browser update. After changing a template, build the database and the copy twice and compare those values, not the files: `made` is the time of the build and always differs, and `news` is not counted in `build`. Any change to `listen.js`, a comment's too, changes every paper's chunk (trap 51, `listen.js`'s address): before a deploy, compare the new manifest's chunks with the live `/offline/manifest.json`.
 - **What's new** lists `ChangeLog.md`'s entries for readers, each dated by the commit that wrote its line, the 200 newest. `offline/news.py` writes them into the manifest as `news` when the copy is built, from git here, since the hosts have no `.git`. The news is not in the manifest's `build`, so a change to `ChangeLog.md` alone offers readers no update. The index's and the press's own commits are never listed: a new revision of either needs its own line (Updating the site, 5).
 - **Install as an app.** `/manifest.webmanifest` and the icons let a browser install the site. `tools/make_icons.py` draws the icons, once for each host's colour: ubsite.ddns.net's book is burgundy and ubsite.sigmaai.au's blue. The manifest and the touch icon are answered by the host asked (`app.py SITES`), and so are never in the offline copy, which is one for both.
 - **Listening offline** is in the browser's voice: each section's spoken text (`/speech/`) is in the copy, and offline `ub.js` picks one of the device's own voices. On Linux, Chrome has no voice of its own unless started with `--enable-speech-dispatcher`; Firefox uses speech-dispatcher. DevTools' Offline does not stop Chrome's Google voices, which the browser fetches itself, so it does not show what a reader offline hears.
@@ -404,7 +405,7 @@ The AI voice is made here, by Higgs TTS 3 (Boson AI) on the 3090, from the spoke
 | `ai-files.tsv` | every MP3, with its size, duration and SHA-256 |
 | `ai-unsettled.tsv` | pieces used although no try was heard exactly as written, with what Whisper heard instead |
 
-**Do not start the whole-book run before Tigran approves the trial** of Papers 1, 30 and 144 (`CLAUDE.md` §10). A trial is `make tts ARGS="--papers 1,30,144"`, which writes to `var/tts/trial/` and nothing in `data/`.
+**Do not start the whole-book run before Tigran approves the trial** of Papers 1, 30 and 144 (`CLAUDE.md` §10). A trial is `make tts ARGS="--papers 1,30,144"`. It writes the sections' MP3s to `var/audio/ai/higgs3_mature/`, beside where the whole book's will be, its three lists to `var/tts/trial/`, and nothing in `data/`.
 
 ```
 make tts                 # make what is missing, then assemble: ~27 h for the whole book, resumable
@@ -465,6 +466,8 @@ git diff data/cosmology/                # what he changed
 make data && make check
 .venv/bin/python tools/cosmo_e2e.py     # the page in Chrome
 ```
+
+Then bring `verify/expectations.toml` `[cosmology]` to the new commit and its counts, which no gate does, add a line to `ChangeLog.md` described from the diff, and commit them together with `data/cosmology/` (`data/cosmology/README.md`, Refreshing it).
 
 ## The text API
 
