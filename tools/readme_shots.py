@@ -169,7 +169,10 @@ def main(names: list[str]) -> int:
     try:
         for _ in range(300):
             state = health()
-            if state is not None and ("meaning" not in names or state.get("meaning") is True):
+            # /healthz says of Search by meaning true once it answers, false
+            # while its model loads, and null where this machine has none: only
+            # false is worth waiting for.
+            if state is not None and ("meaning" not in names or state.get("meaning") is not False):
                 break
             time.sleep(0.2)
         state = health()
@@ -179,6 +182,8 @@ def main(names: list[str]) -> int:
         if "meaning" in names and state.get("meaning") is not True:
             print("readme_shots: Search by meaning is not ready here (make embed-fetch, make embed): its picture is skipped")
             names = [n for n in names if n != "meaning"]
+            if not names:
+                return 0
         with sync_playwright() as p:
             # A reading starts at a click, which the browser takes for the reader's
             # own; the flag is for a Chrome that asks more (tools/play_e2e.py).
