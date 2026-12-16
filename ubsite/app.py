@@ -842,6 +842,10 @@ def audio_file(request: Request, key: str, name: str):
     (audio_compact, 2026-11-22): the file's own name, .webm for .mp3, which
     listen.js asks for where the browser plays Opus, from the reading's
     compact_root under the project.
+
+    A file the database lists and this machine has not is not found, 404,
+    as `_with_head` answers: a machine can build the site with no recording
+    on it (GitHub issue 12), and FileResponse would raise there, a 500.
     """
     headers = {"Cache-Control": "public, max-age=31536000, immutable"}
     if name.endswith(".webm"):
@@ -853,7 +857,10 @@ def audio_file(request: Request, key: str, name: str):
             row = None
         if row is None:
             raise HTTPException(status_code=404)
-        return FileResponse(ROOT / row["compact_root"] / name, media_type="audio/webm", headers=headers)
+        path = ROOT / row["compact_root"] / name
+        if not path.is_file():
+            raise HTTPException(status_code=404)
+        return FileResponse(path, media_type="audio/webm", headers=headers)
     try:
         row = db().execute(
             "SELECT s.root, f.head_at, f.head, f.sent_sha256 FROM audio_file f"
@@ -865,6 +872,8 @@ def audio_file(request: Request, key: str, name: str):
     # A relative root is the project's own (the AI voice, under var/).
     path = ROOT / row["root"] / name
     if row["head"] is None:
+        if not path.is_file():
+            raise HTTPException(status_code=404)
         return FileResponse(path, media_type="audio/mpeg", headers=headers)
     return _with_head(request, path, row["head_at"], bytes(row["head"]), row["sent_sha256"], headers)
 

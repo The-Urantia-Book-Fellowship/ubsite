@@ -35,7 +35,7 @@ make venv          # .venv on the pinned Python 3.12, from requirements-dev.txt 
 make sources       # the repositories a build reads, and the commits it would read
 ```
 
-**The recordings are not needed to build.** `make data` reads their lists in `data/audio/` and looks at no directory, so a machine with none of them builds the same database and passes the gates and the tests (the proof is below). They are needed to hear them here, to work on them (the aligner, the compact copy), to deploy, and on every host.
+**The recordings are not needed to build.** `make data` reads their lists in `data/audio/` and looks at no directory, so a machine with none of them builds the same database and passes the gates and the tests (the proof is below). They are needed to hear them here, to work on them (the aligner, the compact copy), to deploy, and on every host: without them a ▶ finds nothing, the app answering 404 for each file.
 
 Merritt Horn's recordings are at `/Audio/Urantia/Urantia-MH-Audio-DVD`, here **and on both hosts**, each of which serves them from that path. They are the Uversa Press DVD's MP3s, copied with the folder names lowercased. `sources.toml` names them under `[audio.mh]`. They are a master like the repos, and nothing writes to them.
 

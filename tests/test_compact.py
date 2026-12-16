@@ -286,6 +286,77 @@ class Served(unittest.TestCase):
         self.assertEqual((len(whole), hashlib.sha256(whole).hexdigest()[:16]), (cb, ch))
 
 
+@unittest.skipUnless(DB.exists(), "var/ub.db not built")
+class NotOnTheMachine(unittest.TestCase):
+    """app.py audio_file: a file the database lists and the machine has not is
+    not found, 404, whether it is a master sent as it lies, one sent with an
+    Info frame, or a compact copy.  Until 2026-12-16 only the second was: the
+    others raised, a 500, at every ▶ of a machine with no recordings, which
+    can build the site since that day (GitHub issue 12).  On a reading and
+    directories made here, so that a machine with every recording tries it
+    too: the database as built, its three tables of files under temporary
+    ones of the same names, which a query finds first.  The reading is given
+    Merritt Horn's key and name, since the Not found page draws Settings'
+    menus, which name each voice."""
+
+    MP3, FRAMED, WEBM = "/audio/mh/paper001/P001_00.mp3", "/audio/mh/paper001/P001_01.mp3", "/audio/mh/paper001/P001_00.webm"
+
+    def setUp(self):
+        from ubsite import app as site
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        t = pathlib.Path(self.tmp.name)
+        self.masters, self.tree = t / "masters", t / "tree"
+        self.copies = self.tree / "var" / "audio" / "compact" / "t"
+        (self.masters / "paper001").mkdir(parents=True)
+        (self.copies / "paper001").mkdir(parents=True)
+        masters = str(self.masters)
+
+        def db():
+            con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
+            con.row_factory = sqlite3.Row
+            for table in ("audio_source", "audio_file", "audio_compact"):
+                con.execute(f"CREATE TEMP TABLE {table} AS SELECT * FROM main.{table} WHERE 0")
+            con.execute("INSERT INTO temp.audio_source (id, key, label, kind, root, granularity, compact_root)"
+                        " VALUES (1, 'mh', 'Merritt Horn', 'human', ?, 'section', 'var/audio/compact/t')", (masters,))
+            con.execute("INSERT INTO temp.audio_file (id, source_id, name, bytes, duration_ms, sha256)"
+                        " VALUES (1, 1, 'paper001/P001_00.mp3', 1000, 60000, ?)", ("a" * 64,))
+            con.execute("INSERT INTO temp.audio_file VALUES (2, 1, 'paper001/P001_01.mp3', 2000, 90000, ?, 0, ?, ?)",
+                        ("b" * 64, b"\xff" * 8, "c" * 64))
+            con.execute("INSERT INTO temp.audio_compact VALUES (1, 'paper001/P001_00.webm', 100, 60000, ?, ?)",
+                        ("d" * 64, "a" * 64))
+            return con
+
+        for name, value in (("db", db), ("ROOT", self.tree)):
+            patch = mock.patch.object(site, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_a_listed_file_that_is_not_there_is_not_found(self):
+        for url in (self.MP3, self.FRAMED, self.WEBM):
+            for headers in (None, {"range": "bytes=0-9"}):
+                status, h, _body = call(url, headers=headers)
+                self.assertEqual(status, 404, (url, headers))
+                # Nothing may keep that answer for good: the file may be put there tomorrow.
+                self.assertNotIn("immutable", h.get("cache-control", ""), url)
+
+    def test_and_is_sent_once_it_is_there(self):
+        (self.masters / "paper001" / "P001_00.mp3").write_bytes(bytes(1000))
+        (self.masters / "paper001" / "P001_01.mp3").write_bytes(bytes(2000))
+        (self.copies / "paper001" / "P001_00.webm").write_bytes(bytes(100))
+        for url, n, kind in ((self.MP3, 1000, "audio/mpeg"), (self.FRAMED, 2008, "audio/mpeg"), (self.WEBM, 100, "audio/webm")):
+            status, h, body = call(url)
+            self.assertEqual((status, len(body), h["content-type"]), (200, n, kind), url)
+            self.assertEqual(h["cache-control"], "public, max-age=31536000, immutable")
+            self.assertEqual(call(url, headers={"range": "bytes=0-9"})[0], 206, url)
+
+    def test_a_name_the_database_does_not_list_is_not_found_either(self):
+        (self.masters / "paper001" / "P001_09.mp3").write_bytes(bytes(10))
+        (self.copies / "paper001" / "P001_09.webm").write_bytes(bytes(10))
+        for url in ("/audio/mh/paper001/P001_09.mp3", "/audio/mh/paper001/P001_09.webm", "/audio/voyner/paper001/P001_00.mp3"):
+            self.assertEqual(call(url)[0], 404, url)
+
+
 class Scripts(unittest.TestCase):
     TYPE = """canPlayType('audio/webm; codecs="opus"')"""
 
