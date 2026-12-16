@@ -197,6 +197,21 @@ class Deploy(unittest.TestCase):
         self.assertIn("--managed-python", sh)
         self.assertIn("$BASE/*) ;;", sh)
 
+    def test_this_machines_recordings_are_held_to_their_lists_before_anything_is_built_or_sent(self):
+        """The build looked at the recordings' directories itself until
+        2026-12-16, and reads their lists alone now (GitHub issue 12).  The
+        compact copies are shipped from this machine, so deploy.sh holds them
+        to the lists first (tools/audio/check.py): a wrong one must not be
+        sent over a host's good one.  As a command of its own, on a line of
+        its own, where `set -e` stops the deploy on its failure."""
+        sh = text("deploy.sh")
+        self.assertIn("\nset -euo pipefail\n", sh)
+        run = re.search(r"^    \.venv/bin/python -m tools\.audio\.check$", sh, re.M)
+        self.assertIsNotNone(run, "deploy.sh no longer runs tools.audio.check")
+        self.assertTrue((ROOT / "tools" / "audio" / "check.py").is_file())
+        self.assertLess(run.start(), re.search(r"^    make data$", sh, re.M).start())
+        self.assertLess(run.start(), min(m.start() for m in re.finditer(r"^\s*rsync ", sh, re.M)))
+
     def test_this_machines_plans_are_not_shipped(self):
         """.claude/ is ignored by a rule of the user's, not the repository's,
         so the list of untracked files does not keep it off a host."""

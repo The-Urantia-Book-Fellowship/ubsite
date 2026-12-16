@@ -89,6 +89,15 @@ for HOST in $HOSTS; do
 done
 
 if [ "$BUILD" = 1 ]; then
+    # This machine's recordings against their lists in data/audio/, by name
+    # and size (tools/audio/check.py).  The build did this itself until
+    # 2026-12-16 and reads the lists alone now, so that a machine without the
+    # recordings can build (GitHub issue 12); but the compact copies are
+    # shipped from here, and a wrong one must stop the deploy before it is
+    # sent over a host's good one.  Each host's own are held to the database
+    # further down, as before.
+    echo "==> the recordings here, against data/audio/"
+    .venv/bin/python -m tools.audio.check
     echo "==> building the database here"
     make data
     # Search by meaning's vectors, of the texts just built: what has changed

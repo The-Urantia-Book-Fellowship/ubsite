@@ -1,11 +1,14 @@
 """The recordings -> audio_source, audio_file, audio_segment.
 
-A recording directory is a master like the three repos: it is listed and its
-files are measured, never opened for writing -- and here not even opened, since
-everything this needs about a file is in data/audio/<key>-files.tsv, which
-tools/audio/manifest.py made by hashing every file once.  The build checks the
-directory against that list by size on every run, which is cheap, and fails on
-a file the list does not name -- a source nothing claimed (CLAUDE.md §6).
+A recording directory is a master like the three repos, and no source of a
+build: everything this needs about a file is in data/audio/<key>-files.tsv,
+which tools/audio/manifest.py made by hashing every file once.  The build
+reads the lists alone, never the directories (GitHub issue 12, 2026-12-16),
+so a machine with no recording on it builds the same database.  What holds a
+machine's files to the lists, by size, and fails on a file no list names -- a
+source nothing claimed (CLAUDE.md §6) -- is tools/audio/check.py, which
+deploy.sh runs before it builds; until that day this module did it on every
+run.
 
 A human reading is one MP3 per section, and every one is loaded the same way,
 by its key (the config's [audio.<key>]): Merritt Horn's ('mh'), of the English
@@ -19,12 +22,13 @@ reading leaves out.
 
 A human reading may have a compact copy, Opus in WebM at a low rate, which a
 browser that can play it is sent (the config's `compact`, made by
-tools/audio/compact.py): data/audio/<key>-compact.tsv lists it, and its
-directory, under var/, is checked against the list as the masters' are.
+tools/audio/compact.py): data/audio/<key>-compact.tsv lists it, each copy
+held here to the master the list of files names and to its length, and its
+directory, under var/, is held to the list as the masters' are.
 
 The AI voice (key 'ai') is made here by tools/tts/book.py, one MP3 per section
 under var/audio/ai/, and data/audio/ai.tsv and ai-files.tsv are its output, as
-mh.tsv is the aligner's.  It is checked against its list the same way.
+mh.tsv is the aligner's.  Its files are held to their list the same way.
 """
 
 from __future__ import annotations
@@ -67,25 +71,6 @@ def load_audio(con, report) -> dict[str, int]:
     return stats
 
 
-def _files_on_disk(key: str, src, files: dict, report) -> bool:
-    """The directory against data/audio/<key>-files.tsv, by size: a file it
-    does not list, or lists and is not there, is a hard failure."""
-    if not src["present"]:
-        report.hard("audio-absent", str(src["path"]), "the recordings are not where the config says")
-        return False
-    on_disk = {p.relative_to(src["path"]).as_posix(): p.stat().st_size
-               for p in src["path"].glob(src["glob"])}
-    for name in sorted(on_disk.keys() - files.keys()):
-        report.hard("audio-unlisted", name, f"an MP3 data/audio/{key}-files.tsv does not list")
-    for name in sorted(files.keys() - on_disk.keys()):
-        report.hard("audio-missing", name, f"listed in {key}-files.tsv but not on disk")
-    for name in sorted(files.keys() & on_disk.keys()):
-        if files[name][0] != on_disk[name]:
-            report.hard("audio-changed", name, f"{on_disk[name]:,} bytes on disk,"
-                        f" {files[name][0]:,} listed")
-    return True
-
-
 def _load_ai(con, src, source_id, report) -> dict[str, int]:
     """The AI voice, made by tools/tts/book.py: one MP3 per section, cut at
     every paragraph exactly, since the paragraphs were joined to make it.
@@ -97,8 +82,6 @@ def _load_ai(con, src, source_id, report) -> dict[str, int]:
         return {}
     _, _, listed = _tsv(DATA / "ai-files.tsv")
     files = {name: (int(b), int(d), sha) for name, b, d, sha in listed}
-    if not _files_on_disk("ai", src, files, report):
-        return {}
     comments, _, rows = _tsv(DATA / "ai.tsv")
     sections = {(p, n): sid for sid, p, n in con.execute("SELECT id, paper_n, n FROM section")}
     paras = {ref: (pid, sid) for pid, sid, ref in con.execute("SELECT id, section_id, ref FROM paragraph")}
@@ -279,12 +262,10 @@ def _load_human(con, key: str, src, source_id: int, report) -> dict[str, int]:
         report.hard("audio-translation", key, f"reads {tr!r}, a translation this build does not have")
         return {}
 
-    # The directory against the list.  The build machine has the recordings;
-    # a database that names a file nobody checked is not shipped.  An unlisted
-    # file: rerun tools/audio/manifest.py and review the diff.
-    if not _files_on_disk(key, src, listed, report):
-        return {}
-
+    # The list, and no directory: the machine that builds need not have the
+    # recordings.  A database that names a file nobody checked is still not
+    # shipped: deploy.sh holds this machine's to the lists before it builds
+    # (tools/audio/check.py), and each host's to the database.
     claimed = claims(con, key, src, listed, report)
     sections = {(p, n): sid for sid, p, n in con.execute(
         "SELECT id, paper_n, n FROM section")}
@@ -369,9 +350,10 @@ def compact_name(name: str) -> str | None:
 def _compact(key: str, src, listed, claimed, report) -> dict[str, tuple]:
     """A reading's compact copy (tools/audio/compact.py), by master's name:
     {name: (its name, bytes, duration_ms, sha256, master_sha256)}, one to
-    every file the site uses.  The directory against data/audio/<key>-compact.tsv
-    by size, as the masters are checked against theirs; each copy made from
-    the master as it is listed (its digest), and of its length to 80 ms.
+    every file the site uses.  From data/audio/<key>-compact.tsv alone: each
+    copy made from the master as it is listed (its digest), and of its length
+    to 80 ms.  The directory is not looked at here: tools/audio/check.py holds
+    it to the list by size, as it holds the masters' to theirs.
     None of it where the config gives the reading no compact copy."""
     cfg = src["compact"]
     if not cfg:
@@ -382,15 +364,6 @@ def _compact(key: str, src, listed, claimed, report) -> dict[str, tuple]:
                     f" no data/audio/{key}-compact.tsv: .venv/bin/python -m tools.audio.compact {key}")
         return {}
     copies = {name: (int(b), int(d), sha, master) for name, b, d, sha, master in _tsv(path)[2]}
-    if not cfg["path"].is_dir():
-        report.hard("audio-compact-absent", cfg["root"], "the compact copy is not where the config says"
-                    f" (.venv/bin/python -m tools.audio.compact {key})")
-        return {}
-    on_disk = {p.relative_to(cfg["path"]).as_posix(): p.stat().st_size for p in cfg["path"].rglob("*.webm")}
-    for name in sorted(on_disk.keys() - copies.keys()):
-        report.hard("audio-compact-unlisted", name, f"a copy data/audio/{key}-compact.tsv does not list")
-    for name in sorted(copies.keys() - on_disk.keys()):
-        report.hard("audio-compact-missing", name, f"listed in {key}-compact.tsv but not on disk")
     out = {}
     for name in sorted(claimed):
         c = compact_name(name)
@@ -403,8 +376,6 @@ def _compact(key: str, src, listed, claimed, report) -> dict[str, tuple]:
                         f" delete it and make it again")
         elif abs(d - listed[name][1]) > 80:
             report.hard("audio-compact-length", c, f"{d} ms, its master {listed[name][1]} ms")
-        elif c in on_disk and on_disk[c] != b:
-            report.hard("audio-compact-changed", c, f"{on_disk[c]:,} bytes on disk, {b:,} listed")
         else:
             out[name] = (c, b, d, sha, master)
     used = {compact_name(n) for n in claimed}

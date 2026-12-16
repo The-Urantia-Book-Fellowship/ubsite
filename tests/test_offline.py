@@ -343,9 +343,8 @@ class Pages(unittest.TestCase):
         # Its files are served by their names in the list, and no others: a
         # second encode Merritt Horn's directory holds and its list leaves out
         # (mh-overrides.tsv), and the second copy of 75:7 that Григорий
-        # Войнер's held until 2026-11-21.
-        status, h, part = call("/audio/voyner/01-01.mp3", headers={"range": "bytes=0-99"})
-        self.assertEqual((status, len(part), h["content-type"]), (206, 100, "audio/mpeg"))
+        # Войнер's held until 2026-11-21.  (A name in the list is sent where
+        # the recording is on the machine: the test after this one.)
         self.assertEqual(call("/audio/mh/paper040/P040_11.mp3")[0], 404)
         self.assertEqual(call("/audio/voyner/7-07.mp3")[0], 404)
         self.assertEqual(call("/audio/mh/01-01.mp3")[0], 404)
@@ -355,6 +354,13 @@ class Pages(unittest.TestCase):
         self.assertEqual(call("/audio/voyner/7-07.webm")[0], 404)
         self.assertEqual(call("/audio/mh/01-01.webm")[0], 404)
         self.assertEqual(call("/audio/voyner/01-01.webm.part")[0], 404)
+
+    def test_a_recording_s_file_is_sent_by_its_name_in_the_list(self):
+        from build import config
+        if not config.audio()["voyner"]["present"]:
+            self.skipTest("the recording is not on this machine")
+        status, h, part = call("/audio/voyner/01-01.mp3", headers={"range": "bytes=0-99"})
+        self.assertEqual((status, len(part), h["content-type"]), (206, 100, "audio/mpeg"))
 
     def test_every_kind_of_page_cuts_and_joins_again(self):
         from offline import pages, site

@@ -5,13 +5,17 @@ Tigran heard the samples on 2026-11-21 and ruled: Merritt Horn at 16 kbps,
 with no choice offered; the MP3s stay on the server for a browser that cannot
 play Opus and for pages from before; and a reader who kept the MP3s keeps
 them.  These hold the parts that need no browser: the config, the build's
-refusals (made on a scratch directory), the database, the route against the
-files on disk, the page's word that a voice has a copy, the listen counter's
-names, and the scripts' one test of the browser.  tools/offline_e2e.py and
-tools/audio/seek_e2e.py drive the rest in Chrome.
+refusals (of a list made here, and no directory: the build reads none since
+2026-12-16), the check of a machine's directories against the lists
+(tools/audio/check.py, on a scratch directory), the database, the route
+against the files on disk, the page's word that a voice has a copy, the
+listen counter's names, and the scripts' one test of the browser.
+tools/offline_e2e.py and tools/audio/seek_e2e.py drive the rest in Chrome.
 """
 
+import contextlib
 import hashlib
+import io
 import json
 import pathlib
 import re
@@ -25,6 +29,7 @@ from test_offline import DB, ROOT, call
 
 sys.path.insert(0, str(ROOT))
 from build import audio, config, problems  # noqa: E402
+from tools.audio import check  # noqa: E402
 
 STATIC = ROOT / "ubsite" / "static"
 
@@ -49,15 +54,16 @@ class Config(unittest.TestCase):
 
 
 class Refusals(unittest.TestCase):
-    """build/audio.py _compact, on a directory and a list made here."""
+    """build/audio.py _compact, on a list made here.  No directory is made:
+    the build reads the list alone (GitHub issue 12), and the config's path
+    for the copy leads nowhere."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         t = pathlib.Path(self.tmp.name)
-        self.data, self.dir = t / "data", t / "copy"
+        self.data = t / "data"
         self.data.mkdir()
-        (self.dir / "paper001").mkdir(parents=True)
-        self.src = {"compact": {"kbps": 16, "root": "var/audio/compact/t", "path": self.dir}}
+        self.src = {"compact": {"kbps": 16, "root": "var/audio/compact/t", "path": t / "no-such-directory"}}
         # Two masters the site uses, and one it leaves out.
         self.listed = {"paper001/P001_00.mp3": (1000, 60000, "a" * 64), "paper001/P001_01.mp3": (2000, 90000, "b" * 64),
                        "paper001/P001_99.mp3": (10, 1000, "c" * 64)}
@@ -72,19 +78,17 @@ class Refusals(unittest.TestCase):
         lines = ["# made here", "file\tbytes\tduration_ms\tsha256\tmaster_sha256"]
         lines += ["\t".join(map(str, r)) for r in self.rows]
         (self.data / "t-compact.tsv").write_text("\n".join(lines) + "\n")
-        for name, b, *_ in self.rows:
-            if not (self.dir / name).exists():
-                (self.dir / name).write_bytes(bytes(b))
         report = problems.Report()
         with mock.patch.object(audio, "DATA", self.data):
             out = audio._compact("t", self.src, self.listed, self.claimed, report)
         return out, sorted((p.code, p.where) for p in report.problems)
 
-    def test_all_well(self):
+    def test_all_well_with_no_copy_on_the_machine(self):
         out, said = self.run_it()
         self.assertEqual(said, [])
         self.assertEqual(out["paper001/P001_01.mp3"], ("paper001/P001_01.webm", 200, 89950, "e" * 64, "b" * 64))
         self.assertEqual(set(out), set(self.claimed))
+        self.assertFalse(self.src["compact"]["path"].exists())
 
     def test_no_compact_copy_in_the_config_is_none(self):
         self.src = {"compact": None}
@@ -106,19 +110,107 @@ class Refusals(unittest.TestCase):
         self.rows[0][2] = 60081
         self.assertEqual(self.run_it()[1], [("audio-compact-length", "paper001/P001_00.webm")])
 
-    def test_a_copy_missing_unlisted_changed_or_unused(self):
-        (self.dir / "paper001" / "P001_02.webm").write_bytes(b"x")            # on the disk, in no list
+    def test_a_copy_of_a_file_left_out_and_a_file_with_no_copy_listed(self):
         self.rows.append(["paper001/P001_99.webm", 5, 1000, "9" * 64, "c" * 64])  # of a file left out
-        self.rows[1][1] = 201                                                  # the list says 201, the disk 200
-        (self.dir / "paper001" / "P001_01.webm").write_bytes(bytes(200))
-        self.assertEqual(self.run_it()[1], [("audio-compact-changed", "paper001/P001_01.webm"),
-                                            ("audio-compact-unlisted", "paper001/P001_02.webm"),
-                                            ("audio-compact-unused", "paper001/P001_99.webm")])
+        self.assertEqual(self.run_it()[1], [("audio-compact-unused", "paper001/P001_99.webm")])
         self.rows = self.rows[:1]
-        (self.dir / "paper001" / "P001_01.webm").unlink()
-        (self.dir / "paper001" / "P001_02.webm").unlink()
-        (self.dir / "paper001" / "P001_99.webm").unlink()
         self.assertEqual(self.run_it()[1], [("audio-compact-missing", "paper001/P001_01.mp3")])
+
+
+class OnThisMachine(unittest.TestCase):
+    """tools/audio/check.py, on directories and lists made here: a machine's
+    recordings and their compact copies against data/audio/, by name and
+    size.  The build did this on every run until 2026-12-16; deploy.sh runs
+    it now, before it builds (tests/test_deploy.py)."""
+
+    FILES = {"paper001/P001_00.mp3": 1000, "paper001/P001_01.mp3": 2000}
+    COPIES = {"paper001/P001_00.webm": 100, "paper001/P001_01.webm": 200}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = pathlib.Path(self.tmp.name)
+        self.data, self.masters, self.copy = t / "data", t / "masters", t / "copy"
+        for d in (self.data, self.masters / "paper001", self.copy / "paper001"):
+            d.mkdir(parents=True)
+        for name, b in self.FILES.items():
+            (self.masters / name).write_bytes(bytes(b))
+        for name, b in self.COPIES.items():
+            (self.copy / name).write_bytes(bytes(b))
+        self.listed = {name: (b, 60000, "a" * 64) for name, b in self.FILES.items()}
+        (self.data / "t-files.tsv").write_text("file\tbytes\tduration_ms\tsha256\n" + "".join(
+            f"{name}\t{b}\t60000\t{'a' * 64}\n" for name, b in self.FILES.items()))
+        (self.data / "t-compact.tsv").write_text("# made here\nfile\tbytes\tduration_ms\tsha256\tmaster_sha256\n" + "".join(
+            f"{name}\t{b}\t60000\t{'d' * 64}\t{'a' * 64}\n" for name, b in self.COPIES.items()))
+        self.src = {"kind": "human", "present": True, "path": self.masters, "glob": "paper*/*.mp3",
+                    "compact": {"kbps": 16, "root": "var/audio/compact/t", "path": self.copy}}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def said(self):
+        report = problems.Report()
+        with mock.patch.object(audio, "DATA", self.data):
+            n = check.masters("t", self.src, self.listed, report), check.copies("t", self.src, report)
+        return n, sorted((p.code, p.where) for p in report.problems)
+
+    def test_all_well(self):
+        self.assertEqual(self.said(), ((2, 2), []))
+
+    def test_no_recording_on_the_machine(self):
+        self.src["present"] = False
+        self.src["compact"]["path"] = self.copy / "gone"
+        self.assertEqual(self.said(), ((0, 0), [("audio-absent", str(self.masters)),
+                                                ("audio-compact-absent", "var/audio/compact/t")]))
+
+    def test_a_master_unlisted_gone_or_of_another_size(self):
+        (self.masters / "paper001" / "P001_02.mp3").write_bytes(b"x")          # on the disk, in no list
+        (self.masters / "paper001" / "P001_00.mp3").unlink()                   # listed, and gone
+        (self.masters / "paper001" / "P001_01.mp3").write_bytes(bytes(1999))   # the list says 2,000
+        self.assertEqual(self.said(), ((2, 2), [("audio-changed", "paper001/P001_01.mp3"),
+                                                ("audio-missing", "paper001/P001_00.mp3"),
+                                                ("audio-unlisted", "paper001/P001_02.mp3")]))
+
+    def test_a_copy_unlisted_gone_or_of_another_size(self):
+        (self.copy / "paper001" / "P001_02.webm").write_bytes(b"x")
+        (self.copy / "paper001" / "P001_00.webm").unlink()
+        (self.copy / "paper001" / "P001_01.webm").write_bytes(bytes(201))
+        self.assertEqual(self.said(), ((2, 2), [("audio-compact-changed", "paper001/P001_01.webm"),
+                                                ("audio-compact-missing", "paper001/P001_00.webm"),
+                                                ("audio-compact-unlisted", "paper001/P001_02.webm")]))
+
+    def test_a_reading_with_no_compact_copy_has_none_to_hold(self):
+        self.src["compact"] = None
+        self.assertEqual(self.said(), ((2, 0), []))
+
+    def test_a_compact_copy_the_config_gives_and_no_list(self):
+        (self.data / "t-compact.tsv").unlink()
+        self.assertEqual(self.said(), ((2, 0), [("audio-compact-unmade", "t")]))
+
+    def run_main(self, sources, keys=()):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(audio, "DATA", self.data), mock.patch.object(config, "audio", return_value=sources), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = check.main(list(keys))
+        return rc, out.getvalue(), err.getvalue()
+
+    def test_the_command_says_so_and_fails(self):
+        ai = {"kind": "synthetic", "present": False, "path": self.masters / "ai", "glob": "paper*/*.mp3", "compact": None}
+        rc, out, err = self.run_main({"t": self.src, "ai": ai})
+        self.assertEqual((rc, err), (0, ""))
+        self.assertIn("t: 2 files at", out)
+        self.assertIn("2 compact copies at var/audio/compact/t", out)
+        self.assertIn("ai: not made, nothing to hold", out)      # as the build passes over it
+        (self.copy / "paper001" / "P001_01.webm").write_bytes(bytes(201))
+        rc, out, err = self.run_main({"t": self.src, "ai": ai})
+        self.assertEqual(rc, 1)
+        self.assertIn("audio-compact-changed", err)
+        self.assertIn("FAIL", out)
+        # A human reading with no list of its files is a failure, not passed over.
+        rc, out, err = self.run_main({"u": dict(self.src)})
+        self.assertEqual(rc, 1)
+        self.assertIn("audio-unlisted", err)
+        with self.assertRaises(SystemExit):
+            self.run_main({"t": self.src}, keys=["nobody"])
 
 
 @unittest.skipUnless(DB.exists(), "var/ub.db not built")

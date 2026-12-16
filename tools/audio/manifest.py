@@ -3,10 +3,11 @@
     .venv/bin/python -m tools.audio.manifest mh
 
 The list pins the recordings the way a commit pins a repo: every MP3 with its
-size, duration and SHA-256.  `make data` checks the directory against it on
-every build -- by size, which is cheap -- and refuses a file the list does not
-name, or a listed file that has gone or changed size.  Rerun this only when the
-recordings really have changed, and review the diff.
+size, duration and SHA-256.  `make data` reads it, and never the directory;
+tools/audio/check.py holds the directory to it -- by size, which is cheap --
+and refuses a file the list does not name, or a listed file that has gone or
+changed size, and deploy.sh runs that before it builds.  Rerun this only when
+the recordings really have changed, and review the diff.
 
 Durations are ffprobe's, in milliseconds: what a player takes the file's
 length to be.  Where that is not its length -- a file with no Xing/Info frame

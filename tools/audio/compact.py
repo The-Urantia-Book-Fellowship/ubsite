@@ -18,9 +18,10 @@ length to the sample, 0.02 ms apart.
 
 Resumable: a file already made is skipped, and a file is written as .part
 and renamed whole.  Writes data/audio/<key>-compact.tsv, each copy's size,
-length, SHA-256 and its master's SHA-256, which the build checks the
-directory against by size (build/audio.py), and the offline list gives a
-browser to hold a kept copy to.  The masters are read, never written.
+length, SHA-256 and its master's SHA-256, which the build reads
+(build/audio.py), tools/audio/check.py holds the directory to by size, and
+the offline list gives a browser to hold a kept copy to.  The masters are
+read, never written.
 """
 
 from __future__ import annotations

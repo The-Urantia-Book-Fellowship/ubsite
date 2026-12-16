@@ -11,6 +11,11 @@ without them builds the site and passes its gates.
 Held by reading the code, since the editions are on this machine and a test
 that ran without them here would prove nothing; the run that does prove it,
 the four targets with each edition hidden from them, is in OPERATIONS.md.
+
+Nor the recordings (2026-12-16): the build loads them from their lists in
+data/audio/ and looks at no directory, so that a machine with none of the
+13 GB builds the same database.  Held by loading them here with paths that
+cannot be asked of a disk.
 """
 
 import pathlib
@@ -125,6 +130,49 @@ class WhatABuildReads(unittest.TestCase):
         for gone in ("build/checks/check_align.py", "build/checks/check_study.py",
                      "tools/quiz/convert.py", "tools/align_study.py"):
             self.assertFalse((ROOT / gone).exists(), gone)
+
+
+class Named:
+    """A path that can be named and never asked of a disk: str() gives it,
+    and it has nothing else, no glob, no stat, no is_dir, no __fspath__."""
+
+    def __init__(self, path):
+        self.path = str(path)
+
+    def __str__(self):
+        return self.path
+
+
+@unittest.skipUnless((ROOT / "var" / "ub.db").exists(), "var/ub.db not built")
+class TheRecordingsAreNotRead(unittest.TestCase):
+    def test_the_build_loads_them_from_their_lists_with_no_disk_to_ask(self):
+        """build/audio.py load_audio, on the sections and paragraphs of the
+        database as built, with every reading said to be absent and each
+        path, the masters' and the compact copy's, one that only str() can
+        use: no problem, and the rows the database holds, to the last."""
+        import sqlite3
+        from unittest import mock
+        from build import audio
+        from build.problems import Report
+        blind = {key: dict(src, present=False, path=Named(src["path"]),
+                           compact=src["compact"] and dict(src["compact"], path=Named(src["compact"]["path"])))
+                 for key, src in config.audio().items()}
+        self.assertTrue(any(src["compact"] for src in blind.values()))
+        con = sqlite3.connect(":memory:", uri=True)
+        con.execute("ATTACH DATABASE ? AS built", (f"file:{ROOT / 'var' / 'ub.db'}?mode=ro",))
+        for t in ("section", "paragraph", "translation"):
+            con.execute(f"CREATE TABLE {t} AS SELECT * FROM built.{t}")
+        con.executescript((ROOT / "build" / "schema" / "005_audio.sql").read_text(encoding="utf-8"))
+        report = Report()
+        with mock.patch.object(config, "audio", return_value=blind):
+            audio.load_audio(con, report)
+        self.assertEqual([str(p) for p in report.blocking], [])
+        for t in ("audio_source", "audio_file", "audio_compact", "audio_segment", "audio_unread"):
+            with self.subTest(t):
+                mine = con.execute(f"SELECT * FROM main.{t}").fetchall()
+                self.assertTrue(mine, t)
+                self.assertEqual(sorted(mine, key=repr),
+                                 sorted(con.execute(f"SELECT * FROM built.{t}").fetchall(), key=repr))
 
 
 SCRIPT = """\

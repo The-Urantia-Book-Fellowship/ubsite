@@ -126,10 +126,12 @@ def audio() -> dict:
 
     A recording directory has no git and no revision: what pins it is the
     per-file list in data/audio/<key>-files.tsv.  A human reading's is a master
-    like the repos, at an absolute path that pi5 shares.  The AI voice's is made
-    here (tools/tts/book.py), under var/, so its path is relative to the
+    like the repos, at an absolute path that every host shares, and no source
+    of a build, which reads the lists alone (build/audio.py): `present` is for
+    what does read a recording, the tools and a few tests.  The AI voice's is
+    made here (tools/tts/book.py), under var/, so its path is relative to the
     project: `root` is the path as written, which the database records and the
-    app resolves against its own tree, here or on pi5.
+    app resolves against its own tree, here or on a host.
 
     A human reading says how it is filed, `glob` and `name` (sources.toml), and
     `translation` where it reads one, the key of that text; None, the English.

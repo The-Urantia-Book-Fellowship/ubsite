@@ -35,11 +35,15 @@ make venv          # .venv on the pinned Python 3.12, from requirements-dev.txt 
 make sources       # the repositories a build reads, and the commits it would read
 ```
 
-Merritt Horn's recordings must be at `/Audio/Urantia/Urantia-MH-Audio-DVD`, here **and on both hosts**: the build lists them, and each host serves them from that path. They are the Uversa Press DVD's MP3s, copied with the folder names lowercased. `sources.toml` names them under `[audio.mh]`. They are a master like the repos, and nothing writes to them.
+**The recordings are not needed to build.** `make data` reads their lists in `data/audio/` and looks at no directory, so a machine with none of them builds the same database and passes the gates and the tests (the proof is below). They are needed to hear them here, to work on them (the aligner, the compact copy), to deploy, and on every host.
 
-So must Григорий Войнер's, the Russian reading of the translation `urantia-ru` (USGNY), at `/Audio/Urantia/Urantia-USGNY-RUS-Voyner`, 4.5 GB, under `[audio.voyner]`: a master too, in all three places, each copy held to `data/audio/voyner-files.tsv` by SHA-256. Most of its files are sent with an Info frame the database holds, the files themselves untouched, so a recording is served by the app and never straight from its directory.
+Merritt Horn's recordings are at `/Audio/Urantia/Urantia-MH-Audio-DVD`, here **and on both hosts**, each of which serves them from that path. They are the Uversa Press DVD's MP3s, copied with the folder names lowercased. `sources.toml` names them under `[audio.mh]`. They are a master like the repos, and nothing writes to them.
 
-**The recordings' compact copy, `var/audio/compact/mh/` and `var/audio/compact/voyner/`, must be there before the first `make data`**, which fails without it (`audio-compact-absent`). It is no source: `.venv/bin/python -m tools.audio.compact` makes it from the two masters, 5 minutes for `mh` and 12 for `voyner`, and needs `ffmpeg` with libopus. The tool writes `data/audio/<key>-compact.tsv` again, and another ffmpeg gives other bytes than the committed list names. So on a second machine copy `var/audio/compact/` from a machine or a host that has it (on a host it is `/home/ubsite/srv/app/var/audio/compact/`), or make it, review the diff of the two lists and commit it.
+So are Григорий Войнер's, the Russian reading of the translation `urantia-ru` (USGNY), at `/Audio/Urantia/Urantia-USGNY-RUS-Voyner`, 4.5 GB, under `[audio.voyner]`: a master too, in all three places, each copy held to `data/audio/voyner-files.tsv` by SHA-256. Most of its files are sent with an Info frame the database holds, the files themselves untouched, so a recording is served by the app and never straight from its directory.
+
+**The recordings' compact copy, `var/audio/compact/mh/` and `var/audio/compact/voyner/`, is what the site sends, and `deploy.sh` ships it from here.** It is no source: `.venv/bin/python -m tools.audio.compact` makes it from the two masters, 5 minutes for `mh` and 12 for `voyner`, and needs `ffmpeg` with libopus. The tool writes `data/audio/<key>-compact.tsv` again, and another ffmpeg gives other bytes than the committed list names. So on a second machine copy `var/audio/compact/` from a machine or a host that has it (on a host it is `/home/ubsite/srv/app/var/audio/compact/`), or make it, review the diff of the two lists and commit it.
+
+`.venv/bin/python -m tools.audio.check` says whether this machine's recordings and their compact copies are as the lists name them, by name and size. `deploy.sh` runs it before it builds, and stops where they are not.
 
 Then build once, in this order: `make data`, `make embed-fetch`, the whole book's vectors as the next paragraph says, `make check`, `make offline`, `make test`.
 
@@ -76,6 +80,16 @@ clone make test
 clone make offline
 ```
 
+**Nor are the recordings**, as said above. To prove it, run the four targets with no recording on the machine: the masters' directories gone, and `var/audio/` empty. The tests that fetch a recording through the app then say they were skipped, and `python -m tools.audio.check`, run the same way, fails with `audio-absent` and `audio-compact-absent`, as a deploy from such a machine would.
+
+```
+bare() { bwrap --dev-bind / / --tmpfs /Audio/Urantia --tmpfs "$PWD/var/audio" -- "$@"; }
+bare make data
+bare make check
+bare make test
+bare make offline
+```
+
 ### What this machine needs besides
 
 Two programs outside the tree are needed by every build, and so by every deploy:
@@ -89,7 +103,7 @@ The rest are needed only by the tool named:
 |---|---|---|
 | uv | 0.11 | `make venv`, `make lock` |
 | `sqlite3`, `rsync` | 3.46, 3.5 | `./deploy/deploy.sh`; `sqlite3` also for the query in Updating the site, 0 |
-| `bwrap` (bubblewrap) | 0.11 | the two proofs in Setup, once |
+| `bwrap` (bubblewrap) | 0.11 | the three proofs in Setup, once |
 | Google Chrome (`/usr/bin/google-chrome`) | 159 | `make e2e` and every `tools/*_e2e.py` (Playwright, in `.venv`), `make cosmo-snapshot`, `tools/make_icons.py`, `tools/readme_shots.py` |
 | ImageMagick 7 (`magick`) | 7.1 | `tools/make_icons.py` |
 | `cwebp` (libwebp, the package `webp`) | 1.5.0 | `tools/make_art.py`, `tools/readme_shots.py` |
@@ -141,6 +155,7 @@ make align / align-repair   cut it at the paragraph -> data/audio/<key>.tsv (mh.
 make align-spotcheck    hear 300 paragraph starts: is each where the cuts say? (N=1500 for more, LISTS=1 for every list paragraph, REFS="2:5.5" for those alone)
 .venv/bin/python -m tools.audio.manifest mh   a recording directory's list -> data/audio/<key>-files.tsv (only when the recordings have changed; review the diff)
 .venv/bin/python -m tools.audio.compact [key]   the recordings' compact copy, Opus, from the masters -> var/audio/compact/<key>/ and data/audio/<key>-compact.tsv (resumable; 5 min for mh and 12 for voyner)
+.venv/bin/python -m tools.audio.check [key]   this machine's recordings and their compact copies against the lists in data/audio/, by name and size (deploy.sh runs it before it builds; writes nothing)
 
 make tts-venv           ~/Software/ml/venv-tts, for the listening test's candidate voices (Kokoro, torch)
 make tts-bakeoff        the AI-voice listening test -> var/tts/bakeoff/
@@ -318,7 +333,7 @@ On a host the site runs as a user of its own, `ubsite`, which owns what the serv
 
 The script does this, in this order, and stops at the first failure:
 
-1. Builds once, here: `make data`, `make embed`, `make check` and `make offline` again, so a deploy never ships an unchecked database or offline copy. It refuses a database built from uncommitted press files (`python -m build dirty`, unless `--allow-dirty`), and the uncommitted masters under `data/` that step 5 names.
+1. Holds this machine's recordings and their compact copies to the lists in `data/audio/`, by name and size (`python -m tools.audio.check`): the build looks at no recording, and the compact copies are shipped from here. Then builds once, here: `make data`, `make embed`, `make check` and `make offline` again, so a deploy never ships an unchecked database or offline copy. It refuses a database built from uncommitted press files (`python -m build dirty`, unless `--allow-dirty`), and the uncommitted masters under `data/` that step 5 names.
 2. Asks of each host whether it is what the root steps make it: the user, the directories, the unit running as that user in the tree it deploys to. It stops with the block of `deploy/README.md`, The root steps, that is missing.
 3. Copies each host's accounts, the quiz's board among them, to `var/accounts/` here, reads the copy back, and warns where the host has made no nightly copy of its own in the last two days (`deploy/README.md`, Backups).
 4. Then, for each host in turn: where the host answers Search by meaning, stops unless the unit's `MemoryMax` allows 6G. It rsyncs the code to `<host>:/home/ubsite/srv/app.next`, beside the live tree, without `.git`, `.venv`, `var/`, `data/block/`, `docs/` or the Foundation's zips, nor any file git neither tracks nor ignores, such as a draft beside the code or an editor's swap file, nor this machine's plans (`.claude/`). A directory git ignores by the user's own rule is shipped unless the script names it, and so is an empty one, which git does not see (trap 82).
@@ -364,7 +379,7 @@ The EPUB is retired, and its target is gone from the `Makefile`: the last commit
 
 ## Listening
 
-The build turns the recordings into the tables `audio_source`, `audio_file` and `audio_segment`, through `build/audio.py`, from checked-in files in `data/audio/`, the same set for each human reading under its key: `mh` for Merritt Horn's, `voyner` for Григорий Войнер's Russian reading of USGNY. `sources.toml` `[audio.<key>]` says where each reading's files are, how they are named, which translation it reads and between which commits of it its text lies.
+The build turns the recordings into the tables `audio_source`, `audio_file` and `audio_segment`, through `build/audio.py`, from checked-in files in `data/audio/` alone, never a recording itself, the same set for each human reading under its key: `mh` for Merritt Horn's, `voyner` for Григорий Войнер's Russian reading of USGNY. `sources.toml` `[audio.<key>]` says where each reading's files are, how they are named, which translation it reads and between which commits of it its text lies.
 
 | file | what | made by |
 |---|---|---|

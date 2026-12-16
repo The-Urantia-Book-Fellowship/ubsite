@@ -260,8 +260,10 @@ dim  = 1024
 "tokenizer.json"       = "6710678b12670bc442b99edc952c4d996ae309a7020c1fa0096dd245c2faf790"
 
 # The recordings.  Not repositories: no git, no revision.  Each is listed by
-# file in data/audio/ with its size and SHA-256, and the build checks the
-# directory against that list.
+# file in data/audio/ with its size and SHA-256, and the build reads that list
+# alone, never the directory (since 2026-12-16, GitHub issue 12): a machine
+# with no recording builds the same database.  tools/audio/check.py holds a
+# machine's directories to the lists, and deploy.sh runs it before it builds.
 #
 # A human reading says how it is filed: `glob`, its MP3s under `path`, and
 # `name`, the rule by which a file's name says the section it reads, a pattern
@@ -278,10 +280,11 @@ dim  = 1024
 # tools/audio/compact.py into `path`, under var/ and so relative to the
 # project, here and on both hosts, which deploy.sh ships it to; listed with
 # its size and SHA-256 in data/audio/<key>-compact.tsv, which the build
-# checks the directory against.  A browser that can play it is sent it,
-# streamed and kept offline; one that cannot, and a page from before it, the
-# master, as before.  Not a master: made here, and made again from the
-# masters at will, the same rate giving the same bytes for the same ffmpeg.
+# reads, and tools/audio/check.py holds the directory to.  A browser that
+# can play it is sent it, streamed and kept offline; one that cannot, and a
+# page from before it, the master, as before.  Not a master: made here, and
+# made again from the masters at will, the same rate giving the same bytes
+# for the same ffmpeg.
 [audio.mh]
 # Merritt Horn's reading of the whole book: one MP3 per section, 121 hours, as
 # published on the Uversa Press DVD (2006): 128 kbps joint stereo, 44.1 kHz.
