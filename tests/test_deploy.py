@@ -180,6 +180,36 @@ class Deploy(unittest.TestCase):
             "tigran ALL=(ubsite) NOPASSWD: ALL",
         ])
 
+    def test_the_script_a_host_runs_names_the_same_user_tree_port_and_restart(self):
+        """tools/host.py installs a build on the host itself (GitHub issue
+        19).  With no file given it must take the host for what the unit and
+        deploy.sh make it: another tree, and it would switch one the unit does
+        not run, restart the other, and be told that all is well."""
+        from tools import host
+        h = host.load(None)
+        self.assertEqual((str(h.base), str(h.app)), (BASE, DEST))
+        self.assertEqual(said("ubsite.service", "WorkingDirectory"), [str(h.app)])
+        self.assertEqual((said("ubsite.service", "User"), h.unit + ".service"), ([h.user], "ubsite.service"))
+        self.assertIn(f"--port {h.port} ", said("ubsite.service", "ExecStart")[0])
+        self.assertIn(f'PORT="${{UBSITE_PORT:-{h.port}}}"', text("deploy.sh"))
+        self.assertIn(f'RUNAS={h.user} ', text("deploy.sh"))
+        # The restart and a command as the service's user are what the
+        # sudoers drop-in grants without a password, and nothing more.
+        self.assertEqual(h.restarts, ("sudo", "-n", "systemctl", "restart", "ubsite"))
+        self.assertIn("/usr/bin/systemctl restart ubsite,", text("ubsite.sudoers"))
+        self.assertEqual(h.serves, ("sudo", "-n", "-u", "ubsite"))
+        self.assertIn("ALL=(ubsite) NOPASSWD: ALL", text("ubsite.sudoers"))
+        # Search by meaning's memory, as the unit allows it and deploy.sh asks it.
+        self.assertEqual(said("ubsite.service", "MemoryMax"), ["6G"])
+        self.assertEqual(host.NEEDS, 6 * 2 ** 30)
+        self.assertIn(f"EMBED_NEEDS={host.NEEDS} ", text("deploy.sh"))
+        # The model, where the unit's tree has it, and the wait for it to load.
+        self.assertEqual(host.MODEL, "var/embed/bge-m3")
+        self.assertIn("for i in $(seq 1 %d); do" % h.wait, text("deploy.sh"))
+        # The token is never under what the service sees, which is all of the base.
+        self.assertIn(BASE, bound("ubsite.service", "BindReadOnlyPaths"))
+        self.assertNotIn(BASE, str(h.token))
+
     def test_deploy_sh_stops_where_the_unit_runs_another_tree(self):
         """The failure that would say nothing: a unit left at another tree is
         restarted, comes up, and answers /healthz."""

@@ -44,6 +44,9 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+# git, repository, commit and built are tests/test_host.py's too, which
+# imports them from here (trap 98): a change to one is a change to both.
+
 def git(at, *args) -> str:
     return subprocess.run(["git", "-C", str(at), *args], check=True, capture_output=True, text=True,
                           env={**os.environ, **WHO}).stdout.strip()

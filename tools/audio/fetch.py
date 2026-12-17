@@ -19,9 +19,11 @@ each such file and holds it to its SHA-256 too.  A file that is there and is
 not its list's is a failure, and is never written over: what is wrong with a
 machine's recordings is for a person to look at.
 
-Nothing is written into a reading's own directory, where its masters lie:
-those are never written by this project.  How a host comes by them from here
-is the host's script's to say (GitHub issue 19).
+This command writes nothing into a reading's own directory, where its
+masters lie: on the machine the site is made on, those are never written by
+this project.  A host has no masters, only its copy of the recordings, and
+its own script adds there a file it lacks, by fetch() with a place of its
+own (tools/host.py; Tigran, 2026-12-17; GitHub issue 19).
 """
 
 from __future__ import annotations
@@ -41,7 +43,7 @@ def place(into: pathlib.Path, kind: str, key: str, name: str) -> pathlib.Path:
     return into / SETS[kind] / key / name
 
 
-def missing(pack, into: pathlib.Path, verify: bool = False) -> list[str]:
+def missing(pack, into: pathlib.Path, verify: bool = False, place=place) -> list[str]:
     """The files of a pack that are not there.  One that is there and is not
     its list's, by size, or by SHA-256 where that is asked, is Wrong."""
     out = []
@@ -58,13 +60,17 @@ def missing(pack, into: pathlib.Path, verify: bool = False) -> list[str]:
     return out
 
 
-def fetch(store, release: dict, wanted: list, into: pathlib.Path, verify: bool = False, log=print) -> tuple[int, int, int]:
+def fetch(store, release: dict, wanted: list, into: pathlib.Path, verify: bool = False, log=print,
+          place=place) -> tuple[int, int, int]:
     """Bring every file of these packs that is not under `into`: (packs
-    fetched, packs with nothing missing, files written)."""
+    fetched, packs with nothing missing, files written).  `place` says where
+    a file lies, this module's own unless a caller gives another: a host's
+    script does, whose recordings lie where the site reads them
+    (tools/host.py)."""
     on = {a["name"]: a for a in store.assets(release)}
     fetched = kept = written = 0
     for n, pack in enumerate(wanted, 1):
-        want = set(missing(pack, into, verify))
+        want = set(missing(pack, into, verify, place))
         if not want:
             kept += 1
             continue

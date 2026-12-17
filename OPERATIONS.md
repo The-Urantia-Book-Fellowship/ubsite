@@ -179,6 +179,7 @@ make align-spotcheck    hear 300 paragraph starts: is each where the cuts say? (
 .venv/bin/python -m tools.audio.compact [key]   the recordings' compact copy, Opus, from the masters -> var/audio/compact/<key>/ and data/audio/<key>-compact.tsv (resumable; 5 min for mh and 12 for voyner)
 .venv/bin/python -m tools.audio.check [key]   this machine's recordings and their compact copies against the lists in data/audio/, by name and size (deploy.sh runs it before it builds; writes nothing)
 make publish            build afresh, gate and test, and publish the build as a release of ubsite-data (~12 min; refuses a tree or a source that is not a pushed commit: Updating the site, Publishing a build)
+.venv/bin/python -m tools.host check|status|install [NAME]|back   ON A HOST: install a published build there, or put back the one before (Updating the site, Installing a build on a host)
 .venv/bin/python -m tools.builds list|manifest|fetch   the builds published; what lies in var/ as its manifest would say it; a build fetched under --into DIR, each file held to its manifest
 .venv/bin/python -m tools.audio.packs [key]   this machine's recordings against the lists by SHA-256, and the packs they are published in against their own lists (85 s; --write writes those lists)
 .venv/bin/python -m tools.audio.fetch --into DIR [--only master|compact] [key]   the recordings fetched from their release of ubsite-data, each file held to its list; never over a file, never into a reading's own directory
@@ -407,6 +408,31 @@ make publish                                         # about twelve minutes: dat
 ```
 
 **The schema's number** is in the manifest and in `/healthz`, which is ok only on a database of the number the code reads. It names the shape of `ub.db`, its tables and their columns. Adding, removing, renaming or retyping one moves the shape, and `make check` then fails until the number is raised in `build/db.py` and in `ubsite/app.py` and recorded with the new shape in `verify/expectations.toml`, under `[schema]`: the failing line gives the shape to record.
+
+### Installing a build on a host
+
+`python -m tools.host`, run on a host by the user who deploys there, installs a published build with nothing copied from any other machine: the build from the Fellowship's private repository, its code from this public one at the commit the build's manifest names (GitHub issue 19). It is run by hand; no timer runs it yet, and `deploy.sh` goes on working on the same host beside it.
+
+```
+cd /home/ubsite/srv/app
+.venv/bin/python -m tools.host check             # is this a host as the root steps make one, and does its token read the store
+.venv/bin/python -m tools.host status            # what is live, what is kept to switch back to, the latest build published
+.venv/bin/python -m tools.host install           # the latest build; nothing to do where it is live already
+.venv/bin/python -m tools.host install NAME      # that build, an older one too, as its release is named
+.venv/bin/python -m tools.host back              # put back what was live before the last switch
+```
+
+On a host whose tree has no such script yet, or no tree at all, the same from any clone of this repository at a published build's commit, with the system's own `python3`. `deploy/README.md`, A host that installs for itself, has the token it needs, what it keeps on the host and how a snapshot is put back by hand.
+
+What `install` does, stopping at the first thing that is not right:
+
+1. Asks whether the host is what the root steps make it, without root, as `deploy.sh` does.
+2. Lays the build out beside the live tree, under `/home/ubsite/srv/builds/`: the code, each file held to the manifest's SHA-256, a venv of its requirements. A file the host has already is linked and not fetched.
+3. Starts the staged build on a spare port and holds its `/healthz` to the manifest. Holds the host's recordings to the new database by name and size, and fetches one that is missing from the recordings' release. Until here nothing of the live site has been touched, and a build refused leaves everything as it was.
+4. Keeps what is live, in `/home/ubsite/srv/before/`, and switches in `deploy.sh`'s order: the accounts' backup, the offline copy's chunks, the venv, the copy's manifest, the databases, the code, the restart. It then holds `/healthz` to the manifest for three minutes, and asks Search by meaning a question where the host answers it.
+5. Where the switch fails, puts back what was live, restarts, and holds `/healthz` to that.
+
+It exits 0 where the build is live, or there was nothing to do; 1 where it refused or failed and the site is as it was; 2 where the site could not be put back, which a person must look at. A build whose switch failed on a host is not tried there again unless it is named.
 
 ---
 

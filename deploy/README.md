@@ -23,6 +23,9 @@ Two users, then, with different work:
   srv/                       tigran:ubsite 0750   made once by root; all below is tigran's but state/
     app/                     the tree deploy.sh keeps: code, .venv, var/ = what a deploy ships
     app.next/                the staged copy of the code, between deploys too
+    builds/<name>/           a published build staged by tools/host.py: its code, its files, a venv of its own
+    before/                  what was live before tools/host.py last switched: its way back
+    repo.git/                a bare clone of this repository, where tools/host.py takes a build's code from
     python/                  uv's CPython, which the venv's python is a link to
     cache/                   uv's cache
     app/var/state/           ubsite:ubsite 0750   made once by root: all the service writes
@@ -214,6 +217,63 @@ On each host the code goes first to `app.next`, beside the live tree, and is cop
 The database is shipped to `var/ub.db.new` and then `mv`d, so a half-transferred file is never the one being served.
 
 **What `systemctl status ubsite` says**, to any user: the processes, memory now and at its peak against the unit's `MemoryMax`, CPU time, tasks, and the bytes read and written and the bytes in and out over the network (`IOAccounting`, `IPAccounting`). `ps -u ubsite` is the service and nothing else, and `find /home/ubsite -user ubsite` everything it has ever written.
+
+---
+
+## A host that installs for itself
+
+`python -m tools.host` installs a published build on the host it is run on, as tigran, with nothing copied from another machine (GitHub issue 19; `OPERATIONS.md`, Installing a build on a host, tells what it does). It needs no root step beyond blocks A and B: it restarts the unit and runs the accounts' backup by what the sudoers drop-in already grants. `deploy.sh` goes on working on the same host.
+
+**The token.** A build is a release of the Fellowship's private repository `ubsite-data`, and the script reads it with a token that can read that repository and nothing else: on GitHub, a fine-grained personal access token whose resource owner is the Fellowship's organisation, for the one repository `ubsite-data`, with the repository permission Contents, read-only. It is kept in tigran's home and never under `/home/ubsite/srv`, all of which the service sees:
+
+```
+mkdir -p ~/.config/ubsite
+chmod 700 ~/.config/ubsite
+nano ~/.config/ubsite/token
+chmod 600 ~/.config/ubsite/token
+```
+
+The file holds the token and nothing else. The script refuses one that is open to anyone else or lies under the base, and never takes a token from `gh` or from the environment.
+
+**The first time on a host**, from a clone of this repository at the commit of a published build, since the tree `deploy.sh` left has no such script:
+
+```
+git clone https://github.com/The-Urantia-Book-Fellowship/ubsite ~/ubsite-clone
+cd ~/ubsite-clone
+git checkout COMMIT
+python3 -m tools.host check
+python3 -m tools.host install
+```
+
+After that the live tree has the script, and it is run from there: `cd /home/ubsite/srv/app`, then `.venv/bin/python -m tools.host status`, `install`, `back`. A host laid out otherwise says so in a file given as `--config FILE`: `base`, `user`, `unit`, `port`, `token`.
+
+**What it keeps.** `builds/<name>/` for the build that is live, and for one that was refused or failed, until the next good switch; `before/`, what was live before the last switch, the databases and the offline copy's chunks as hard links, which take no room while the live tree has the same files; `repo.git/`. One level of going back: after `back`, or after a switch that failed and was taken back, `before/` is the build that is live.
+
+**Putting a snapshot back by hand.** Where the script says NOT PUT BACK and exits 2, the site may be down, or its tree half of two builds; what was live is whole in `before/`. First the cause, which the script names (a unit that will not start: `systemctl status ubsite`, `journalctl -u ubsite -n 50`). Then:
+
+```
+cd /home/ubsite/srv/app
+.venv/bin/python -m tools.host back
+```
+
+Where the script will not start from a tree that is half of two builds, the same from the snapshot, `cd /home/ubsite/srv/before`, with `/home/ubsite/srv/app/.venv/bin/python`, or from the clone. And with no script at all, as tigran:
+
+```
+cd /home/ubsite/srv
+rsync -a --checksum --delete --exclude var/ --exclude .venv/ --exclude __pycache__/ before/ app/
+cp -l before/var/ub.db app/var/ub.db.new
+mv app/var/ub.db.new app/var/ub.db
+cp -l before/var/bible.db app/var/bible.db.new
+mv app/var/bible.db.new app/var/bible.db
+cp -l before/var/embed.db app/var/embed.db.new
+mv app/var/embed.db.new app/var/embed.db
+cp -l before/var/offline/manifest.json app/var/offline/manifest.json.new
+mv app/var/offline/manifest.json.new app/var/offline/manifest.json
+sudo systemctl restart ubsite
+curl -s http://127.0.0.1:8130/healthz
+```
+
+and, where the two builds' `requirements.txt` differ, `uv pip sync app/requirements.txt` in `app` before the restart, with `UV_PYTHON_INSTALL_DIR` and `UV_CACHE_DIR` as `deploy.sh` sets them.
 
 ---
 

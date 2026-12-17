@@ -92,6 +92,11 @@ WRITERS = re.compile(r"\b(os\.remove|os\.unlink|os\.rename|os\.replace|os\.symli
                      r"|Path\.write_(?:text|bytes)|\.write_text\(|\.write_bytes\(|\.unlink\(|\.symlink_to\("
                      r"|\.touch\(|\.(?:replace|rename)\([^,()]+\))")
 
+# tools/host.py is not among these and is not read here: it runs on a host
+# and writes there, under the host's base, which is no path of this project.
+# tests/test_host.py holds it in the same way, by reading it: every write in
+# one of a few functions, each of which holds its target to the base.
+
 # Paths this project is allowed to write to.
 OWN = ("var/", "export/", "data/", "vendor/", "build/cache/", "tests/fixtures/")
 
