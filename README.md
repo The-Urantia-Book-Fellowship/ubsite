@@ -73,7 +73,7 @@ The product is a database. The LaTeX of the text and of its index is read, verif
 
 ## Building it yourself
 
-All of the site's code is here. A build also reads the repositories of the text and of the index, which are private to The Urantia Book Fellowship, so a clone of this repository alone cannot build the site. With them beside it, [`OPERATIONS.md`](OPERATIONS.md) has every step, from `make venv` to a deploy.
+All of the site's code is here. A build also reads the repositories of the text and of the index, and `ubsite-data`, which holds what a public repository cannot, all three private to The Urantia Book Fellowship, so a clone of this repository alone cannot build the site. With them beside it, [`OPERATIONS.md`](OPERATIONS.md) has every step, from `make venv` to a deploy.
 
 ## Credits and licences
 

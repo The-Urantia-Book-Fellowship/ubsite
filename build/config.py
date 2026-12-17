@@ -106,13 +106,15 @@ def load() -> dict:
 def _zip(key: str, cfg: dict) -> dict:
     """A source that is a release, not a repository: one zip, by its path, its
     SHA-256 and the text id its cover page gives (the Foundation's HTML,
-    build/readers/uf_html.py).  In a repository's shape, the digest standing
-    where a commit does, as sqlite_wasm()'s: the reader checks both against
-    the bytes it reads."""
+    build/readers/uf_html.py).  It lies in the Fellowship's private
+    repository, ubsite-data, cloned beside this one, and is read as a file,
+    not at a commit.  In a repository's shape, the digest standing where a
+    commit does, as sqlite_wasm()'s: the reader checks both against the bytes
+    it reads."""
     path = (ROOT / cfg["zip"]).resolve()
     if not path.is_file():
         raise SystemExit(f"config: source {key!r} not found at {path}\n"
-                         f"        fix the path in sources.toml")
+                         f"        clone ubsite-data beside this repository, or fix the path in sources.toml")
     return {"key": key, "path": path, "tex": None, "rev": "zip", "at": None, "zip": True,
             "sha256": cfg["sha256"], "text_id": cfg["text_id"],
             "commit": cfg["sha256"], "dirty": False, "commit_url": None, "pushed": True,

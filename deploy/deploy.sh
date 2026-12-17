@@ -219,7 +219,7 @@ fi
 # untracked files does not name them either, and the deploys of 2026-12-15 put
 # them on both hosts.
 EXCLUDES=(--exclude '.git/' --exclude '.venv/' --exclude '__pycache__/' --exclude 'var/'
-          --exclude 'export/' --exclude 'data/uf/*.zip' --exclude 'data/art/*.jpeg'
+          --exclude 'export/' --exclude 'data/art/*.jpeg'
           --exclude 'data/block/' --exclude 'docs/' --exclude '.claude/' --exclude '.obsidian/'
           --exclude '.agents/' --exclude '.aws/' --exclude '.codex/')
 NEXT="$DEST.next"
@@ -375,9 +375,10 @@ ship() {
     # Excluded: .venv (per-architecture, the target builds its own), var/ except the
     # database, and everything only the build needs.  So is a file git neither
     # tracks nor ignores, being in no commit: a draft beside the code, an editor's
-    # swap file (INTEGRATION.md, 2026-10-19).  What the build makes is ignored, and goes;
-    # the Foundation's zips in data/uf/, ignored too, do not: a host serves the
-    # database and never holds a source (2026-11-04).
+    # swap file (INTEGRATION.md, 2026-10-19).  What the build makes is ignored, and goes.
+    # A host serves the database and never holds a source: the Foundation's zips,
+    # which lay in this tree until 2026-12-17, ignored and left behind by a rule
+    # here, are in the Fellowship's private repository, outside it.
     #
     # Into $NEXT, beside the live tree, and into it only once everything else is
     # there, the moment before the restart (code_in, below).  Until 2026-11-09 it

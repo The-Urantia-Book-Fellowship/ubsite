@@ -5,7 +5,8 @@ for the Foundation.
     .venv/bin/python -m tools.uf.slips --tsv > var/uf/<name>.tsv
 
 Reads the zip the build reads (sources.toml, `[uf-ru]`), by the build's own
-reader, and writes nothing: the report is printed.  The site shows the release
+reader, and its line of the manifest beside it, for the day and the address
+it was downloaded from, and writes nothing: the report is printed.  The site shows the release
 as the Foundation made it, and what the build reads otherwise on the way to a
 page (build/tr_html.py LATIN_STRESS, build/translation.py PART_SUBSTITUTE and
 PARA_SUBSTITUTE, the slips it shows mended, each an entry of REVIEWED) is
@@ -601,7 +602,7 @@ def main() -> None:
         raise SystemExit(f"slips: {repo['path']} is not the zip sources.toml names: its SHA-256 is {digest}")
     ids, stamps = uf_html.release(data)
     manifest = {}
-    for line in (config.ROOT / "data" / "uf" / "MANIFEST.tsv").read_text(encoding="utf-8").splitlines()[1:]:
+    for line in _io.read_text(repo["path"].parent / "MANIFEST.tsv").splitlines()[1:]:
         f = line.split("\t")
         manifest[f[0]] = f
     row = manifest.get(repo["path"].name)

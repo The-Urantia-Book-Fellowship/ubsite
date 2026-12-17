@@ -16,6 +16,12 @@ Nor the recordings (2026-12-16): the build loads them from their lists in
 data/audio/ and looks at no directory, so that a machine with none of the
 13 GB builds the same database.  Held by loading them here with paths that
 cannot be asked of a disk.
+
+And the last thing a build read that no repository held, the Foundation's
+Russian zip, is in one since 2026-12-17: ubsite-data, the Fellowship's private
+repository, a source like the others (GitHub issue 19; tests/test_uf_manifest.py
+holds its manifest).  So clones of this repository and of those config.load()
+names build the site, which is what issue 12 asked.
 """
 
 import pathlib
@@ -58,6 +64,22 @@ class WhatABuildReads(unittest.TestCase):
         self.assertNotIn("study", repos)
         self.assertNotIn("rsb", repos)
         self.assertEqual(sorted(repos), ["index", "press", "ud", "uf-ru", "urantia-ru"])
+
+    def test_a_release_is_read_from_a_repository_beside_this_one(self):
+        """A zip config.load() gives lies outside this project, in a clone
+        beside it, as the repositories do, and nothing of the build or of
+        the tools names the directory of this one the Foundation's lay in."""
+        zips = {k: r for k, r in config.load().items() if r.get("zip")}
+        self.assertEqual(sorted(zips), ["uf-ru"])
+        for key, repo in zips.items():
+            with self.subTest(key):
+                self.assertFalse(repo["path"].is_relative_to(ROOT), f"{key}: {repo['path']} is inside this repository")
+                self.assertEqual(repo["path"].parent.parent.parent, ROOT.parent,
+                                 f"{key}: {repo['path']} is not in a repository beside this one")
+        for rel, src in sources("build", "ubsite", "offline", "tools"):
+            with self.subTest(rel):
+                self.assertNotRegex(src, r"""data/uf\b|['"]data['"]\s*/\s*['"]uf['"]""",
+                                    f"{rel} names data/uf, where no release lies")
 
     def test_the_study_edition_is_pinned(self):
         """To a commit, in full: the tools read the same text whatever is

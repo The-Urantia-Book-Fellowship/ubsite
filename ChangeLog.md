@@ -323,6 +323,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### For developers
 
+- The Urantia Foundation's releases are read from the Fellowship's private repository `ubsite-data`, cloned beside the other sources (GitHub issues 12 and 19): each zip lies there under `uf/` with its line in `uf/MANIFEST.tsv`, `sources.toml` `[uf-ru]` names it by its path, SHA-256 and text id as before, and `data/uf/` is gone from this repository. It was the last thing a build read that no repository held, so clones of this repository and of those `sources.toml` names for a build now build the site and pass its gates.
 - A recording the database lists and the machine has not is answered 404, where a file sent as it lies, and a compact copy, raised a 500: a machine that built the site with no recordings serves it, and a ▶ there finds nothing.
 - A build no longer needs the recordings on the machine (GitHub issue 12): `make data` reads their lists in `data/audio/` and looks at no directory, so a clone without the 13 GB of them builds the same database and passes `make check`, `make test` and `make offline`. What the build did on every run, holding a machine's directories to the lists by name and size, is `python -m tools.audio.check`, which `deploy.sh` runs before it builds.
 - `deploy.sh` no longer ships `.agents/`, `.aws/` and `.codex/`, which Codex's sandbox lays empty at the top of the tree it works in: git sees no empty directory, so the list of untracked files did not keep them off a host (trap 82).

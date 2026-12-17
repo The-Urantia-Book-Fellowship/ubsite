@@ -153,17 +153,17 @@ class NoWrites(unittest.TestCase):
             self.assertTrue(str(here).startswith(str(ROOT.resolve()) + "/"),
                             f"{rel} writes outside the project: {here}")
 
-    def test_no_writer_targets_the_foundation_s_releases(self):
-        """data/uf/ holds the Foundation's zips, a master like the repos though
-        it lies inside the project (sources.toml): no allowlisted writer may
-        target it, nor data/ whole."""
+    def test_no_writer_targets_data_whole(self):
+        """data/ holds masters beside what a tool writes, Block's charts and the
+        home page's pictures: an allowlisted writer names the file or the
+        directory it writes there, never data/ whole.  The Foundation's zips
+        lay there too until 2026-12-17, and are outside the project now, in
+        ubsite-data, where test_allowed_targets_are_ours lets no writer go."""
         for rel, target in ALLOWED.items():
             if target is None:
                 continue
             here = (ROOT / target).resolve()
             self.assertNotEqual(here, (ROOT / "data").resolve(), f"{rel} writes into data/ whole")
-            self.assertFalse(str(here).startswith(str((ROOT / "data" / "uf").resolve())),
-                             f"{rel} writes into data/uf/: {target}")
 
     def test_offline_writes_only_var(self):
         """The offline copy is written by pack.py alone, into var/offline/, which
@@ -232,14 +232,14 @@ class NoWrites(unittest.TestCase):
             # The recordings are masters too: Merritt Horn's reading, and
             # Григорий Войнер's.
             # And the translations: ud's name is too short to search for alone;
-            # the Foundation's zips are inside the project, in data/uf/.
+            # the Foundation's zips are in ubsite-data, beside the others.
             # Block's charts and the works beside them are inside the project
             # too since 2026-12-09, data/block/, and one tool writes there, the
             # committed map of the library (ALLOWED); tests/test_block.py holds
             # that nothing names the directory they were in.
             for bad in ("urantia-uversa-press-claude", "../index",
                         "urantia-study-edition", "Urantia-MH-Audio", "RUS-Voyner",
-                        "../ud", "urantia-ru", "data/uf", "UniverseGenealogy", "russian-synodal-bible"):
+                        "../ud", "urantia-ru", "ubsite-data", "UniverseGenealogy", "russian-synodal-bible"):
                 for m in [*WRITE_OPEN.finditer(src), *WRITERS.finditer(src)]:
                     seg = src[max(0, m.start() - 200):m.end() + 200]
                     self.assertNotIn(bad, seg,

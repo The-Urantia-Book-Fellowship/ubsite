@@ -49,13 +49,12 @@ ELSEWHERE = {
 # Masters this repository's own .gitignore keeps out of it: each with the
 # tracked file that lists it by name.
 MASTERS = {
-    "data/uf/uf-rus-001-1997-1.5-html.zip": "data/uf/MANIFEST.tsv",
     "data/art/partI.jpeg": "data/art/MANIFEST.tsv",
     "data/block/originals/LIBRARY.tsv": "data/block/README.md",
 }
 # What may stand before `make` on a command's line: the shell functions
-# OPERATIONS.md defines for its two proofs.
-WRAPPERS = ("hide", "clone")
+# OPERATIONS.md defines for its proofs.
+WRAPPERS = ("hide", "clone", "bare", "alone")
 # The packages a `python -m` of the documents runs from this tree.
 PACKAGES = ("tools", "ubsite", "build", "offline")
 # Files the code reads where there is one, and there is none yet.

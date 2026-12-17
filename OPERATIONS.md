@@ -24,7 +24,7 @@ The sources must be at the paths `sources.toml` gives, relative to this director
 | `index` | `../index` | **at HEAD**, never the working tree |
 | `ud` | `../ud` | at HEAD |
 | `urantia-ru` | `../urantia-ru` | at HEAD |
-| `uf-ru` | `data/uf/uf-rus-001-1997-1.5-html.zip` | the zip, held to its SHA-256. Git ignores it, so a fresh clone must fetch it again: `data/uf/README.md` and `data/uf/MANIFEST.tsv` say from where |
+| `uf-ru` | `../ubsite-data/uf/uf-rus-001-1997-1.5-html.zip` | the zip, as a file, held to its SHA-256: clone the Fellowship's private repository `ubsite-data` beside the others; its README says what it holds |
 
 **The press's directory may be called anything.** A clone under another name, such as the repository's own, `urantia-uversa-press`, needs one line changed, the `path` of `[press]` in `sources.toml`, and nothing else. The index's `build_srt.py` names the press's directory in a constant of its own, and `build/oracle.py` links the press into the oracle's sandbox under that name, wherever the press is.
 
@@ -88,6 +88,28 @@ bare make data
 bare make check
 bare make test
 bare make offline
+```
+
+**Clones are enough** (GitHub issue 12). A clone of this repository, with clones of the five the table above names beside it, builds the site and passes its gates: no build, gate or test reads a file that no repository holds. To prove the whole of it at once, clone the six into an empty directory, the press under the name `sources.toml` gives it, and run the setup there from `make venv` on, with the recordings and the directory the working checkouts are in, here `~/bible`, each an empty directory to it. `make test` then says which tests it skipped: those that want a recording, a chart or a work of Matthew Block's, the full record of the library's map, or the visit counter's place database (`make geoip`). The database comes out the working checkout's, table for table, but for the time it was built and the path of the press's clone, which the table `edition` records.
+
+```
+mkdir ~/fresh
+cd ~/fresh
+git clone git@github.com:The-Urantia-Book-Fellowship/ubsite.git
+git clone git@github.com:The-Urantia-Book-Fellowship/urantia-uversa-press.git urantia-uversa-press-claude
+git clone git@github.com:The-Urantia-Book-Fellowship/index.git
+git clone git@github.com:The-Urantia-Book-Fellowship/ubsite-data.git
+git clone git@github.com:tigran123/ud.git
+git clone git@github.com:tigran123/urantia-ru.git
+cd ubsite
+alone() { bwrap --dev-bind / / --tmpfs /Audio/Urantia --tmpfs "$(realpath ~/bible)" -- "$@"; }
+alone make venv
+alone make data
+alone make embed-fetch
+alone make embed GPU=1
+alone make check
+alone make offline
+alone make test
 ```
 
 ### What this machine needs besides

@@ -231,13 +231,16 @@ class Deploy(unittest.TestCase):
 
     def test_what_the_repository_ignores_in_data_is_not_shipped(self):
         """rsync sends what git ignores, and the list of untracked files names
-        none of it: the Foundation's zips, the home page's masters, and
-        data/block/, where the charts and the works lie beside the lists
-        (tests/test_block.py)."""
+        none of it: the home page's masters, and data/block/, where the
+        charts and the works lie beside the lists (tests/test_block.py).  The
+        Foundation's zips were a third until 2026-12-17: they are outside the
+        tree now, in ubsite-data, and the two rules went together."""
         sh = text("deploy.sh")
         excludes = sh[sh.index("EXCLUDES=("):sh.index('NEXT="$DEST.next"')]
-        for rule in ("data/uf/*.zip", "data/art/*.jpeg", "data/block/"):
+        for rule in ("data/art/*.jpeg", "data/block/"):
             self.assertIn(f"--exclude '{rule}'", excludes)
+        self.assertNotIn("data/uf", excludes)
+        self.assertNotIn("data/uf", (ROOT / ".gitignore").read_text(encoding="utf-8"))
 
     def test_the_readme_gives_root_the_same_user_and_tree(self):
         readme = text("README.md")
