@@ -17,7 +17,7 @@ NV      := $(ML)/venv-align/lib/python3.12/site-packages/nvidia
 CUDA    := CUDA_DEVICE_ORDER=PCI_BUS_ID HF_HOME=$(ML)/hf \
            LD_LIBRARY_PATH=$(NV)/cublas/lib:$(NV)/cudnn/lib
 
-.PHONY: align-venv align-transcribe align-repair align align-spotcheck embed-venv embed-fetch embed tts-venv tts-bakeoff tts-bakeoff-higgs3 tts tts-assemble tts-hear all venv lock sources vendor-check vendor-sync srt-snapshot cosmo-snapshot bible data check offline e2e test paranoid serve serve-bg stop accounts-prune ports geoip clean help
+.PHONY: align-venv align-transcribe align-repair align align-spotcheck embed-venv embed-fetch embed tts-venv tts-bakeoff tts-bakeoff-higgs3 tts tts-assemble tts-hear all venv lock sources vendor-check vendor-sync srt-snapshot cosmo-snapshot bible data check offline e2e test publish paranoid serve serve-bg stop accounts-prune ports geoip clean help
 
 help:
 	@sed -n 's/^## //p' Makefile
@@ -163,6 +163,13 @@ e2e: offline
 test:
 	@# UB_VISITS=off: pages rendered by the tests are not visits.  test_visits turns it on.
 	@UB_VISITS=off $(PY) -m pytest -q tests 2>/dev/null || UB_VISITS=off $(PY) -m unittest discover -s tests -q
+
+## publish       build afresh, gate and test, and publish the build as a release of ubsite-data (~12 min)
+# What a host is to install for itself (GitHub issue 19): the databases, the
+# offline copy and a manifest, as tools/builds.py's head tells.  It refuses a
+# tree that is not a pushed commit, and sources that are not on their remotes.
+publish:
+	@$(PY) -m tools.builds publish
 
 ## paranoid      prove the source trees were not modified by a build
 paranoid:

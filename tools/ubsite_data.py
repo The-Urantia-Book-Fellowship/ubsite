@@ -4,7 +4,8 @@ GitHub's REST API.
 What this public repository cannot hold is kept there (sources.toml,
 `[ubsite-data]`): the Foundation's zips in its tree, read by the build from a
 clone, and, as its releases, what is too large for a tree, the recordings
-first (tools/audio/publish.py, tools/audio/fetch.py).  A release there is a
+first (tools/audio/publish.py, tools/audio/fetch.py) and then each build of
+the site (tools/builds.py).  A release there is a
 shelf of files beside the repository, and once published it is locked: the
 repository's Release immutability is on, so GitHub refuses any change to a
 published release's files or its tag (GitHub issue 19).
@@ -156,10 +157,24 @@ class Store:
         except Refused as e:
             if e.status != 404:
                 raise
-        found = [r for r in self._pages("/releases") if r["tag_name"] == tag]
+        found = [r for r in self.releases() if r["tag_name"] == tag]
         if len(found) > 1:
             raise SystemExit(f"ubsite_data: {len(found)} releases are named {tag!r} in {self.repo}")
         return found[0] if found else None
+
+    def releases(self) -> list[dict]:
+        """Every release, a draft among them where the token may write."""
+        return self._pages("/releases")
+
+    def latest(self) -> dict | None:
+        """The release published as the latest, or None: a build, since
+        nothing else is published so (tools/builds.py)."""
+        try:
+            return self._json("GET", "/releases/latest")
+        except Refused as e:
+            if e.status == 404:
+                return None
+            raise
 
     def draft(self, tag: str, title: str, notes: str, target: str) -> dict:
         return self._json("POST", "/releases", {"tag_name": tag, "target_commitish": target, "name": title,

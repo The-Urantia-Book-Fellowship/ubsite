@@ -42,6 +42,11 @@ from starlette.exceptions import HTTPException  # noqa: E402
 from ubsite import account, api, bible, board, l10n, meaning, peer, queries, settings, stats, visits  # noqa: E402
 
 DB = ROOT / "var" / "ub.db"
+# The shape of ub.db this code reads, by its number (build/db.py
+# SCHEMA_VERSION, which the build writes into the database; the app imports
+# nothing of the build, so the number is said twice and tests/test_schema.py
+# holds the two together).  /healthz is not ok on a database of another.
+SCHEMA = 3
 STATIC = ROOT / "ubsite" / "static"
 # The offline copy (offline/, `make offline`): its manifest and its chunks.
 OFFLINE = ROOT / "var" / "offline"
@@ -1265,15 +1270,21 @@ def healthz():
     Touches the database rather than just returning 200, so a deploy that ships
     a missing or truncated ub.db fails at the push instead of at a reader.  The
     source commits say which text and index the site carries, so whether it is
-    behind is one comparison with `git rev-parse HEAD` in each repo.
+    behind is one comparison with `git rev-parse HEAD` in each repo.  And the
+    database must be of the shape this code reads: a host that installs a
+    build for itself switches back on any other answer (GitHub issue 19).
     """
     try:
         con = db()
         n = con.execute("SELECT value FROM stat WHERE key='paragraphs'").fetchone()
         built = con.execute("SELECT built_at FROM build").fetchone()
         tv = con.execute("SELECT value FROM stat WHERE key='text_version'").fetchone()
-        return {"ok": bool(n and n[0] == 14586), "paragraphs": n[0] if n else 0,
+        shape = con.execute("SELECT schema_version FROM build").fetchone()
+        return {"ok": bool(n and n[0] == 14586 and shape and shape[0] == SCHEMA), "paragraphs": n[0] if n else 0,
                 "built_at": built[0] if built else None,
+                # The number of the database's shape: ok only where it is the
+                # one this code reads (SCHEMA).
+                "schema": shape[0] if shape else None,
                 "text_version": tv[0] if tv else None,
                 # Search by meaning: true, answering; false, this host has the
                 # model and has not loaded it, yet or at all; null, it has none.

@@ -266,8 +266,8 @@ def main(argv: list[str]) -> int:
                   f" -- data/text/ is appended to if the build passes; commit it")
         else:
             print(f"  unchanged at version {text_version}")
-        con.execute("INSERT INTO build VALUES (1, ?, 3, 0)",
-                    (time.strftime("%Y-%m-%dT%H:%M:%S"),))
+        con.execute("INSERT INTO build VALUES (1, ?, ?, 0)",
+                    (time.strftime("%Y-%m-%dT%H:%M:%S"), db.SCHEMA_VERSION))
         # The commits this database was read from: /healthz shows them, so the
         # live site can say which index it carries (the footer did too, with a
         # link to each, until 2026-10-18).  Only the repos the build reads.

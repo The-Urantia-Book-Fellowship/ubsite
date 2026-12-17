@@ -1,6 +1,18 @@
 # Every number this build asserts, with where and when it was measured.
 # Numbers live here, never in code, so a change is a reviewed diff.
 
+# The shape of var/ub.db and its number (build/db.py SCHEMA_VERSION, shape();
+# build/checks/check_db.py; tests/test_schema.py holds the pair to the last
+# commit's).  `shape` is the SHA-256 of its tables and their columns: 75
+# tables, five of them search tables, 491 columns.  When a table or a column
+# is added, removed, renamed or retyped the shape moves, and `version` is
+# raised with it, here, in build/db.py and in ubsite/app.py.
+[schema]
+source_commit = "ubsite 9a990d0"
+measured_on   = "2026-12-17"
+version       = 3
+shape         = "e29152e4e963d0e33e8904bd0ac4bd51e94c4b60cb9a04875dbd854de0c49253"
+
 [press]
 source_commit = "5222a215"
 measured_on   = "2026-09-21"

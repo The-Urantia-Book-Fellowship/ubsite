@@ -58,7 +58,7 @@ def dirty_files(path: pathlib.Path, tex: str) -> list[str]:
 
 
 def load() -> dict:
-    """Return {key: {path, tex, rev, at, commit, dirty, commit_url, pushed, subject, date}}.
+    """Return {key: {path, written, tex, rev, at, commit, dirty, commit_url, pushed, subject, date}}.
 
     ``at`` is what the readers read: 'worktree', or the commit ``rev`` resolved
     to, resolved here ONCE.  The index session can commit while a build runs;
@@ -88,6 +88,7 @@ def load() -> dict:
         repos[key] = {
             "key": key,
             "path": path,
+            "written": cfg["path"],                 # as sources.toml writes it: what a database may say of where it was read
             "tex": path / tex,
             "rev": rev,
             "at": "worktree" if rev == "worktree" else commit,

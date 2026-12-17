@@ -328,8 +328,32 @@ INVARIANTS = [
 ]
 
 
+def _schema(con) -> int:
+    """The database's number for its shape, and the shape itself, against
+    verify/expectations.toml [schema] and the number the build writes
+    (build/db.py SCHEMA_VERSION, shape()).  A shape that has moved fails
+    until the number is raised and the two are recorded."""
+    import pathlib
+    import tomllib
+
+    from .. import db
+    with open(pathlib.Path(__file__).resolve().parent.parent.parent / "verify" / "expectations.toml", "rb") as fh:
+        exp = tomllib.load(fh)["schema"]
+    (version,) = con.execute("SELECT schema_version FROM build").fetchone()
+    shape = db.shape(con)
+    wrong = []
+    if not version == exp["version"] == db.SCHEMA_VERSION:
+        wrong.append(f"the database says {version}, build/db.py {db.SCHEMA_VERSION}, the expectations {exp['version']}")
+    if shape != exp["shape"]:
+        wrong.append(f"its shape is {shape}, not the one recorded: raise SCHEMA_VERSION (build/db.py) and SCHEMA"
+                     " (ubsite/app.py), and record both in verify/expectations.toml [schema]")
+    print(f"schema: version {version}, {len(db.described(con))} tables of shape {shape[:16]}"
+          + ("" if not wrong else "   FAIL: " + "; ".join(wrong)))
+    return 1 if wrong else 0
+
+
 def run(con) -> int:
-    bad = 0
+    bad = _schema(con)
     from ..render import strip_tags
     n = off = 0
     for text, h in con.execute("SELECT text, html FROM paragraph"):

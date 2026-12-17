@@ -9,26 +9,22 @@ can say; that nothing is taken from a pack that is not its line's and its
 list's; and the journey itself, against a stand-in for GitHub's API on this
 machine, since the real one is met once, when a release is made.
 
-The stand-in keeps a release's files in memory and answers the few calls
-tools/ubsite_data.py makes, as GitHub's documentation has them: a draft is
-found by listing and by no tag, a file's bytes are at another address, which
-refuses a request that brings the token, and a published release is locked
-where the repository says so.
+The stand-in is tests/fake_github.py, which tests/test_builds.py uses too: it
+keeps a release's files in memory and answers the few calls
+tools/ubsite_data.py makes, as GitHub's documentation has them.
 """
 
 import contextlib
 import hashlib
-import http.server
 import io
-import json
 import pathlib
 import sys
 import tarfile
 import tempfile
-import threading
 import unittest
-import urllib.parse
 from unittest import mock
+
+from fake_github import REPO, Fake
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -36,9 +32,6 @@ sys.path.insert(0, str(ROOT))
 from build import audio, config, problems  # noqa: E402
 from tools import ubsite_data  # noqa: E402
 from tools.audio import fetch, packs, publish  # noqa: E402
-
-REPO = "someone/store"
-
 
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
@@ -252,131 +245,6 @@ class TheList(Made):
                 with self.assertRaises(packs.Wrong) as e:
                     packs.listed("t")
                 self.assertEqual(e.exception.code, code)
-
-
-class Fake:
-    """GitHub's releases, as far as tools/ubsite_data.py asks of them."""
-
-    def __init__(self):
-        self.releases, self.assets, self.n = {}, {}, 0
-        self.locked = True                  # the repository's Release immutability
-        self.hash = sha                     # what a file sent is hashed as
-        self.script = []                    # (method, part of the path, what to do), each used once
-        self.seen = []                      # (method, path, with the token)
-        fake = self
-
-        class Handler(http.server.BaseHTTPRequestHandler):
-            def log_message(self, *a):
-                pass
-
-            def answer(self, status, payload=None, headers=None, raw=None):
-                body = raw if raw is not None else (b"" if payload is None else json.dumps(payload).encode())
-                self.send_response(status)
-                for k, v in (headers or {}).items():
-                    self.send_header(k, v)
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            def handle_one(self, method):
-                u = urllib.parse.urlsplit(self.path)
-                body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
-                fake.seen.append((method, u.path, "Authorization" in self.headers))
-                for i, (m, part, act) in enumerate(fake.script):
-                    if m == method and part in self.path:
-                        del fake.script[i]
-                        return act(self, u, body)
-                return fake.route(self, method, u, body)
-
-            def do_GET(self):
-                self.handle_one("GET")
-
-            def do_POST(self):
-                self.handle_one("POST")
-
-            def do_PATCH(self):
-                self.handle_one("PATCH")
-
-            def do_DELETE(self):
-                self.handle_one("DELETE")
-
-        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-        self.base = f"http://127.0.0.1:{self.server.server_address[1]}"
-        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
-
-    def close(self):
-        self.server.shutdown()
-        self.server.server_close()
-
-    def new(self) -> int:
-        self.n += 1
-        return self.n
-
-    def shown(self, a):
-        return {k: v for k, v in a.items() if k not in ("data", "release")}
-
-    def add(self, release, name, data, state="uploaded"):
-        a = {"id": self.new(), "release": release["id"], "name": name, "state": state, "size": len(data),
-             "digest": f"sha256:{self.hash(data)}", "data": data}
-        self.assets[a["id"]] = a
-        return a
-
-    def route(self, h, method, u, body):
-        q = dict(urllib.parse.parse_qsl(u.query))
-        parts = u.path.strip("/").split("/")
-        if parts[0] == "blob":
-            if "Authorization" in h.headers:
-                return h.answer(400, raw=b"a signed address refuses a token")
-            return h.answer(200, raw=self.assets[int(parts[1])]["data"])
-        up = parts[0] == "up"
-        parts = parts[1:] if up else parts
-        if parts[:3] != ["repos", *REPO.split("/")] or "Authorization" not in h.headers:
-            return h.answer(404, {"message": "Not Found"})
-        rest = parts[3:]
-        page = lambda rows: rows[(int(q.get("page", 1)) - 1) * int(q["per_page"]):][:int(q["per_page"])]  # noqa: E731
-        if rest == ["immutable-releases"]:
-            return h.answer(200, {"enabled": self.locked, "enforced_by_owner": False})
-        if rest == ["releases"] and method == "GET":
-            return h.answer(200, page(list(self.releases.values())))
-        if rest == ["releases"] and method == "POST":
-            want = json.loads(body)
-            r = {"id": self.new(), "tag_name": want["tag_name"], "name": want["name"], "body": want["body"],
-                 "draft": want["draft"], "immutable": False, "html_url": f"{self.base}/r"}
-            self.releases[r["id"]] = r
-            return h.answer(201, r)
-        if rest[:2] == ["releases", "tags"]:
-            found = [r for r in self.releases.values() if r["tag_name"] == rest[2] and not r["draft"]]
-            return h.answer(200, found[0]) if found else h.answer(404, {"message": "Not Found"})
-        if rest[:2] == ["releases", "assets"]:
-            a = self.assets.get(int(rest[2]))
-            if a is None:
-                return h.answer(404, {"message": "Not Found"})
-            if method == "DELETE":
-                if self.releases[a["release"]]["immutable"]:
-                    return h.answer(422, {"message": "Cannot delete assets from an immutable release"})
-                del self.assets[a["id"]]
-                return h.answer(204)
-            return h.answer(302, headers={"Location": f"{self.base}/blob/{a['id']}"})
-        r = self.releases.get(int(rest[1]))
-        if r is None:
-            return h.answer(404, {"message": "Not Found"})
-        if rest[2:] == ["assets"] and method == "GET":
-            return h.answer(200, page([self.shown(a) for a in self.assets.values() if a["release"] == r["id"]]))
-        if rest[2:] == ["assets"] and method == "POST" and up:
-            if r["immutable"]:
-                return h.answer(422, {"message": "Cannot upload assets to an immutable release"})
-            if any(a["release"] == r["id"] and a["name"] == q["name"] for a in self.assets.values()):
-                return h.answer(422, {"message": "Validation Failed", "errors": [{"code": "already_exists"}]})
-            return h.answer(201, self.shown(self.add(r, q["name"], body)))
-        if len(rest) == 2 and method == "PATCH":
-            want = json.loads(body)
-            if want.get("draft") is False and r["draft"]:
-                r["draft"], r["immutable"] = False, self.locked
-            return h.answer(200, r)
-        if len(rest) == 2 and method == "DELETE":
-            del self.releases[r["id"]]
-            return h.answer(204)
-        return h.answer(404, {"message": "Not Found"})
 
 
 class Journey(Made):

@@ -42,8 +42,12 @@ def load_text(con, papers, parts, repo, hyphenator, report) -> dict:
                      for n, lo, hi in PARTS if n in parts])
     con.execute("INSERT INTO edition (id, code, title, variety, source_repo,"
                 " source_commit, source_dirty) VALUES (1,'press',?,?,?,?,?)",
+                # The repository as the config's file writes its path, never as this
+                # machine resolves it: until 2026-12-17 a database carried the
+                # builder's own directory, and two machines' builds of the same
+                # commits differed by it (GitHub issue 19).  Nothing reads it.
                 ("The Urantia Book -- Uversa Press", "authoritative",
-                 str(repo["path"]), repo["commit"], int(repo["dirty"])))
+                 repo.get("written") or str(repo["path"]), repo["commit"], int(repo["dirty"])))
 
     pid = sid = qid = spid = fid = 0
     para_key = {}

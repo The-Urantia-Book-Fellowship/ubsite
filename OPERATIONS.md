@@ -178,6 +178,8 @@ make align-spotcheck    hear 300 paragraph starts: is each where the cuts say? (
 .venv/bin/python -m tools.audio.manifest mh   a recording directory's list -> data/audio/<key>-files.tsv (only when the recordings have changed; review the diff)
 .venv/bin/python -m tools.audio.compact [key]   the recordings' compact copy, Opus, from the masters -> var/audio/compact/<key>/ and data/audio/<key>-compact.tsv (resumable; 5 min for mh and 12 for voyner)
 .venv/bin/python -m tools.audio.check [key]   this machine's recordings and their compact copies against the lists in data/audio/, by name and size (deploy.sh runs it before it builds; writes nothing)
+make publish            build afresh, gate and test, and publish the build as a release of ubsite-data (~12 min; refuses a tree or a source that is not a pushed commit: Updating the site, Publishing a build)
+.venv/bin/python -m tools.builds list|manifest|fetch   the builds published; what lies in var/ as its manifest would say it; a build fetched under --into DIR, each file held to its manifest
 .venv/bin/python -m tools.audio.packs [key]   this machine's recordings against the lists by SHA-256, and the packs they are published in against their own lists (85 s; --write writes those lists)
 .venv/bin/python -m tools.audio.fetch --into DIR [--only master|compact] [key]   the recordings fetched from their release of ubsite-data, each file held to its list; never over a file, never into a reading's own directory
 .venv/bin/python -m tools.audio.publish draft|upload|verify|publish   a release of recordings, made once: the draft, the packs sent, the draft held to the lists, published for good (Listening, The recordings' release)
@@ -380,6 +382,31 @@ curl -s https://ubsite.ddns.net/2:5.12 | grep -c 'loses sight of love'
 ```
 
 Then look at the page in a browser.
+
+### Publishing a build
+
+`make publish` builds afresh and publishes the build as a release of the Fellowship's private repository `ubsite-data`, which a host is to install for itself (GitHub issue 19). Until the hosts do, it stands beside a deploy and not in place of one: `deploy.sh` goes on shipping a build of its own.
+
+A build is published whole and is locked from then on: `ub.db`, `bible.db`, `embed.db`, `offline.tar` (the offline copy's chunks and their manifest) and `manifest.json`, under a name made of the time its database was built, such as `build-20261217T115239`. The manifest says what the build is: this repository's commit, each source's, the schema's number, the text's version, the counts, and each file's size and SHA-256. The code is not in the release, since the manifest names its commit.
+
+It refuses a build that nobody else could make again, before it builds and again on what was built:
+
+- a tracked file that is not as committed, or a file not tracked in a directory the tree has files in (a draft at the top level is let be);
+- a commit that is not on `origin/main`;
+- passages not yet ruled;
+- a source read from uncommitted files, or a source's commit that is not on its remote, as far as this machine's last fetch or push there knows: push the press and the index first;
+- the Foundation's zip, where `ubsite-data` has not committed and pushed it.
+
+A build that appends a text version to `data/text/` is made and not published: commit the version and run it again. Stopped while sending, it takes its draft up again. A name once published is never published again.
+
+```
+make publish                                         # about twelve minutes: data, embed, check, offline, test, then the release
+.venv/bin/python -m tools.builds list                # the builds published, the newest first
+.venv/bin/python -m tools.builds manifest            # what lies in var/ now, as its manifest would say it
+.venv/bin/python -m tools.builds fetch --into DIR    # the latest build under DIR as it lies in a checkout, each file held to its manifest
+```
+
+**The schema's number** is in the manifest and in `/healthz`, which is ok only on a database of the number the code reads. It names the shape of `ub.db`, its tables and their columns. Adding, removing, renaming or retyping one moves the shape, and `make check` then fails until the number is raised in `build/db.py` and in `ubsite/app.py` and recorded with the new shape in `verify/expectations.toml`, under `[schema]`: the failing line gives the shape to record.
 
 ---
 
