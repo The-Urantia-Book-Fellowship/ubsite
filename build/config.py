@@ -69,8 +69,8 @@ def load() -> dict:
 
     repos = {}
     for key, cfg in raw.items():
-        if key in ("study", "audio", "srt", "texlive", "sqlite_wasm", "sbl_greek", "sbl_hebrew", "block", "cosmology", "kjv_witness", "kjv_1769", "rsb", "rsb_vrs", "embed"):
-            continue                                # not repositories the build reads: see study(), which tools/study/ and tools/kjv/ read, audio(), srt(), texlive(), sqlite_wasm(), sbl(), block(), cosmology(); kjv_witness and kjv_1769 tools/kjv/'s, rsb and rsb_vrs tools/rsb/'s, embed tools/embed/'s
+        if key in ("study", "audio", "srt", "texlive", "sqlite_wasm", "sbl_greek", "sbl_hebrew", "block", "cosmology", "kjv_witness", "kjv_1769", "rsb", "rsb_vrs", "embed", "ubsite-data"):
+            continue                                # not repositories the build reads: see study(), which tools/study/ and tools/kjv/ read, audio(), srt(), texlive(), sqlite_wasm(), sbl(), block(), cosmology(); kjv_witness and kjv_1769 tools/kjv/'s, rsb and rsb_vrs tools/rsb/'s, embed tools/embed/'s, ubsite-data store()'s, whose releases the tools and a host ask GitHub for
         if "zip" in cfg:
             repos[key] = _zip(key, cfg)
             continue
@@ -145,6 +145,9 @@ def audio() -> dict:
     `compact`, where the site sends a compact copy of it: {kbps, root, path},
     `root` as written, under var/, which the database records and the app
     resolves against its own tree, as the AI voice's; None where there is none.
+    `release`, where its files are published: the name of the release of
+    store()'s repository that holds them, a paper's files to a pack
+    (tools/audio/packs.py); None where they are not.  No build reads it.
     """
     with open(ROOT / "sources.toml", "rb") as fh:
         raw = tomllib.load(fh).get("audio", {})
@@ -159,7 +162,7 @@ def audio() -> dict:
                     "translation": cfg.get("translation"),
                     "edition": tuple([e] if isinstance(e := cfg.get("edition", []), str) else e),
                     "glob": cfg.get("glob", "paper*/*.mp3"), "name": cfg.get("name"),
-                    "compact": _compact(cfg.get("compact"))}
+                    "compact": _compact(cfg.get("compact")), "release": cfg.get("release")}
     return out
 
 
@@ -172,6 +175,17 @@ def _compact(cfg) -> dict | None:
     if pathlib.Path(cfg["path"]).is_absolute() or not str(path).startswith(str(ROOT.resolve()) + "/"):
         raise SystemExit(f"sources.toml: a compact copy is made inside the project, not at {cfg['path']}")
     return {"kbps": int(cfg["kbps"]), "root": cfg["path"], "path": path}
+
+
+def store() -> dict:
+    """Return {repo} for ubsite-data, the Fellowship's private repository of
+    what this public one cannot hold: its name on GitHub, where its releases
+    are asked for (tools/ubsite_data.py).  The build reads none of them, and
+    reads the repository's tree only as a clone beside this one, by the paths
+    the sources give (_zip)."""
+    with open(ROOT / "sources.toml", "rb") as fh:
+        cfg = tomllib.load(fh)["ubsite-data"]
+    return {"repo": cfg["repo"]}
 
 
 def srt() -> dict:

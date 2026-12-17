@@ -97,6 +97,18 @@ zip     = "../ubsite-data/uf/uf-rus-001-1997-1.5-html.zip"
 sha256  = "fc8ea4e99ea6d241ef9c2ca72195750587fd63ac04514e6c1357e9b9ea492671"
 text_id = "UF-RUS-001-1997-1.5"     # as its cover page names it
 
+# ubsite-data, the Fellowship's private repository of what this public one
+# cannot hold, "just some storage area" (Tigran, 2026-12-16; GitHub issue 19):
+# the Foundation's zips in its tree, read from a clone beside this one, as
+# [uf-ru] above; and, as its releases, what is too large for a tree, the
+# recordings first, each reading naming its release below (`release`).  A
+# release there is a shelf of files beside the repository, and is locked once
+# published: the repository's Release immutability is on (Tigran, 2026-12-17).
+# `repo` is its name on GitHub, where tools/ubsite_data.py asks for a
+# release's files.  No build asks.
+[ubsite-data]
+repo = "The-Urantia-Book-Fellowship/ubsite-data"
+
 # The SRT Committee's reasons for each change to the 1955 text, which the
 # Fellowship publishes and the printed preface sends readers to
 # ("urantiabook.org/SRT" redirects to an essay that links here).  Not a
@@ -286,6 +298,15 @@ dim  = 1024
 # page from before it, the master, as before.  Not a master: made here, and
 # made again from the masters at will, the same rate giving the same bytes
 # for the same ffmpeg.
+#
+# `release`, where its files are published (2026-12-17, GitHub issue 19): the
+# release of [ubsite-data] that holds them, the masters and the compact copy,
+# a paper's files to a pack, a plain tar, since a release holds no more than
+# 1,000 files: data/audio/<key>-packs.tsv lists the packs, each by its size
+# and SHA-256 (tools/audio/packs.py).  tools/audio/publish.py sends them,
+# once: a published release is never changed, and a reading made again, or a
+# new one, is a release of its own.  tools/audio/fetch.py brings them back,
+# each file held to its list, which is how a host is to come by them.
 [audio.mh]
 # Merritt Horn's reading of the whole book: one MP3 per section, 121 hours, as
 # published on the Uversa Press DVD (2006): 128 kbps joint stereo, 44.1 kHz.
@@ -302,6 +323,7 @@ name  = '^paper(?P<folder>\d{3})/P(?P<paper>\d{3})_(?P<section>\d{2})(?:-(?P<wit
 # files are stereo and nearly all two copies of one channel; the mix to mono is
 # required to keep every band of each (tools/audio/compact.py mono_keeps).
 compact = { kbps = 16, path = "var/audio/compact/mh" }
+release = "recordings-1"
 
 [audio.voyner]
 # Григорий Войнер's reading of the whole book in Russian: one MP3 per section,
@@ -348,6 +370,7 @@ name  = '^(?P<paper>\d{2,3})-(?P<section>\d{2})(?:-(?P<with>\d{2}))?\.mp3$'
 # 14 kbps: 0.98 GB for the 154 hours, where the masters are 4.2 GiB.  Below 14,
 # libopus narrows the sound to 8 kHz; at 14 it keeps the masters' treble.
 compact = { kbps = 14, path = "var/audio/compact/voyner" }
+release = "recordings-1"
 
 [audio.ai]
 # The AI voice: Higgs TTS 3 (Boson AI's Higgs Audio), cloned from a synthetic

@@ -32,6 +32,8 @@ ALLOWED = {
     "tools/rsb/versify.py": "var/rsb/",            # SIL's files and the proposal; with --write, the table it was ruled into
     "tools/audio/manifest.py": "data/audio/",      # a recording's list of files, and of those sent with an Info frame
     "tools/audio/compact.py": "var/audio/compact/",  # the recordings' compact copy (by ffmpeg), and its list in data/audio/
+    "tools/audio/packs.py": "data/audio/",         # the list of the packs the recordings are published in
+    "tools/audio/fetch.py": "var/audio/",          # the recordings fetched from their release: under --into, never a reading's own directory
     "tools/embed/fetch.py": "var/embed/",          # the model Search by meaning embeds with, placed and held to its digests
     "tools/embed/build.py": "var/",                # embed.db, built as embed.db.tmp and swapped in; its cache and log in var/embed/
     "tools/embed/bench.py": "var/embed/",          # the retrieval test's report, and the vectors of its questions

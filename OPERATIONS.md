@@ -41,7 +41,7 @@ Merritt Horn's recordings are at `/Audio/Urantia/Urantia-MH-Audio-DVD`, here **a
 
 So are Григорий Войнер's, the Russian reading of the translation `urantia-ru` (USGNY), at `/Audio/Urantia/Urantia-USGNY-RUS-Voyner`, 4.5 GB, under `[audio.voyner]`: a master too, in all three places, each copy held to `data/audio/voyner-files.tsv` by SHA-256. Most of its files are sent with an Info frame the database holds, the files themselves untouched, so a recording is served by the app and never straight from its directory.
 
-**The recordings' compact copy, `var/audio/compact/mh/` and `var/audio/compact/voyner/`, is what the site sends, and `deploy.sh` ships it from here.** It is no source: `.venv/bin/python -m tools.audio.compact` makes it from the two masters, 5 minutes for `mh` and 12 for `voyner`, and needs `ffmpeg` with libopus. The tool writes `data/audio/<key>-compact.tsv` again, and another ffmpeg gives other bytes than the committed list names. So on a second machine copy `var/audio/compact/` from a machine or a host that has it (on a host it is `/home/ubsite/srv/app/var/audio/compact/`), or make it, review the diff of the two lists and commit it.
+**The recordings' compact copy, `var/audio/compact/mh/` and `var/audio/compact/voyner/`, is what the site sends, and `deploy.sh` ships it from here.** It is no source: `.venv/bin/python -m tools.audio.compact` makes it from the two masters, 5 minutes for `mh` and 12 for `voyner`, and needs `ffmpeg` with libopus. The tool writes `data/audio/<key>-compact.tsv` again, and another ffmpeg gives other bytes than the committed list names. So on a second machine fetch it from the recordings' release, which holds each file to its list: `.venv/bin/python -m tools.audio.fetch --into var/audio --only compact` (Listening, The recordings' release). The masters come the same way, with `--only master`, as `var/audio/masters/mh/` and `var/audio/masters/voyner/`, to be moved to the paths `sources.toml` gives: the tool writes into no reading's own directory. To make the compact copy again instead is to review the diff of the two lists, commit it, and publish a new release.
 
 `.venv/bin/python -m tools.audio.check` says whether this machine's recordings and their compact copies are as the lists name them, by name and size. `deploy.sh` runs it before it builds, and stops where they are not.
 
@@ -178,6 +178,9 @@ make align-spotcheck    hear 300 paragraph starts: is each where the cuts say? (
 .venv/bin/python -m tools.audio.manifest mh   a recording directory's list -> data/audio/<key>-files.tsv (only when the recordings have changed; review the diff)
 .venv/bin/python -m tools.audio.compact [key]   the recordings' compact copy, Opus, from the masters -> var/audio/compact/<key>/ and data/audio/<key>-compact.tsv (resumable; 5 min for mh and 12 for voyner)
 .venv/bin/python -m tools.audio.check [key]   this machine's recordings and their compact copies against the lists in data/audio/, by name and size (deploy.sh runs it before it builds; writes nothing)
+.venv/bin/python -m tools.audio.packs [key]   this machine's recordings against the lists by SHA-256, and the packs they are published in against their own lists (85 s; --write writes those lists)
+.venv/bin/python -m tools.audio.fetch --into DIR [--only master|compact] [key]   the recordings fetched from their release of ubsite-data, each file held to its list; never over a file, never into a reading's own directory
+.venv/bin/python -m tools.audio.publish draft|upload|verify|publish   a release of recordings, made once: the draft, the packs sent, the draft held to the lists, published for good (Listening, The recordings' release)
 
 make tts-venv           ~/Software/ml/venv-tts, for the listening test's candidate voices (Kokoro, torch)
 make tts-bakeoff        the AI-voice listening test -> var/tts/bakeoff/
@@ -427,6 +430,28 @@ less var/align/mh-review.tsv   # the paragraphs whose reading differs from the t
 `make check` holds the differences to `mh-low-match.tsv` and `mh-unread.tsv` **exactly**. A text correction that makes the reading and the text diverge shows up there, and the gate fails until the paragraph is recorded. Use the 3090 alone: the 2080 Ti drives the display (trap 20).
 
 The recordings do not change with the text, so none of this reruns after an ordinary correction. Rerun it only when paragraphs are added, removed or renumbered.
+
+### The recordings' release
+
+The recordings are published once, as a release of the Fellowship's private repository `ubsite-data`: `recordings-1`, which `sources.toml` names under each reading (`release`). A release holds no more than 1,000 files, so a paper's files go to a pack, a plain tar, for each reading's masters and for its compact copy: 788 packs, 13.3 GB. `data/audio/mh-packs.tsv` and `data/audio/voyner-packs.tsv` list them, each by its size and SHA-256. The lists of the files stay the authority: whoever unpacks a pack holds each file to them. No build reads any of this.
+
+```
+.venv/bin/python -m tools.audio.packs               # this machine's files to their lists by SHA-256, and each pack to its line: 85 s
+.venv/bin/python -m tools.audio.fetch --into DIR    # fetch what DIR lacks, each file held to its list
+```
+
+`tools.audio.fetch` lays the masters out under `masters/` and the compact copies under `compact/` of the directory given, each in a directory of its reading's key, so that `--into var/audio --only compact` puts the compact copies where the site reads them. It takes `--only master` or `--only compact`, the readings' keys, and `--verify`, which reads every file that is there and holds it to its SHA-256 too. It needs a token that may read `ubsite-data`: `GH_TOKEN`, or this machine's `gh` login. It never writes over a file, and never into a reading's own directory.
+
+**A release is made once and is never changed.** `ubsite-data` locks what it publishes (Release immutability, in the repository's settings on GitHub), so a reading made again, or a new one, is a new release under a new name. Name it in `sources.toml`, then:
+
+```
+.venv/bin/python -m tools.audio.packs --write       # the packs' lists; review the diff
+.venv/bin/python -m tools.audio.publish draft       # a draft release, which only those who may write there can see
+.venv/bin/python -m tools.audio.publish upload      # each pack made in memory and sent; stopped, run it again
+.venv/bin/python -m tools.audio.publish verify      # the draft against the lists, by GitHub's own SHA-256 of each file
+.venv/bin/python -m tools.audio.fetch --into var/proof    # every file back from the draft, held to its list
+.venv/bin/python -m tools.audio.publish publish     # for good: its name is never used again
+```
 
 ### Your browser's voice
 
