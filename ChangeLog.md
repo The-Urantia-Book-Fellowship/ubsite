@@ -10,6 +10,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Added
 
+- The home page’s passage of the moment now includes more selections from Parts II, III and IV.
 - The home page’s passage of the moment now includes more selections from Papers 17–31.
 - The home page now draws its passage of the moment from a wider selection in the Foreword and Papers 1–16.
 - Help, under Work offline, says how to have the app on an e-ink tablet whose browser never offers to install it: copy it from an Android phone that has it, with adb; the README on GitHub has every step.
