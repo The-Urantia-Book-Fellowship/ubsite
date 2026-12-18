@@ -156,7 +156,7 @@ Both derived oracles are gitignored and regenerate in seconds, so a stale one wo
 
 **Nothing external marks the red letter.** The SRT HTML sets "Fear not." plain. Those 1,267 spans exist only in the press TeX — unverifiable, and the most distinctive thing the site carries.
 
-Three places where the oracle is wrong and we are right are recorded in `tests/known-oracle-deltas.tsv`, each arbitrated against the SRT HTML. The gate requires **exactly** that set: a new disagreement fails, and so does one of these silently going away.
+Where the oracle and we differ, and the SRT HTML says we are right, the place is recorded in `tests/known-oracle-deltas.tsv`: one is left, 168:0.3, a difference of convention (`\ldots`). The gate requires **exactly** that set: a new disagreement fails, and so does one of them silently going away.
 
 ---
 
