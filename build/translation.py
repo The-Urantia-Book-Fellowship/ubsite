@@ -108,9 +108,10 @@ PLACEHOLDERS = {"Бла-бла..."}
 # names each place.
 SUBSTITUTE = {"urantia-ru": {"　": " "}}       # an ideographic space: 44:3.5, 53:4.6, 70:10.12
 # The same in a translator's note, by its words, since its character may be
-# right elsewhere in a note (in \textgreek): ud's at 0:5.12 writes Galen's
-# century in Greek capital iotas, which UB Goudy has not, for the Roman II.
-NOTE_SUBSTITUTE = {"ud": {"Галена ΙΙ века": "Галена II века"}}
+# right elsewhere in a note (in \textgreek).  None: a slip in ud's notes is
+# mended in ud, as one in any master of ours (ud's 0:5.12, Galen's century in
+# Greek capital iotas, held here as II until ud's d59363d, 2026-12-18).
+NOTE_SUBSTITUTE: dict[str, dict[str, str]] = {}
 # The same in a part's divider, by its words (_parts): the Foundation's 2024
 # Russian release writes «Увeрсским» with a Latin e, on its parts page and on
 # Part I's own, where no one can mend it; shown mended, declared (Tigran,

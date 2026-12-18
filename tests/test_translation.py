@@ -521,7 +521,7 @@ class Database(unittest.TestCase):
         self.assertIn("Исайя\u00a040:28: אֱלֹהֵי עוֹלָם", self.notes("1:1.6")[0][3])
 
     def test_a_note_links_the_book(self):
-        self.assertIn('<a href="/2:4.3">2:4.2</a>', self.notes("0:1.15")[0][4])   # a slip, declared
+        self.assertIn('<a href="/2:4.3">2:4.3</a>', self.notes("0:1.15")[0][4])   # 2:4.2 until ud's d59363d
         self.assertIn('<a href="/158:1.6-7">158:1.6–7</a>', self.notes("35:1.2")[0][4])
         self.assertIn('<a href="/104:4">104:4</a>', self.notes("10:5.7")[0][4])
 

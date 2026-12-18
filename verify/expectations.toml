@@ -144,21 +144,21 @@ fixed_order          = 193       # of those asked, their answers shown as writte
 # its separators where ours are, but for tests/known-tr-separators.tsv; its
 # list labels as ours, but for tests/known-tr-labels.tsv.
 [translation.ud]
-source_commit = "cc37b29"
-measured_on   = "2026-10-26"
+source_commit = "1ff1c1a"
+measured_on   = "2026-12-18"
 vs_lines             = 14595     # 14,586 of ours + the ten separators it numbers - 0:12.10,
                                  # which is a \usection, its Acknowledgment's heading
 paragraphs           = 3579      # translated: Papers 0-40, 41 (to 3:10) and 43 (to 7:5) in part,
                                  # 195:0.1-3, 196:0.1-4, and 0:12.10; the rest empty, or
                                  # "Бла-бла..." in a skeleton paper's first
 papers               = 45        # with a paragraph translated, so with their titles
-notes                = 346       # \fnst, the translator's
+notes                = 347       # \fnst, the translator's
 numbered_otherwise   = 2         # 31:10.22 (its 31:10.23) and 0:12.10 (its heading);
                                  # the rest it numbers otherwise it has not yet translated
 labels_differ        = 0         # 29:4.27's 3. for our 4., mended in cc37b29
 sources              = 11        # the works its notes cite, from 5 papers' bibliographies: 15 citations
-bibrefs_differ       = 2         # 0:1.15 and 15:8.3 (tests/known-tr-bibrefs.tsv)
-substituted          = 1         # 0:5.12's note, Galen's century in Greek capital iotas, set as II
+bibrefs_differ       = 1         # 15:8.3 (tests/known-tr-bibrefs.tsv); 0:1.15 mended in d59363d
+substituted          = 0         # 0:5.12's Galen, in Greek capital iotas until d59363d
 [translation.urantia-ru]
 source_commit = "04146d5"     # the same at a6525fe; 04146d5 mends 0:10's Roman X
 measured_on   = "2026-10-26"
