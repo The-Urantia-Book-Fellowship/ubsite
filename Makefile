@@ -25,10 +25,15 @@ help:
 ## venv          create .venv on the pinned Python and sync requirements-dev.txt
 # The site's requirements.txt and, on this machine only, the tools' few more
 # (requirements-dev.in): the hosts sync requirements.txt alone (deploy.sh).
-# Created once, then only synced, as deploy.sh does: uv refuses to create a
-# venv over an existing one.
+# Created where it is not there or is of another Python than .python-version
+# pins, and otherwise only synced, as deploy.sh does: uv refuses to create a
+# venv over an existing one.  A venv is the pin's where its python links into
+# uv's directory of that version, cpython-<pin>-..., or of one of its patches
+# where the pin is a minor version's (trap 107).
 venv:
-	@[ -x $(PY) ] || uv venv --python $$(cat .python-version)
+	@pin=$$(cat .python-version); \
+	case "$$(readlink $(PY))" in */cpython-$$pin-*/*|*/cpython-$$pin.*-*/*) [ -x $(PY) ] || rm -rf .venv ;; *) rm -rf .venv ;; esac; \
+	[ -x $(PY) ] || { echo "a venv of Python $$pin"; uv venv --managed-python --python $$pin; }
 	@uv pip sync requirements-dev.txt
 	@$(PY) -c "import fastapi, uvicorn, jinja2, fontTools, playwright; print('venv ready')"
 

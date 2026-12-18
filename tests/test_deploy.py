@@ -15,9 +15,12 @@ its own with what the service needs put there by name, so what is put there
 is a list held here: a line more is a door more.
 """
 
+import os
 import pathlib
 import re
+import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -26,6 +29,8 @@ sys.path.insert(0, str(ROOT))
 
 from build import config  # noqa: E402
 from ubsite import state  # noqa: E402
+
+import fake_uv  # noqa: E402
 
 BASE = "/home/ubsite/srv"
 DEST = BASE + "/app"
@@ -226,6 +231,84 @@ class Deploy(unittest.TestCase):
         self.assertIn("export UV_PYTHON_INSTALL_DIR=$BASE/python UV_CACHE_DIR=$BASE/cache", sh)
         self.assertIn("--managed-python", sh)
         self.assertIn("$BASE/*) ;;", sh)
+
+    def venv_on_a_host(self, base: pathlib.Path, pin: str) -> list[str]:
+        """deploy.sh's own venv(), run with ssh standing in as a local shell
+        and uv as tests/fake_uv.py: the uv calls it made."""
+        fn = re.search(r"^venv\(\) \{\n.*?^\}\n", text("deploy.sh"), re.S | re.M).group(0)
+        dest, nxt = base / "app", base / "app.next"
+        for d in (dest, nxt, base / "bin"):
+            d.mkdir(parents=True, exist_ok=True)
+        (nxt / ".python-version").write_text(pin + "\n")
+        (nxt / "requirements.txt").write_text("fastapi==1\n")
+        log = base / "uv.log"
+        before = len(fake_uv.calls(log))
+        script = (f'set -euo pipefail\nssh() {{ bash -c "$2"; }}\nDEST={dest}\nNEXT={nxt}\nBASE={base}\n'
+                  f'UV={fake_uv.write(base / "bin")}\n{fn}venv host\n')
+        got = subprocess.run(["bash", "-c", script], env={**os.environ, "UV_LOG": str(log)},
+                             capture_output=True, text=True)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        return fake_uv.calls(log)[before:]
+
+    def make_venv(self, at: pathlib.Path, pin: str) -> list[str]:
+        """The Makefile's own `make venv`, in a directory of its own, with uv
+        as tests/fake_uv.py first on the PATH: the uv calls it made."""
+        (at / "bin").mkdir(exist_ok=True)
+        (at / ".python-version").write_text(pin + "\n")
+        (at / "requirements-dev.txt").write_text("fastapi==1\n")
+        fake_uv.write(at / "bin")
+        log = at / "uv.log"
+        env = {**os.environ, "UV_LOG": str(log), "UV_PYTHON_INSTALL_DIR": str(at / "python"),
+               "PATH": f"{at / 'bin'}:{os.environ['PATH']}"}
+        before = len(fake_uv.calls(log))
+        got = subprocess.run(["make", "-s", "-f", str(ROOT / "Makefile"), "-C", str(at), "venv"],
+                             env=env, capture_output=True, text=True)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        return fake_uv.calls(log)[before:]
+
+    def test_make_venv_is_of_the_python_pinned_and_made_anew_for_another(self):
+        with tempfile.TemporaryDirectory() as t:
+            at = pathlib.Path(t).resolve()
+            py = at / ".venv" / "bin" / "python"
+            self.assertEqual([c.split()[0] for c in self.make_venv(at, "3.12.16")], ["venv", "pip"])
+            self.assertIn("/python/cpython-3.12.16-linux-x86_64-gnu/", os.readlink(py))
+            self.assertEqual([c.split()[0] for c in self.make_venv(at, "3.12.16")], ["pip"])
+            self.assertEqual([c.split()[0] for c in self.make_venv(at, "3.12.17")], ["venv", "pip"])
+            self.assertIn("/python/cpython-3.12.17-linux-x86_64-gnu/", os.readlink(py))
+            self.assertEqual([c.split()[0] for c in self.make_venv(at, "3.12")], ["pip"])    # a minor pin: any patch
+            self.assertEqual([c.split()[0] for c in self.make_venv(at, "3.1")], ["venv", "pip"])
+            (at / "python" / "cpython-3.1-linux-x86_64-gnu" / "bin" / "python3.12").unlink()
+            self.assertEqual([c.split()[0] for c in self.make_venv(at, "3.1")], ["venv", "pip"])  # its Python gone
+
+    def test_the_venv_is_of_the_python_pinned_made_anew_for_another_and_compiled(self):
+        """A venv is the pin's where its python links into uv's directory of
+        that version (trap 107): made where it is not, synced and compiled
+        where it is (Tigran, 2026-12-18)."""
+        with tempfile.TemporaryDirectory() as t:
+            base = pathlib.Path(t).resolve()
+            py = base / "app" / ".venv" / "bin" / "python"
+            calls = self.venv_on_a_host(base, "3.12.16")
+            self.assertEqual([c.split()[:2] for c in calls], [["python", "install"], ["venv", "-q"], ["pip", "sync"]])
+            self.assertIn("--no-bin 3.12.16", calls[0])
+            self.assertIn("--compile-bytecode", calls[2])
+            self.assertIn("/python/cpython-3.12.16-linux-x86_64-gnu/", os.readlink(py))
+            calls = self.venv_on_a_host(base, "3.12.16")
+            self.assertEqual([c.split()[:3] for c in calls], [["pip", "sync", "-q"]])
+            self.assertIn("--compile-bytecode", calls[0])
+            (py.parent.parent / "mine").write_text("left by the venv before\n")
+            calls = self.venv_on_a_host(base, "3.12.17")
+            self.assertEqual(len(calls), 3, calls)
+            self.assertIn("/python/cpython-3.12.17-linux-x86_64-gnu/", os.readlink(py))
+            self.assertFalse((py.parent.parent / "mine").exists())
+            (base / "python" / "cpython-3.12.17-linux-x86_64-gnu" / "bin" / "python3.12").unlink()
+            self.assertEqual(len(self.venv_on_a_host(base, "3.12.17")), 3)       # its Python gone
+        with tempfile.TemporaryDirectory() as t:
+            base = pathlib.Path(t).resolve()
+            self.venv_on_a_host(base, "3.12")                                # as every host had it
+            self.assertEqual(len(self.venv_on_a_host(base, "3.12")), 1)
+            self.assertEqual(len(self.venv_on_a_host(base, "3.12.16")), 3)
+            self.assertEqual(len(self.venv_on_a_host(base, "3.12")), 1)    # back to such a build
+            self.assertEqual(len(self.venv_on_a_host(base, "3.1")), 3)
 
     def test_this_machines_recordings_are_held_to_their_lists_before_anything_is_built_or_sent(self):
         """The build looked at the recordings' directories itself until

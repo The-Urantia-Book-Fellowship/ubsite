@@ -225,8 +225,16 @@ EXCLUDES=(--exclude '.git/' --exclude '.venv/' --exclude '__pycache__/' --exclud
 NEXT="$DEST.next"
 
 # The venv, synced to the requirements staged in $NEXT before any of it is
-# live.  Created once, then only synced: uv 0.12 refuses to create a venv over
-# an existing one, so an unconditional `uv venv` failed every deploy but the first.
+# live.  Created where it is not there, or is of another Python than the one
+# $NEXT/.python-version pins, and otherwise only synced: uv 0.12 refuses to
+# create a venv over an existing one, so an unconditional `uv venv` failed
+# every deploy but the first.  A venv is the pin's where its python links into
+# the directory uv keeps that version in, cpython-<pin>-..., or, for a pin of a
+# minor version alone, into one of its patches': a pin of a patch names that
+# patch's own, a pin of a minor version the link uv moves to the newest patch
+# it installed (trap 107).  Compiled, because the service
+# cannot write into its tree, and would otherwise compile every module it
+# imports at every start.
 #
 # Its interpreter is uv's own Python, kept in $BASE/python and not where uv
 # keeps one by default, the deploying user's ~/.local/share/uv: the venv's
@@ -238,11 +246,17 @@ venv() {
     ssh "$1" "set -e; cd $DEST
         uv=${UV:-\$(command -v uv || echo \$HOME/.local/bin/uv)}
         export UV_PYTHON_INSTALL_DIR=$BASE/python UV_CACHE_DIR=$BASE/cache
+        pin=\$(cat $NEXT/.python-version)
+        case \$(readlink .venv/bin/python || true) in
+            */cpython-\$pin-*/*|*/cpython-\$pin.*-*/*) [ -x .venv/bin/python ] || rm -rf .venv ;;
+            *) rm -rf .venv ;;
+        esac
         if [ ! -x .venv/bin/python ]; then
-            \$uv python install -q --no-bin \$(cat $NEXT/.python-version)
-            \$uv venv -q --managed-python --python \$(cat $NEXT/.python-version)
+            echo \"    a venv of Python \$pin\"
+            \$uv python install -q --no-bin \$pin
+            \$uv venv -q --managed-python --python \$pin
         fi
-        \$uv pip sync -q $NEXT/requirements.txt
+        \$uv pip sync -q --compile-bytecode $NEXT/requirements.txt
         py=\$(readlink -f .venv/bin/python)
         case \$py in
             $BASE/*) ;;

@@ -81,7 +81,7 @@ The ML environments and their caches live in **`~/Software/ml`**, never in `requ
 - `data/` — what the site holds itself: the study notes, the quiz, the Bible's two copies, slugs, text versions, the lists. Each directory's README has its rules.
 - `vendor/` — copied by value with `UPSTREAM.lock`: the press's tokenizer, macros and normalize, the index's `cite.py` and `xref.py`, TeX Live's hyphenation patterns, the SBL fonts, SQLite's WebAssembly build.
 - `verify/expectations.toml` — every number a gate asserts (§4).
-- `.venv/` — `uv`, Python 3.12 (`.python-version`). `requirements.txt` is compiled from `requirements.in`, and `requirements-dev.txt`, from `requirements-dev.in`, adds what only this machine's tools need. **Everything runs under it**: `make` sets `PY := .venv/bin/python`.
+- `.venv/` — `uv`, Python 3.12.16, the patch `.python-version` pins (trap 107). `requirements.txt` is compiled from `requirements.in`, and `requirements-dev.txt`, from `requirements-dev.in`, adds what only this machine's tools need. **Everything runs under it**: `make` sets `PY := .venv/bin/python`.
 - `deploy/` — the systemd units, nginx's blocks and `deploy.sh`. The site is live at **https://ubsite.sigmaai.au**, the main site, and **https://ubsite.ddns.net**, a machine at home, and `deploy.sh` ships one build to both. On a host the site runs as a user of its own, `ubsite`, which owns `var/state/` and nothing else, and every command that touches `var/state` there is `sudo -u ubsite`. **The database is the artifact**: the sources are not on the hosts, so `make data` runs here and `var/ub.db` is shipped.
 
 **The features.** Each is a section of `ARCHITECTURE.md` under the name given here.
@@ -286,6 +286,7 @@ Each is told in full in `TRAPS.md`, under the same number: here is its headline 
 104. Playwright's `wait_for_function` calls what its expression comes to, if that is a function.
 105. A selector for a control finds Help's drawing of it.
 106. Jinja reads `c.keys` as the dictionary's method.
+107. A venv made for a minor version follows uv's link to whichever patch it installed last.
 
 ---
 

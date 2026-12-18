@@ -110,6 +110,7 @@ class Held(unittest.TestCase):
         from ubsite import app
         got = app.healthz()
         self.assertEqual((got["ok"], got["schema"]), (True, db.SCHEMA_VERSION))
+        self.assertEqual(got["python"], "%d.%d.%d" % sys.version_info[:3])   # held to the build's pin (tools/host.py)
         with mock.patch.object(app, "SCHEMA", db.SCHEMA_VERSION + 1):
             got = app.healthz()
         self.assertEqual((got["ok"], got["schema"], got["paragraphs"]), (False, db.SCHEMA_VERSION, 14586))

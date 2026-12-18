@@ -40,6 +40,7 @@ import unittest
 from unittest import mock
 
 from fake_github import REPO, Fake
+import fake_uv
 from test_builds import built, commit, git, repository
 from test_no_writes import WRITE_OPEN, WRITERS
 
@@ -104,7 +105,7 @@ class Laid(unittest.TestCase):
 
     # -- the stand-ins ---------------------------------------------------------
 
-    def venv(self, h, at, requirements, offline=False):
+    def venv(self, h, at, requirements, offline=False, log=None):
         self.events.append(("venv", at.name, requirements.read_text(), offline))
         (at / ".venv" / "bin").mkdir(parents=True, exist_ok=True)
         (at / ".venv" / "bin" / "python").write_text("#!/bin/sh\n")
@@ -776,6 +777,22 @@ class Answered(Laid):
         self.assertEqual(host.answers(old, {"built_at": self.GOT["built_at"]}), [])
         self.assertTrue(host.answers(old, {"built_at": "another"}))
 
+    def test_the_python_the_service_runs_is_the_one_the_build_pins(self):
+        """Since 2026-12-18 /healthz says which Python it runs, and a manifest
+        has always said what .python-version pinned: a patch, or, before, a
+        minor version alone, which any of its patches meets.  A service that
+        does not say is not held to it: a build's code before then."""
+        for pin, runs, ok in (("3.12.16", "3.12.16", True), ("3.12.16", "3.12.17", False), ("3.12.16", "3.12.1", False),
+                              ("3.12", "3.12.16", True), ("3.12", "3.13.1", False), ("3.12", "3.120.1", False)):
+            with self.subTest(pin=pin, runs=runs):
+                expect = host.expected({**self.M, "python": pin})
+                wrong = host.answers({**self.GOT, "python": runs}, expect)
+                self.assertEqual(wrong == [], ok, wrong)
+                if not ok:
+                    self.assertIn(f"it runs Python {runs}, where the build pins {pin}", wrong)
+        self.assertEqual(host.answers(self.GOT, host.expected({**self.M, "python": "3.12.16"})), [])
+        self.assertNotIn("python", host.expected(self.M))
+
     def health(self, replies, model=False):
         replies = list(replies)
         asked = []
@@ -975,6 +992,112 @@ class Modelled(Laid):
                 else:
                     with self.assertRaisesRegex(host.Refused, "needs 6G"):
                         host.modelled(self.h, self.log)
+
+
+class Status(Laid):
+    def service_line(self, healthz: dict) -> list[str]:
+        lines = []
+        with mock.patch.object(host, "ask", lambda port, path, data=None, timeout=20: (200, json.dumps(healthz).encode())):
+            self.assertEqual(host.status(self.h, log=lines.append), 0)
+        return [line for line in lines if line.startswith("the service on port")]
+
+    def test_it_says_the_python_the_service_runs_where_the_service_says(self):
+        got = {"ok": True, "built_at": "2026-12-18T09:00:00", "meaning": True}
+        self.assertEqual(self.service_line({**got, "python": "3.12.16"}),
+                         ["the service on port 1: ok true, the build of 2026-12-18T09:00:00, meaning true, Python 3.12.16"])
+        self.assertEqual(self.service_line(got), ["the service on port 1: ok true, the build of 2026-12-18T09:00:00, meaning true"])
+
+
+class Venv(unittest.TestCase):
+    """venv() itself, with a stand-in for uv (tests/fake_uv.py): made of the
+    Python the requirements' .python-version pins, made anew where it is of
+    another, and compiled at every sync (Tigran, 2026-12-18).  Everywhere
+    else in these tests venv() is a stand-in itself."""
+
+    def setUp(self):
+        t = tempfile.TemporaryDirectory()
+        self.addCleanup(t.cleanup)
+        self.t = pathlib.Path(t.name).resolve()
+        (self.t / "bin").mkdir()
+        self.log = self.t / "uv.log"
+        self.h = host.Host(base=self.t / "srv", unit="", port=1, uv=str(fake_uv.write(self.t / "bin")))
+        self.tree = self.h.base / "app"
+        self.tree.mkdir(parents=True)
+        (self.tree / "requirements.txt").write_text("fastapi==1\n")
+        self.said = []
+        p = mock.patch.dict(os.environ, {"UV_LOG": str(self.log)})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def make(self, pin, offline=False):
+        (self.tree / ".python-version").write_text(pin + "\n")
+        before = len(fake_uv.calls(self.log))
+        host.venv(self.h, self.tree, self.tree / "requirements.txt", offline=offline,
+                  log=lambda *a, **k: self.said.append(" ".join(a)))
+        return fake_uv.calls(self.log)[before:]
+
+    def python(self):
+        return os.readlink(self.tree / ".venv" / "bin" / "python")
+
+    def test_made_of_the_pin_and_compiled(self):
+        calls = self.make("3.12.16")
+        self.assertEqual([c.split()[:2] for c in calls], [["python", "install"], ["venv", "-q"], ["pip", "sync"]])
+        self.assertIn("--no-bin 3.12.16", calls[0])
+        self.assertIn("--managed-python --python 3.12.16", calls[1])
+        self.assertIn("--compile-bytecode", calls[2])
+        self.assertIn("/python/cpython-3.12.16-linux-x86_64-gnu/", self.python())
+
+    def test_a_venv_of_the_pin_is_only_synced(self):
+        self.make("3.12.16")
+        calls = self.make("3.12.16", offline=True)
+        self.assertEqual(len(calls), 1, calls)
+        self.assertTrue(calls[0].startswith("pip sync -q --compile-bytecode"), calls)
+        self.assertIn("--offline", calls[0])
+        self.assertEqual(self.said, [])
+
+    def test_a_venv_of_another_patch_is_made_anew(self):
+        self.make("3.12.16")
+        (self.tree / ".venv" / "mine").write_text("left by the venv before\n")
+        calls = self.make("3.12.17")
+        self.assertEqual([c.split()[:2] for c in calls], [["python", "install"], ["venv", "-q"], ["pip", "sync"]])
+        self.assertIn("/python/cpython-3.12.17-linux-x86_64-gnu/", self.python())
+        self.assertFalse((self.tree / ".venv" / "mine").exists())
+        self.assertTrue(any("is not of Python 3.12.17: made anew" in s for s in self.said), self.said)
+        # and back, as `back` past a build that moved the pin does
+        self.make("3.12.16")
+        self.assertIn("/python/cpython-3.12.16-linux-x86_64-gnu/", self.python())
+
+    def test_a_venv_of_the_minor_versions_link_is_made_anew_for_a_patch(self):
+        """What every host had before the pin was a patch's: a venv made for
+        "3.12", reaching its Python by the link uv moves (trap 107)."""
+        self.make("3.12")
+        self.assertIn("/python/cpython-3.12-linux-x86_64-gnu/", self.python())
+        self.assertEqual(len(self.make("3.12", offline=True)), 1)          # a build pinned so: in step
+        calls = self.make("3.12.16")
+        self.assertEqual(len(calls), 3, calls)
+        self.assertIn("/python/cpython-3.12.16-linux-x86_64-gnu/", self.python())
+        # `back` to a build pinned so: a venv of one of its patches is in step
+        self.assertEqual(len(self.make("3.12", offline=True)), 1)
+        self.assertEqual(len(self.make("3.1")), 3)                   # not 3.12's prefix as a string
+        self.assertIn("/python/cpython-3.1-linux-x86_64-gnu/", self.python())
+
+    def test_a_venv_whose_python_is_gone_is_made_anew(self):
+        self.make("3.12.16")
+        (self.h.base / "python" / "cpython-3.12.16-linux-x86_64-gnu" / "bin" / "python3.12").unlink()
+        calls = self.make("3.12.16")
+        self.assertEqual(len(calls), 3, calls)
+        self.assertTrue(os.access(self.tree / ".venv" / "bin" / "python", os.X_OK))
+
+    def test_an_interpreter_outside_the_base_is_refused(self):
+        (self.tree / ".python-version").write_text("3.12.16\n")
+        (self.tree / ".venv" / "bin").mkdir(parents=True)
+        elsewhere = self.t / "cpython-3.12.16-linux-x86_64-gnu" / "bin"
+        elsewhere.mkdir(parents=True)
+        (elsewhere / "python3.12").write_text("#!/bin/sh\n")
+        (elsewhere / "python3.12").chmod(0o755)
+        os.symlink(elsewhere / "python3.12", self.tree / ".venv" / "bin" / "python")
+        with self.assertRaisesRegex(host.Refused, "outside"):
+            host.venv(self.h, self.tree, self.tree / "requirements.txt", log=lambda *a, **k: None)
 
 
 class Preflight(unittest.TestCase):

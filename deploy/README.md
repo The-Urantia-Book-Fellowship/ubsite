@@ -26,7 +26,7 @@ Two users, then, with different work:
     builds/<name>/           a published build staged by tools/host.py: its code, its files, a venv of its own
     before/                  what was live before tools/host.py last switched: its way back
     repo.git/                a bare clone of this repository, where tools/host.py takes a build's code from
-    python/                  uv's CPython, which the venv's python is a link to
+    python/                  uv's CPython, which the venv's python is a link to (uv and Python on a host)
     cache/                   uv's cache
     app/var/state/           ubsite:ubsite 0750   made once by root: all the service writes
         visits.db  user.db  board.v  peer.lock  account.toml  stats.passwd  accounts/
@@ -273,7 +273,38 @@ sudo systemctl restart ubsite
 curl -s http://127.0.0.1:8130/healthz
 ```
 
-and, where the two builds' `requirements.txt` differ, `uv pip sync app/requirements.txt` in `app` before the restart, with `UV_PYTHON_INSTALL_DIR` and `UV_CACHE_DIR` as `deploy.sh` sets them.
+and, where the two builds' `requirements.txt` differ, `uv pip sync --compile-bytecode requirements.txt` in `app` before the restart, with uv set as uv and Python on a host, below, says; where their `.python-version` differ, the venv made again as it says too.
+
+## uv and Python on a host
+
+Every uv command on a host is run with two settings, which `deploy.sh` and `tools/host.py` set for themselves, and which are set by hand before any uv command there:
+
+```
+export UV_PYTHON_INSTALL_DIR=/home/ubsite/srv/python
+export UV_CACHE_DIR=/home/ubsite/srv/cache
+```
+
+The first keeps uv's Python under the base, where the service can follow the venv's link to it: without it uv keeps one in `~/.local/share/uv`, which `ubsite` cannot enter (trap 80). The second keeps uv's cache on the venv's disk, which uv fills by hard links: without it a command run by hand fills a second cache in the home and fetches everything again. uv is the deploying user's, at `~/.local/bin/uv`, which is not in the `PATH` of a command run over ssh on the host at home: `deploy.sh` and the script look there for it.
+
+**The Python is the patch `.python-version` pins**, 3.12.16 since 2026-12-18. `deploy.sh`, `tools/host.py` and `make venv` each make a venv anew where its `python` does not link into uv's directory of that version (trap 107), and sync it otherwise. So a new patch is one commit, tested on the machine the site is made on and published with a build, and a host takes it at its next install from the cache, the staged build having fetched it, with nothing done there by hand. The old Python stays in `srv/python`, since `back` past the change needs it. Once neither `app/` nor `before/` pins it, remove it by hand: `uv python uninstall 3.12.15`, with the two settings. A Python is put in `srv/python` by `uv python install --no-bin VERSION`, never by `uv python upgrade`, which would also put a `python3.12` of the site's in the deploying user's `~/.local/bin`.
+
+**Every venv on a host is compiled at every sync** (`--compile-bytecode`). The service cannot write into its tree, and without the compiled files would compile every module it imports at every start of each worker.
+
+**A new uv reads none of the cache an older one wrote**, keeping its own in folders of another number. The first sync after it fetches from PyPI, once: the script falls back by itself where its sync from the cache alone fails. Then `uv cache prune` removes the older version's folders.
+
+**A host's venv made again by hand**, as on 2026-12-18, the site down from `stop` to `start` and Search by meaning a minute or two after:
+
+```
+cd /home/ubsite/srv/app
+sudo systemctl stop ubsite
+rm -rf .venv
+uv venv --managed-python --python $(cat .python-version)
+uv pip sync --offline --compile-bytecode requirements.txt
+sudo systemctl start ubsite
+curl -s http://127.0.0.1:8130/healthz
+```
+
+`/healthz` says the Python the service runs, which `tools/host.py status` shows and an install holds to the build's pin.
 
 ---
 

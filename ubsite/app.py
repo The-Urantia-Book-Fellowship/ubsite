@@ -1289,6 +1289,9 @@ def healthz():
                 # Search by meaning: true, answering; false, this host has the
                 # model and has not loaded it, yet or at all; null, it has none.
                 "meaning": meaning.status(),
+                # The Python the service runs, which a host holds to the one
+                # the build pins in .python-version (tools/host.py).
+                "python": "%d.%d.%d" % sys.version_info[:3],
                 "sources": {k: {"commit": v["commit"], "dirty": v["dirty"]}
                             for k, v in sources().items()}}
     except Exception as exc:                       # noqa: BLE001

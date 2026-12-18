@@ -519,11 +519,36 @@ def code(h: Host, commit: str, into: pathlib.Path) -> None:
     _extract(h, tar.stdout, into)
 
 
-def venv(h: Host, tree: pathlib.Path, requirements: pathlib.Path, offline: bool = False) -> None:
-    """The tree's venv, made where it is not there and synced to
-    `requirements`, as deploy.sh makes one: uv's Python and uv's cache under
-    the base, on the venv's own disk and where the service can follow the
-    venv's link to its interpreter, which no home is (trap 80)."""
+def bound(py: pathlib.Path, pin: str) -> bool:
+    """Whether a venv's interpreter is the one `.python-version` pins.  uv
+    links a venv's python to the directory of the version it was made for:
+    for a pin of a patch, that patch's own, cpython-3.12.16-...; for a pin of
+    a minor version alone, as every build's was before 2026-12-18,
+    cpython-3.12-..., a link uv moves to whichever patch it installed last
+    (trap 107).  So the version the link's directory is named for is held
+    to the pin: the pin itself, or, for a pin of a minor version, any of its
+    patches.  A venv made for another version, or whose Python is gone, is
+    not the pin's."""
+    try:
+        target = pathlib.Path(os.readlink(py))
+    except OSError:
+        return False
+    names = [p.split("-")[1] for p in target.parts if p.startswith("cpython-") and p.count("-") >= 2]
+    real = os.path.realpath(py)
+    return (any(v == pin or v.startswith(pin + ".") for v in names)
+            and os.path.isfile(real) and os.access(real, os.X_OK))
+
+
+def venv(h: Host, tree: pathlib.Path, requirements: pathlib.Path, offline: bool = False, log=print) -> None:
+    """The tree's venv, of the Python the requirements' `.python-version`
+    pins, synced to `requirements` and compiled, as deploy.sh makes one:
+    uv's Python and uv's cache under the base, on the venv's own disk and
+    where the service can follow the venv's link to its interpreter, which
+    no home is (trap 80).  Made anew where it is of another Python: a build
+    that moves the pin, or `back` past one, whose Python is still here,
+    nothing uninstalling one.  Compiled, because the service cannot write
+    into its tree, and would otherwise compile every module it imports at
+    every start (Tigran, 2026-12-18)."""
     at = uv(h)
     if at is None:
         raise Refused("there is no uv here")
@@ -531,13 +556,16 @@ def venv(h: Host, tree: pathlib.Path, requirements: pathlib.Path, offline: bool 
     py = tree / ".venv" / "bin" / "python"
     version = (requirements.parent / ".python-version").read_text(encoding="utf-8").strip()
     _under(h, tree / ".venv")
-    if not py.exists():
+    if not bound(py, version):
+        if os.path.lexists(tree / ".venv"):
+            log(f"    the venv in {tree} is not of Python {version}: made anew", flush=True)
+            _remove(h, tree / ".venv")
         for argv in ([at, "python", "install", "-q", "--no-bin", version],
                      [at, "venv", "-q", "--managed-python", "--python", version, tree / ".venv"]):
             got = run(argv, cwd=tree, env=env)
             if got.returncode != 0:
                 raise Refused(f"uv could not make the venv of {tree}: {got.stderr.strip()[-400:]}")
-    sync = [at, "pip", "sync", "-q", "--python", py, requirements]
+    sync = [at, "pip", "sync", "-q", "--compile-bytecode", "--python", py, requirements]
     got = run([*sync, "--offline"], cwd=tree, env=env) if offline else None
     if got is None or got.returncode != 0:      # not all of it in uv's cache: from the network
         got = run(sync, cwd=tree, env=env)
@@ -594,7 +622,7 @@ def stage(h: Host, st, release: dict, m: dict, log=print) -> pathlib.Path:
     if got != m:
         raise Refused(f"the manifest of {m['build']} changed while it was fetched")
     log("==> its venv", flush=True)
-    venv(h, staged, staged / "requirements.txt")
+    venv(h, staged, staged / "requirements.txt", log=log)
     _write(h, staged / MARK, json.dumps({"build": m["build"], "commit": commit}).encode())
     return staged
 
@@ -660,7 +688,7 @@ def restore(h: Host, log=print) -> dict:
     # tree's: a switch that stopped half way may have synced the venv to the
     # new ones and left the old file in the tree.  In step, it does nothing.
     if (h.app / ".venv").exists() and (b / "requirements.txt").is_file():
-        venv(h, h.app, b / "requirements.txt", offline=True)
+        venv(h, h.app, b / "requirements.txt", offline=True, log=log)
     copy = b / builds.OFFLINE[1]
     if (copy / "manifest.json").is_file():
         for n in sorted(chunks(copy / "manifest.json")):
@@ -700,13 +728,20 @@ def answers(got: dict, expect: dict) -> list[str]:
     """How /healthz's answer is not the one expected; nothing where it is.
     `expect` has `built_at`, and of a build's manifest `schema`,
     `text_version` and `sources` too: what was live before a script like
-    this is held to its build's time alone, having said no more."""
+    this is held to its build's time alone, having said no more.  And the
+    Python the build pins, where the service says which it runs, as a build's
+    code does since 2026-12-18: a pin of a minor version alone, as before,
+    is met by any of its patches."""
     wrong = []
     if got.get("ok") is not True:
         wrong.append(f"it is not ok ({got.get('error') or 'ok: ' + json.dumps(got.get('ok'))})")
     for key in ("built_at", "schema", "text_version"):
         if key in expect and got.get(key) != expect[key]:
             wrong.append(f"{key} is {got.get(key)!r}, where the build's is {expect[key]!r}")
+    if "python" in expect and "python" in got:
+        pin, runs = expect["python"], str(got["python"])
+        if runs != pin and not runs.startswith(pin + "."):
+            wrong.append(f"it runs Python {runs}, where the build pins {pin}")
     if "sources" in expect:
         mine = {k: v.get("commit") for k, v in (got.get("sources") or {}).items()}
         theirs = {k: v.get("commit") for k, v in expect["sources"].items()}
@@ -718,7 +753,10 @@ def answers(got: dict, expect: dict) -> list[str]:
 
 
 def expected(m: dict) -> dict:
-    return {k: m[k] for k in ("built_at", "schema", "text_version", "sources")}
+    out = {k: m[k] for k in ("built_at", "schema", "text_version", "sources")}
+    if "python" in m:                               # every manifest's; kept optional for a hand-made one
+        out["python"] = m["python"]
+    return out
 
 
 def health(h: Host, port: int, expect: dict, model: bool, wait: int, log=print, final: bool = False) -> None:
@@ -926,7 +964,7 @@ def _venv(h, staged, m, state, log):
     """From uv's cache, which the staged build's own venv has just filled:
     nothing is asked of the network between the first change and the restart."""
     _mkdir(h, h.app)
-    venv(h, h.app, staged / "requirements.txt", offline=True)
+    venv(h, h.app, staged / "requirements.txt", offline=True, log=log)
 
 
 def _copy_in(h, staged, m, state, log):
@@ -1069,7 +1107,8 @@ def status(h: Host, log=print) -> int:
     except ValueError:
         got = None
     log(f"the service on port {h.port}: " + ("no answer" if got is None else
-        f"ok {json.dumps(got.get('ok'))}, the build of {got.get('built_at')}, meaning {json.dumps(got.get('meaning'))}"))
+        f"ok {json.dumps(got.get('ok'))}, the build of {got.get('built_at')}, meaning {json.dumps(got.get('meaning'))}"
+        + (f", Python {got['python']}" if "python" in got else "")))
     said = kept(h)
     log(f"kept in {h.before}: " + ("nothing" if said is None else f"the build of {said['built_at']}, taken {said['taken']}"))
     staged = sorted(p.name for p in h.builds.iterdir() if (p / MARK).is_file()) if h.builds.is_dir() else []

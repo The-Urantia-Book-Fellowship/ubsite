@@ -31,7 +31,7 @@ The sources must be at the paths `sources.toml` gives, relative to this director
 Then:
 
 ```
-make venv          # .venv on the pinned Python 3.12, from requirements-dev.txt (the site's pins, plus Playwright)
+make venv          # .venv on the Python .python-version pins, made anew where it is another, from requirements-dev.txt (the site's pins, plus Playwright)
 make sources       # the repositories a build reads, and the commits it would read
 ```
 
@@ -119,11 +119,13 @@ Two programs outside the tree are needed by every build, and so by every deploy:
 - **TeX Live 2026**, at `/usr/local/texlive/2026` (`[texlive]` in `sources.toml`). `make data` begins with `make vendor-check`, which holds `vendor/tex/hyphen.tex` and the other files copied from TeX Live to TeX Live's own, and fails without it. The press needs it anyway, to set the book.
 - **Node 24**, on the `PATH` (24.16.0 here, installed with nvm). `make offline`'s gates run `offline-core.js` and SQLite's WebAssembly build in Node, as the service worker does. No other version has been tried.
 
+**The Python is the patch `.python-version` pins**, 3.12.16 since 2026-12-18 (trap 107). A new patch is a commit: `.python-version` changed, `make venv`, which makes `.venv` anew, `make check` and `make test`, then published with a build, and each host takes it at its next install (`deploy/README.md`, uv and Python on a host). The environments in `~/Software/ml` are made of the pin by their targets, and not made again by a new one.
+
 The rest are needed only by the tool named:
 
 | program | here | for |
 |---|---|---|
-| uv | 0.11 | `make venv`, `make lock` |
+| uv | 0.14, at `~/.local/bin/uv` | `make venv`, `make lock`; it fetches the Python `.python-version` pins |
 | `sqlite3`, `rsync` | 3.46, 3.5 | `./deploy/deploy.sh`; `sqlite3` also for the query in Updating the site, 0 |
 | `bwrap` (bubblewrap) | 0.11 | the three proofs in Setup, once |
 | Google Chrome (`/usr/bin/google-chrome`) | 159 | `make e2e` and every `tools/*_e2e.py` (Playwright, in `.venv`), `make cosmo-snapshot`, `tools/make_icons.py`, `tools/readme_shots.py` |
@@ -132,7 +134,7 @@ The rest are needed only by the tool named:
 | `pdftotext`, `pdfinfo` (poppler-utils) | 26.01 | `tools/hyphen_print.py` |
 | `ffmpeg` and `ffprobe` (ffmpeg, with libopus and libmp3lame) | 8.0 | `tools/audio/manifest.py`, `tools/audio/compact.py`, the alignment targets, `make tts` and `make tts-assemble` |
 
-Nothing else a tool uses lives outside the tree but the environments in `~/Software/ml`, for the work on the GPU alone: the recordings' (`venv-align`, `make align-venv`), the AI voice's (`venv-tts`, `make tts-venv`, and `venv-vllm`, which no target makes: `tools/tts/higgs3.py`'s head says what it is), and `venv-embed`, the 3090's build of the runtime that embeds the whole book for Search by meaning (`make embed-venv`). `make embed-fetch` takes the model from Hugging Face's cache in `~/Software/ml/hf` where it is there. SQLite's WebAssembly release is fetched by URL and held to a digest, into `vendor/` by `make vendor-sync`. The hosts need none of this but uv and `rsync`, and `curl`, which `deploy.sh` runs there to ask `/healthz`: `deploy.sh` ships what was built here.
+Nothing else a tool uses lives outside the tree but the environments in `~/Software/ml`, for the work on the GPU alone: the recordings' (`venv-align`, `make align-venv`), the AI voice's (`venv-tts`, `make tts-venv`, and `venv-vllm`, which no target makes: `tools/tts/higgs3.py`'s head says what it is), and `venv-embed`, the 3090's build of the runtime that embeds the whole book for Search by meaning (`make embed-venv`). `make embed-fetch` takes the model from Hugging Face's cache in `~/Software/ml/hf` where it is there. Since 2026-12-18 only `venv-align` and `venv-vllm` are there, with Whisper and the Higgs model, the trial of the AI reading having been made with them; the others are made by their targets when they are next needed. SQLite's WebAssembly release is fetched by URL and held to a digest, into `vendor/` by `make vendor-sync`. The hosts need none of this but uv and `rsync`, and `curl`, which `deploy.sh` runs there to ask `/healthz`: `deploy.sh` ships what was built here.
 
 ---
 
