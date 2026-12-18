@@ -12,8 +12,10 @@ paragraph), and lines that are the printed page's alone: ud's mini contents
 The section a title belongs to is the next paragraph's, never a count of
 `\\usection`: both have one more than the press, the Acknowledgment's heading,
 which stands in 0:12 before 0:12.11 (build/translation.py), and 139's "9 и 10"
-is one.  A separator is a line of its own (`\\separatorline`), or in ud a
-numbered paragraph: `\\vs p031 10:22 \\separatorline`, and nine left empty.
+is one.  A separator is a line of its own, `\\separatorline`, five stars, or
+`\\separatorshort`, three, as the press sets them; one a translation numbers is
+a paragraph declared so (ud's ten, until its 8a7bbb7: `\\vs p031 10:22
+\\separatorline`, and nine left empty).
 
 Anything else on a line fails the build: a reader that skips what it does not
 know would lose a paragraph without a word.
@@ -28,7 +30,7 @@ from ._io import read_tex_many
 
 RE_VS = re.compile(r"\\vs p(\d{3}) (\d+):(\d+)(?: |$)")
 RE_UPAPER = re.compile(r"\\upaper\{(\d+)\}\{")
-SEPARATOR = "\\separatorline"
+SEPARATORS = ("\\separatorline", "\\separatorshort")    # five stars, three
 # What a line may be that carries no words of the book.
 LAYOUT = re.compile(r"\\vsetoff|\\vspace\*?\{[^{}]*\}|\\quizlink|\\(?:begin|end)\{quote\}")
 RE_BIB_OPEN = re.compile(r"\\begin\{thebibliography\}\{\d+\}$")
@@ -124,7 +126,7 @@ def read_paper(key: str, n: int, src: str, report, foreword: str | None = None) 
                 seps.append((at, para.key))
             waiting, sep_waiting = [], []
             continue
-        if line == SEPARATOR:
+        if line in SEPARATORS:
             sep_waiting.append(lineno)
             continue
         m = RE_UPAPER.match(line)

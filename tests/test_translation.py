@@ -156,6 +156,15 @@ class Reader(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertEqual([h.before for h in paper.sections], [(12, 11)])
 
+    def test_a_separator_of_five_stars_or_three_stands_before_the_next_paragraph(self):
+        paper, problems = self.read("\\upaper{144}{X}\n\\vs p144 5:10 \n\\separatorshort\n\\vs p144 5:11 \n"
+                                    "\\vs p144 5:12 \n\\separatorline\n", 144)
+        self.assertEqual(problems, [])
+        self.assertEqual([before for _, before in paper.seps], [(5, 11), None])
+
+    def test_a_separator_it_does_not_know_fails(self):
+        self.assertIn("tr-line-unread", self.read("\\upaper{0}{X}\n\\separatorlong\n\\vs p000 0:1 Слова.\n")[1])
+
     def test_a_line_it_cannot_place_fails(self):
         self.assertIn("tr-line-unread", self.read("\\upaper{0}{X}\n\\something{else}\n")[1])
 
@@ -431,7 +440,8 @@ class Database(unittest.TestCase):
         self.assertEqual(self.src("urantia-ru", "144:5.11"), "144:5.12")
         self.assertEqual(self.src("urantia-ru", "144:5.102"), "144:5.108")
         self.assertIsNone(self.src("urantia-ru", "144:5.10"))
-        self.assertEqual(self.src("ud", "31:10.22"), "31:10.23")
+        self.assertEqual(self.src("ud", "0:12.10"), "title 0:12")
+        self.assertIsNone(self.src("ud", "31:10.22"))       # its 31:10.23 until 8a7bbb7
 
     def test_the_foundation_s_is_joined_by_its_own_numbering(self):
         # uf_paragraph's (build/foundation.py): its 139:10 is our 139:9, it

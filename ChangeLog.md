@@ -111,7 +111,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Changed
 
-- Урантийские документы, at its revision of December 18, reads смерть во плоти at 0:5.10, 1:3.7, 5:6.5, 26:11.7, 37:3.8, 40:4.1 and 40:9.2, follows the Uversa Press text at 0:1.24, mends 0:8.9, 0:9.1 and 0:10.1, gives the 1955 readings at 0:1.24 and 0:4.3 in notes, adds a note at 0:5.11, drops one at 0:5.10, and its note at 0:1.15 now names 2:4.3.
+- Урантийские документы, at its revision of December 18, reads смерть во плоти at 0:5.10, 1:3.7, 5:6.5, 26:11.7, 37:3.8, 40:4.1 and 40:9.2, follows the Uversa Press text at 0:1.24, mends 0:1.17, 0:8.9, 0:9.1 and 0:10.1, gives the 1955 readings at 0:1.24 and 0:4.3 in notes, adds a note at 0:5.11, drops those at 0:5.10 and 15:8.3, and its note at 0:1.15 now names 2:4.3.
 - On a tablet or a desk the running head's controls, Settings, Full screen and Home, each have more room about them, so that a tap beside one is still a tap on it.
 - Where your device is set to reduce motion (Remove animations on Android, Reduce motion on an iPhone or a Mac; an e-ink tablet usually is), nothing on the site fades or glides any more: what used to scroll smoothly to its place, as Follow along does while you listen, now goes there at once.
 - On a wide screen the search box at the top of the page is wider, up to nearly twice what it was, where the line has room, so that a question by meaning can be read whole as you type it.
@@ -245,6 +245,7 @@ Under each version, Added, Changed, Deprecated, Removed, Fixed and Security are 
 
 ### Fixed
 
+- In Книга Урантии (USGNY), at its revision of December 18, the tenth item of the list at 112:0.12 is numbered 10., where it read 0., the three at 112:1.6 to 1.8 are numbered 1. to 3., where they ran on from the list before as 4. to 6., and «с глубокой» at 121:8.14 is written with a Cyrillic с, where it had a Latin c.
 - Help, under Your account, now names every setting that each device keeps for itself: an e-ink screen, pinch to zoom and the text the Contents are shown in were missing from the list.
 - With translations in parallel columns, turning the page by Page Down, Space or an arrow key no longer leaves the line you were to read next hidden under the columns' names.
 - The Urantia Foundation's Russian translation is shown with sixteen misprints of its 2024 release mended, in fourteen paragraphs: a word printed twice at 0:12.2, «вечный вечный союз», and at 146:5.2, «после после», a quotation mark too many or of the wrong kind at 8:4.8, 40:6.2 and 131:2.10, and a space, a stop or a dash amiss in nine more.

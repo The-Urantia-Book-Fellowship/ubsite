@@ -105,8 +105,9 @@ RE_NUMBERED = re.compile(r"(?:\d+(?: и \d+)?|[IVX]+)\.\s")
 PLACEHOLDERS = {"Бла-бла..."}
 # Characters a translation has that the site sets otherwise, each declared,
 # with the paragraphs it is in, until the translation is mended: the build
-# names each place.
-SUBSTITUTE = {"urantia-ru": {"　": " "}}       # an ideographic space: 44:3.5, 53:4.6, 70:10.12
+# names each place.  None: urantia-ru's ideographic spaces, at 44:3.5, 53:4.6
+# and 70:10.12, were set as spaces here until its b5f8d56 (2026-12-18).
+SUBSTITUTE: dict[str, dict[str, str]] = {}
 # The same in a translator's note, by its words, since its character may be
 # right elsewhere in a note (in \textgreek).  None: a slip in ud's notes is
 # mended in ud, as one in any master of ours (ud's 0:5.12, Galen's century in
@@ -382,7 +383,7 @@ def build(key: str, repo: dict, ours: dict[Key, dict], report) -> Built:
                 used.add(k)
             src = f"{n}:{q.section}.{q.n}"
             if o is None:                        # a separator it numbers
-                if q.body not in ("", reader.SEPARATOR):
+                if q.body not in ("", *reader.SEPARATORS):
                     report.hard("tr-separator-has-words", f"{where}:{q.line}",
                                 f"{src} is declared a separator and holds {q.body[:40]!r}")
                 before_sep = True
